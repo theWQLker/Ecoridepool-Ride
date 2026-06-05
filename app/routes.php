@@ -10,7 +10,6 @@ use App\Controllers\AdminController;
 use App\Controllers\ReviewController;
 use App\Controllers\EmployeeController;
 use App\Controllers\ProfileController;
-use MongoDB\Client as MongoDBClient;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface     as Response;

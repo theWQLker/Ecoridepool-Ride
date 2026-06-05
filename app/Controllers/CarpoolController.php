@@ -7,7 +7,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use PDO;
 use Slim\Views\Twig;
-use MongoDB\Collection;
+use App\Services\PrefsService;
 
 class CarpoolController
 {
@@ -17,19 +17,21 @@ class CarpoolController
     /** @var PDO         Connexion MySQL • MySQL connection */
     protected PDO $db;
 
-    /** @var Collection  Collection Mongo préférences • Mongo preferences */
-    protected Collection $prefsCollection;
+    /** @var PrefsService  Préférences Mongo (lazy) • Mongo prefs (lazy) */
+    protected PrefsService $prefs;
 
     /*--------------------------------------------------------------------
       __construct()
-      FR : Injecte vue / BDD / collection Mongo via le conteneur
-      EN : Inject view, DB and Mongo collection from the container
+      FR : Injecte vue / BDD / service de préférences (lazy) via le conteneur.
+           Aucune connexion Mongo n'est ouverte ici.
+      EN : Inject view, DB and (lazy) preferences service from the container.
+           No Mongo connection is opened here.
     --------------------------------------------------------------------*/
     public function __construct(ContainerInterface $container)
     {
         $this->view  = $container->get('view');
         $this->db    = $container->get('db');
-        $this->prefsCollection = $container->get('prefsCollection');
+        $this->prefs = $container->get('prefs');
     }
 
     /*--------------------------------------------------------------------
@@ -123,17 +125,19 @@ class CarpoolController
             return $response->withStatus(404);
         }
 
-        // Préférences conducteur stockées dans Mongo
-        $preferences = null;
-        $driverId    = (int)$carpool['driver_id'];
-        $mongoResult = $this->prefsCollection->findOne(['user_id' => $driverId]);
-        if ($mongoResult && isset($mongoResult['preferences'])) {
-            $preferences = json_decode(json_encode($mongoResult['preferences']), true);
-        }
+        // Préférences conducteur stockées dans Mongo (lazy, dégradation douce)
+        // FR : Si Atlas est injoignable, le détail du trajet (MySQL) se rend
+        //      quand même ; seules les préférences disparaissent.
+        // EN : If Atlas is unreachable, the (MySQL) trip detail still renders;
+        //      only the preferences degrade.
+        $driverId         = (int)$carpool['driver_id'];
+        $preferences      = $this->prefs->getPreferences($driverId);
+        $prefsUnavailable = $this->prefs->isUnavailable();
 
         return $this->view->render($response, 'carpool-detail.twig', [
-            'carpool'     => $carpool,
-            'preferences' => $preferences,
+            'carpool'           => $carpool,
+            'preferences'       => $preferences,
+            'prefs_unavailable' => $prefsUnavailable,
         ]);
     }
 
@@ -473,20 +477,20 @@ class CarpoolController
         $stmt->execute([$carpoolId]);
         $carpool = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        // Préférences conducteur (Mongo)
-        $preferences = null;
+        // Préférences conducteur (Mongo, lazy, dégradation douce)
+        $preferences      = null;
+        $prefsUnavailable = false;
         if ($carpool) {
-            $prefDoc = $this->prefsCollection->findOne(['user_id' => (int)$carpool['driver_id']]);
-            if ($prefDoc && isset($prefDoc['preferences'])) {
-                $preferences = json_decode(json_encode($prefDoc['preferences']), true);
-            }
+            $preferences      = $this->prefs->getPreferences((int)$carpool['driver_id']);
+            $prefsUnavailable = $this->prefs->isUnavailable();
         }
 
         // Rend la vue détail avec le message
         return $this->view->render($response, 'carpool-detail.twig', [
-            'carpool'      => $carpool,
-            'preferences'  => $preferences,
-            'join_message' => $joinMessage,
+            'carpool'           => $carpool,
+            'preferences'       => $preferences,
+            'prefs_unavailable' => $prefsUnavailable,
+            'join_message'      => $joinMessage,
         ]);
     }
 }

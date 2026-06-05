@@ -6,7 +6,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
-use MongoDB\Collection;
+use App\Services\PrefsService;
 use PDO;
 
 class ProfileController
@@ -15,19 +15,21 @@ class ProfileController
     protected Twig $view;
     /** @var PDO   Connexion MySQL • MySQL connection */
     protected PDO $db;
-    /** @var Collection  Collection préférences (Mongo) • Mongo prefs collection */
-    protected Collection $prefsCollection;
+    /** @var PrefsService  Préférences Mongo (lazy) • Mongo prefs (lazy) */
+    protected PrefsService $prefs;
 
     /*--------------------------------------------------------------------
       __construct()
-      FR : Injecte la vue, la BDD MySQL et la collection MongoDB
-      EN : Inject Twig view, MySQL DB and MongoDB collection
+      FR : Injecte la vue, la BDD MySQL et le service de préférences (lazy).
+           Aucune connexion Mongo n'est ouverte ici.
+      EN : Inject Twig view, MySQL DB and the (lazy) preferences service.
+           No Mongo connection is opened here.
     --------------------------------------------------------------------*/
     public function __construct(ContainerInterface $container)
     {
-        $this->view            = $container->get('view');
-        $this->db              = $container->get('db');
-        $this->prefsCollection = $container->get('prefsCollection');
+        $this->view  = $container->get('view');
+        $this->db    = $container->get('db');
+        $this->prefs = $container->get('prefs');
     }
 
     /*--------------------------------------------------------------------
@@ -64,9 +66,15 @@ class ProfileController
         $rideCountStmt->execute(['id' => $userId]);
         $ridesCompleted = (int)$rideCountStmt->fetchColumn();
 
-        /* 3) Préférences stockées dans Mongo -------------------------- */
-        $prefDoc     = $this->prefsCollection->findOne(['user_id' => $userId]);
-        $preferences = $prefDoc['preferences'] ?? [];
+        /* 3) Préférences stockées dans Mongo (lazy, dégradation douce) -
+           FR : Si Atlas est injoignable, getPreferences() renvoie null et
+                isUnavailable() passe à true ; la page profil (MySQL) se
+                rend quand même.
+           EN : If Atlas is unreachable, getPreferences() returns null and
+                isUnavailable() flips true; the (MySQL) profile page still
+                renders. ------------------------------------------------ */
+        $preferences         = $this->prefs->getPreferences($userId) ?? [];
+        $prefsUnavailable    = $this->prefs->isUnavailable();
 
         /* 4) Avis écrits par l’utilisateur ---------------------------- */
         $stmt = $this->db->prepare("
@@ -107,12 +115,13 @@ class ProfileController
 
         /* 6) Rendu de la vue profil ----------------------------------- */
         return $this->view->render($response, 'profile.twig', [
-            'user'             => $user,
-            'preferences'      => $preferences,
-            'rides_completed'  => $ridesCompleted,
-            'reviews_written'  => $reviewsWritten,
-            'reviews_received' => $reviewsReceived,
-            'vehicle'          => $vehicle,
+            'user'              => $user,
+            'preferences'       => $preferences,
+            'prefs_unavailable' => $prefsUnavailable,
+            'rides_completed'   => $ridesCompleted,
+            'reviews_written'   => $reviewsWritten,
+            'reviews_received'  => $reviewsReceived,
+            'vehicle'           => $vehicle,
         ]);
     }
 
@@ -140,15 +149,17 @@ class ProfileController
             'chat_preference'  => $data['chat_preference']  ?? 'Casual',
         ];
 
-        /* Upsert dans Mongo (atlas) ----------------------------------- */
-        $this->prefsCollection->updateOne(
-            ['user_id' => $userId],
-            ['$set'    => ['preferences' => $preferences]],
-            ['upsert'  => true]
-        );
+        /* Upsert dans Mongo (atlas) — dégradation douce si injoignable -
+           FR : savePreferences() renvoie false sans jamais lever
+                d'exception ; on informe l'utilisateur au lieu de planter.
+           EN : savePreferences() returns false and never throws; we inform
+                the user instead of crashing. ------------------------- */
+        $saved = $this->prefs->savePreferences($userId, $preferences);
 
-        // Flash message + redirection profil
-        $_SESSION['flash'] = 'Preferences saved successfully.';
+        $_SESSION['flash'] = $saved
+            ? 'Preferences saved successfully.'
+            : 'Preferences are temporarily unavailable — please try again later.';
+
         return $response->withHeader('Location', '/profile')
             ->withStatus(302);
     }

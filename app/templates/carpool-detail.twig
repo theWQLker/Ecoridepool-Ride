@@ -64,6 +64,10 @@
 						{# FR : Bavardage | EN : Chat preference #}
 					{% endif %}
 				</ul>
+			{% elseif prefs_unavailable %}
+				<hr class="my-4">
+				{# FR : Mongo injoignable — le reste du trajet s'affiche | EN : Mongo down — rest of trip still shows #}
+				<p class="text-sm text-amber-700">Driver preferences are temporarily unavailable.</p>
 			{% endif %}
 
 			<hr class="my-4">

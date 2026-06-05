@@ -52,10 +52,16 @@ $container->set('db', function () use ($dbConfig) {
 });
 
 // ────────────────────────────────────────────────────────────
-// Register MongoDB collection from config
+// Register MongoDB preferences service (LAZY)
 // ────────────────────────────────────────────────────────────
-$container->set('prefsCollection', function () use ($dbConfig) {
-    return $dbConfig['prefs_collection'];
+// FR : Service paresseux — n'ouvre AUCUNE connexion Mongo tant qu'un
+//      contrôleur n'appelle pas réellement getPreferences/savePreferences.
+//      Les routes auth/trajets/réservations ne déclenchent jamais Mongo.
+// EN : Lazy service — opens NO Mongo connection until a controller actually
+//      calls getPreferences/savePreferences. Auth/trip/booking routes never
+//      trigger a Mongo connect.
+$container->set('prefs', function () {
+    return new \App\Services\PrefsService((string) getenv('MONGO_URI'));
 });
 
 // ────────────────────────────────────────────────────────────

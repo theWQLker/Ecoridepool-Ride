@@ -79,6 +79,13 @@
 				Modify Preferences
 			</button>
 
+			{# FR : Bandeau dégradé si Mongo injoignable | EN : Degraded banner when Mongo is down #}
+			{% if prefs_unavailable %}
+				<div class="mb-3 rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-800">
+					Preferences are temporarily unavailable. Everything else works normally — please check back shortly.
+				</div>
+			{% endif %}
+
 			{# Affichage non éditable / read-only summary #}
 			<div id="preferences-summary" class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-700">
 				<p>
