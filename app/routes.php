@@ -49,7 +49,9 @@ return function (App $app) {
     // REGISTRATION
     // =========================
     $app->get('/register', fn($req, $res) => $twig->render($res, 'register.twig'));
-    $app->post('/register', [UserController::class, 'register']);
+    // Nom de route : url_for('register') dans register.twig le cherche,
+    // une route sans nom ferait échouer le rendu de la page.
+    $app->post('/register', [UserController::class, 'register'])->setName('register');
     $app->post('/register-driver', [DriverController::class, 'registerDriver']);
 
     // =========================
