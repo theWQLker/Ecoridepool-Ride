@@ -43,9 +43,12 @@ class Database
             }
         }
 
+        // Le port vient de l'environnement : TiDB Cloud écoute sur 4000,
+        // un MySQL classique sur 3306 (valeur par défaut).
         $dsn = sprintf(
-            'mysql:host=%s;dbname=%s;charset=utf8mb4',
+            'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
             getenv('DB_HOST'),
+            (int) (getenv('DB_PORT') ?: 3306),
             getenv('DB_NAME')
         );
 

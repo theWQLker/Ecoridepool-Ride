@@ -40,6 +40,14 @@ ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
  && sed -ri 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf
 
+# Render impose le port d'écoute via la variable PORT, au démarrage du
+# conteneur : Apache lit ${PORT} dans sa configuration au lieu de 80 en dur.
+# 10000 n'est qu'une valeur par défaut (celle de Render) pour un lancement local.
+ENV PORT=10000
+RUN sed -ri 's!^Listen 80$!Listen ${PORT}!' /etc/apache2/ports.conf \
+ && sed -ri 's!<VirtualHost \*:80>!<VirtualHost *:${PORT}>!' /etc/apache2/sites-available/000-default.conf
+EXPOSE 10000
+
 WORKDIR /var/www/html
 COPY --from=vendor /app/vendor ./vendor
 COPY app    ./app
