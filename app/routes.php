@@ -10,6 +10,7 @@ use App\Controllers\AdminController;
 use App\Controllers\ReviewController;
 use App\Controllers\EmployeeController;
 use App\Controllers\ProfileController;
+use App\Controllers\HealthController;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface     as Response;
@@ -30,6 +31,11 @@ return function (App $app) {
         }
         return $twig->render($response, 'home.twig', ['user' => $_SESSION['user'] ?? null]);
     });
+
+    // =========================
+    // HEALTH – état de l'application et des deux bases (sonde Render)
+    // =========================
+    $app->get('/health', HealthController::class);
 
     // =========================
     // AUTHENTICATION

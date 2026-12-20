@@ -82,4 +82,22 @@ class Database
 
         return $this->pdo;
     }
+
+    /**
+     * Vrai si MySQL répond à une vraie requête. Utilisé par /health.
+     *
+     * Contrairement à pdo(), ne lève jamais d'exception : le détail de
+     * l'erreur part dans le journal du serveur, jamais dans la réponse,
+     * pour ne rien révéler (hôte, nom de base) sur un point public.
+     */
+    public function ping(): bool
+    {
+        try {
+            $this->pdo()->query('SELECT 1');
+            return true;
+        } catch (\Throwable $e) {
+            error_log('[Database] ping failed: ' . $e->getMessage());
+            return false;
+        }
+    }
 }

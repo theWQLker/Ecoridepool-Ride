@@ -115,6 +115,34 @@ class PrefsService
     }
 
     /**
+     * Vrai si le cluster MongoDB répond à la commande ping. Utilisé par /health.
+     *
+     * Le client Mongo est paresseux : créer la collection ne prouve pas que
+     * le cluster répond, d'où un vrai aller-retour. Ce ping régulier a aussi
+     * un effet voulu : il garde actif le cluster Atlas gratuit, qui se met en
+     * pause après une période sans activité.
+     * Aucune exception ne sort : l'erreur va au journal, pas au client.
+     */
+    public function ping(): bool
+    {
+        $collection = $this->collection();
+        if ($collection === null) {
+            return false;
+        }
+
+        try {
+            $collection->getManager()->executeCommand(
+                'admin',
+                new \MongoDB\Driver\Command(['ping' => 1])
+            );
+            return true;
+        } catch (\Throwable $e) {
+            error_log('[PrefsService] ping failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
      * FR : Récupère le tableau de préférences d'un utilisateur.
      *      ATTENTION : on NE force PAS le type de $userId. Les documents
      *      existants ont été écrits avec l'id tel quel (souvent une chaîne
