@@ -22,11 +22,6 @@ use Psr\Http\Message\ResponseFactoryInterface;
 require __DIR__ . '/../vendor/autoload.php';
 
 // ────────────────────────────────────────────────────────────
-// Load unified database configuration
-// ────────────────────────────────────────────────────────────
-$dbConfig = require __DIR__ . '/../app/db.php';
-
-// ────────────────────────────────────────────────────────────
 // Create DI container & attach to Slim
 // ────────────────────────────────────────────────────────────
 $container = new Container();
@@ -45,10 +40,18 @@ $container->set('view', function () {
 });
 
 // ────────────────────────────────────────────────────────────
-// Register PDO (MySQL) from config
+// Register PDO (MySQL) (LAZY)
 // ────────────────────────────────────────────────────────────
-$container->set('db', function () use ($dbConfig) {
-    return $dbConfig['pdo'];
+// Le service Database n'ouvre rien tant qu'on ne lui demande pas la
+// connexion : une panne MySQL ne fait plus tomber les pages qui n'en
+// ont pas besoin, ni /health.
+$container->set('database', function () {
+    return new \App\Services\Database();
+});
+// 'db' reste un PDO pour ne pas toucher aux contrôleurs : il n'est
+// résolu (donc connecté) que lorsqu'un contrôleur le demande.
+$container->set('db', function (\Psr\Container\ContainerInterface $c) {
+    return $c->get('database')->pdo();
 });
 
 // ────────────────────────────────────────────────────────────
