@@ -116,5 +116,10 @@ roleSel.addEventListener('change', () => vehBlock.classList.toggle('hidden', rol
 confirm.addEventListener('input', () => confirm.setCustomValidity(pwd.value === confirm.value ? '' : 'Passwords do not match'));
 });
 	</script>
+
+	{# Envoi du formulaire : UserController::register lit un corps JSON.
+	   Sans ce script, le navigateur envoie le formulaire encodé en URL et
+	   le contrôleur répond 400 « champs requis manquants ». #}
+	<script src="/js/register.js"></script>
 {% endblock %}
 
