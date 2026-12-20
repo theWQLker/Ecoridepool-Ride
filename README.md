@@ -8,11 +8,13 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 
 | Layer | Technology |
 |---|---|
-| Backend | PHP 8, Slim Framework 4 |
-| Relational DB | MySQL 5.7 — trips, users, bookings |
-| Document DB | MongoDB 4.4 — user preferences, reviews |
+| Backend | PHP 8.2, Slim Framework 4, PHP-DI |
+| Relational DB | TiDB Cloud Serverless (MySQL-compatible, TLS) — trips, users, bookings, reviews |
+| Document DB | MongoDB Atlas — user preferences |
 | Frontend | Twig templates, vanilla JS |
-| Deployment | Heroku |
+| Runtime | Docker image `php:8.2-apache` (`pdo_mysql`, `mongodb` extensions) |
+| Hosting | Render, free web service — see [docs/deploiement.md](docs/deploiement.md) |
+| Health check | `GET /health` — 200 when MySQL and MongoDB respond, 503 otherwise |
 
 ---
 
@@ -71,7 +73,7 @@ Demo credentials are available on request.
 - Dual-database architecture (relational + document) and when to use each
 - MVC pattern with Slim's routing and middleware system
 - Role-based access control across three user types
-- Cloud deployment with environment-based configuration on Heroku
+- Containerised cloud deployment (Docker on Render) with environment-based configuration
 - Migrating from shared hosting (AlwaysData) to TiDB Cloud Serverless
 
 ---
