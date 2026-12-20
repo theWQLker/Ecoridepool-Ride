@@ -20,6 +20,23 @@ La tranche rend l'application déployable sur Render, gratuitement :
 
 Exemple : Render appelle `GET /health`.
 
+```mermaid
+flowchart TD
+  IN["Requête HTTP GET /health (sonde Render ou navigateur)"] --> AP["Apache écoute sur PORT, réécriture vers index.php"]
+  AP --> BOOT["index.php : déclare database, db et prefs sans ouvrir de connexion"]
+  BOOT --> ROUTE["Slim : routage vers HealthController"]
+  ROUTE --> M1["database ping : SELECT 1, délai 3 s"]
+  ROUTE --> M2["prefs ping : commande ping MongoDB, délai 3 s"]
+  M1 --> DEC{"Les deux bases répondent ?"}
+  M2 --> DEC
+  DEC -->|"oui"| OK["200 JSON : status ok, mysql ok, mongodb ok"]
+  DEC -->|"non"| KO["503 JSON : status degraded, mysql ok ou error, mongodb ok ou error"]
+```
+
+Ce schéma est un **organigramme** : il sert à comprendre le code. Il ne remplace
+ni le diagramme de cas d'utilisation ni le diagramme de séquence UML (avec
+lignes de vie) exigés pour le dossier.
+
 1. **Render** envoie la requête au conteneur, sur le port `PORT` (10000).
 2. **Apache** la reçoit. Le fichier `public/.htaccess` (`mod_rewrite`) renvoie
    toute URL qui n'est pas un fichier vers `public/index.php`.
