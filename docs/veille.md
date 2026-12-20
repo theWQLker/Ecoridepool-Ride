@@ -1,0 +1,86 @@
+# Journal de veille sécurité — EcoRide
+
+Une entrée par vulnérabilité étudiée. La plus récente en haut.
+
+Règle : toute feature touchant l'authentification, les sessions, les formulaires,
+l'upload ou les requêtes base de données ajoute au moins une entrée **avant le merge**.
+
+Modèle à copier :
+
+```markdown
+## AAAA-MM-JJ — Titre court de la vulnérabilité
+
+- **Date** : AAAA-MM-JJ
+- **Source** : <lien CVE / OWASP / ANSSI / article>
+- **Impact EcoRide** : fichier ou route concernée, ou « non concerné » + pourquoi
+- **Correction** : ce qui a été changé (commit / fichier), ou ce qui reste à faire
+```
+
+---
+
+## 2026-12-20 — Secrets commités dans le dépôt Git
+
+- **Date** : 2026-12-20
+- **Source** : OWASP Top 10 2021 A02 (Cryptographic Failures) et CWE-798
+  (Use of Hard-coded Credentials) — https://cwe.mitre.org/data/definitions/798.html ;
+  documentation GitHub « Removing sensitive data from a repository » —
+  https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository
+- **Impact EcoRide** : `docker/.env` (`DB_PASS`, `JWT_SECRET`) était suivi par Git
+  depuis le commit « Docker supported », et `hash.php` contenait un mot de passe en
+  clair. Le dépôt est **public** : ces valeurs ont été lisibles par n'importe qui.
+  Cause : le `.gitignore` ne couvrait que `/.env` à la racine, pas `docker/.env`.
+- **Correction** (appliquée) :
+  - *Détection* : audit statique du dépôt, puis `git log --all -S"<valeur>"` pour
+    lister chaque commit contenant chaque secret.
+  - *Rotation* (le vrai correctif) : nouveaux `DB_PASS` et `JWT_SECRET` générés avec
+    `openssl rand`, stockés seulement dans `docker/.env`, hors Git. Les anciennes
+    valeurs sont considérées comme compromises et ne sont plus utilisées nulle part.
+    Réécrire l'historique ne suffit pas : clones, forks et copies locales gardent
+    l'ancien historique, et GitHub garde un temps les commits réécrits accessibles
+    par leur SHA.
+  - *Nettoyage* : `git filter-repo --invert-paths` sur `docker/.env` et `hash.php`,
+    puis force-push de `main`, `dev` et `feature/user-model`.
+  - *Prévention* : `.gitignore` passé à `**/.env` (tout `.env`, à toute profondeur),
+    `docker/.env.example` commité avec des valeurs factices pour documenter les
+    variables attendues, suppression de `hash.php`.
+
+## 2026-12-20 — Panneau `/employee` sans contrôle de rôle
+
+- **Date** : 2026-12-20
+- **Source** : OWASP Top 10 2021 A01 (Broken Access Control) —
+  https://owasp.org/Top10/A01_2021-Broken_Access_Control/
+- **Impact EcoRide** : le groupe de routes `/employee` (`app/routes.php`) n'a aucun
+  middleware, et `app/Controllers/EmployeeController.php` ne vérifie ni la session ni
+  le rôle. N'importe quel visiteur peut lister les litiges, les résoudre, approuver,
+  rejeter ou supprimer des avis. `/admin` et `/driver` sont à vérifier de la même façon.
+- **Correction** (prévue) : un middleware Slim `RoleMiddleware` qui lit le rôle en
+  session et renvoie 403 (ou redirige vers `/login`) si le rôle n'est pas `employee`
+  ou `admin`, ajouté au groupe avec `->add(...)`. Même principe pour `/admin` et
+  `/driver`. Test : requête curl sans session → 403 attendu.
+
+## 2026-12-20 — Protection CSRF désactivée
+
+- **Date** : 2026-12-20
+- **Source** : OWASP Cross-Site Request Forgery Prevention Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+- **Impact EcoRide** : `slim/csrf` est installé mais le `Guard` est commenté dans
+  `public/index.php` (lignes 84-88). Tous les formulaires POST/PUT/DELETE
+  (réservation, avis, actions admin et employé) acceptent une requête forgée
+  depuis un autre site, avec la session de la victime.
+- **Correction** (prévue) : réactiver le `Guard` dans `public/index.php`, injecter
+  les jetons (`csrf_name` / `csrf_value`) dans chaque formulaire Twig et dans les
+  appels `fetch` du dossier `public/js/`. Test : un POST sans jeton doit renvoyer 400.
+
+---
+
+## 2026-09-09 — Mise en place du journal
+
+- **Date** : 2026-09-09
+- **Source** : https://owasp.org/Top10/
+- **Impact EcoRide** : aucun (entrée d'amorçage). Le projet expose de
+  l'authentification (`firebase/php-jwt`), des formulaires protégés CSRF
+  (`slim/csrf`) et deux bases (MySQL + MongoDB) : ce sont les trois surfaces à
+  suivre en priorité.
+- **Correction** : création de `docs/veille.md` et de sa règle de mise à jour.
+  Prochaine entrée à rédiger : injection SQL sur les requêtes de
+  recherche de trajets.
