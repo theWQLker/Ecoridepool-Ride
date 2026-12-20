@@ -1,8 +1,6 @@
 # EcoRidePool — Carpooling Platform
 
-A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoDB. Drivers can create and manage trips; passengers can search, filter, and book in real time. Deployed on Heroku.
-
-**Live demo:** https://ecoride-mirror-1-fcd84d9225d6.herokuapp.com/
+A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoDB. Drivers can create and manage trips; passengers can search, filter, and book in real time.
 
 ---
 

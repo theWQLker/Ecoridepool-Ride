@@ -1,6 +1,7 @@
 /vendor
 /node_modules
-/.env
+**/.env
+!**/.env.example
 /.idea
 /.vscode
 *.log
