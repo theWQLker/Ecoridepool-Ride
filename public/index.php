@@ -1,9 +1,14 @@
 <?php
 // public/index.php
 
-// Force PHP to show all errors (for development only!)
-ini_set('display_errors', '1');
-ini_set('display_startup_errors', '1');
+// Les détails d'erreur (traces, messages PDO bruts) ne s'affichent qu'en
+// développement déclaré. Si APP_ENV est absent ou mal écrit, on se comporte
+// comme en production : un oubli de variable ne doit pas exposer de trace.
+$isDev = getenv('APP_ENV') === 'development';
+
+ini_set('display_errors', $isDev ? '1' : '0');
+ini_set('display_startup_errors', $isDev ? '1' : '0');
+// Toutes les erreurs restent journalisées, même quand on ne les affiche pas.
 error_reporting(E_ALL);
 
 // Start session once
@@ -20,11 +25,6 @@ use Slim\Csrf\Guard;
 use Psr\Http\Message\ResponseFactoryInterface;
 
 require __DIR__ . '/../vendor/autoload.php';
-
-// ────────────────────────────────────────────────────────────
-// Load unified database configuration
-// ────────────────────────────────────────────────────────────
-$dbConfig = require __DIR__ . '/../app/db.php';
 
 // ────────────────────────────────────────────────────────────
 // Create DI container & attach to Slim
@@ -45,10 +45,18 @@ $container->set('view', function () {
 });
 
 // ────────────────────────────────────────────────────────────
-// Register PDO (MySQL) from config
+// Register PDO (MySQL) (LAZY)
 // ────────────────────────────────────────────────────────────
-$container->set('db', function () use ($dbConfig) {
-    return $dbConfig['pdo'];
+// Le service Database n'ouvre rien tant qu'on ne lui demande pas la
+// connexion : une panne MySQL ne fait plus tomber les pages qui n'en
+// ont pas besoin, ni /health.
+$container->set('database', function () {
+    return new \App\Services\Database();
+});
+// 'db' reste un PDO pour ne pas toucher aux contrôleurs : il n'est
+// résolu (donc connecté) que lorsqu'un contrôleur le demande.
+$container->set('db', function (\Psr\Container\ContainerInterface $c) {
+    return $c->get('database')->pdo();
 });
 
 // ────────────────────────────────────────────────────────────
@@ -88,12 +96,14 @@ $app->add(TwigMiddleware::create($app, $container->get('view')));
 // $app->add($csrf);
 
 // ────────────────────────────────────────────────────────────
-// Error handling (full details while debugging)
+// Error handling
 // ────────────────────────────────────────────────────────────
+// En production, Slim renvoie sa page d'erreur générique ; le détail
+// part seulement dans le journal du serveur.
 $errorMiddleware = $app->addErrorMiddleware(
-    true,  // displayErrorDetails
-    true,  // logErrors
-    true   // logErrorDetails
+    $isDev, // displayErrorDetails
+    true,   // logErrors
+    true    // logErrorDetails
 );
 
 // ────────────────────────────────────────────────────────────

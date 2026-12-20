@@ -1,0 +1,10 @@
+# Rien de local ni de secret ne doit entrer dans l'image.
+.git
+.env
+**/.env
+vendor
+node_modules
+docker
+data
+docs
+*.log
