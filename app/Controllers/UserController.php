@@ -98,19 +98,17 @@ class UserController
      */
     public function login(Request $request, Response $response): Response
     {
-        //  Enable error reporting for debugging
-        //  Active l'affichage des erreurs pour le débogage
-        ini_set('display_errors', 1);
-        error_reporting(E_ALL);
+        // Pas de ini_set('display_errors') ici : seul public/index.php décide
+        // de l'affichage des erreurs, selon APP_ENV. Le remettre à 1 ici
+        // affichait les traces en production sur le chemin de connexion.
 
         try {
             // Parse the request body
             // Analyse le corps de la requête
             $data = $request->getParsedBody();
 
-            // 🪵 Log the input data
-            // 🪵 Journalise les données reçues
-            error_log("Parsed Login Request Body: " . json_encode($data));
+            // Le corps de la requête n'est jamais journalisé : il contient le
+            // mot de passe en clair, et les journaux Render sont lisibles.
 
             // Check if body is empty or invalid
             // Vérifie si le corps est vide ou invalide
@@ -126,9 +124,10 @@ class UserController
             //  Vérifie que l'email et le mot de passe sont présents
             if (empty($data['email']) || empty($data['password'])) {
                 error_log("Missing Login Credentials");
+                // On ne renvoie pas les données reçues : le mot de passe
+                // finirait dans la console et les outils réseau du navigateur.
                 return $this->jsonResponse($response, [
-                    'error' => 'Missing email or password',
-                    'received_data' => $data
+                    'error' => 'Missing email or password'
                 ], 400);
             }
 
@@ -197,8 +196,9 @@ class UserController
 
             return $this->jsonResponse($response, [
                 'error' => 'Database error',
-                'fr' => 'Erreur base de données',
-                'details' => $e->getMessage()
+                'fr' => 'Erreur base de données'
+                // Pas de getMessage() au client : il révèle tables et requêtes.
+                // Le détail est déjà dans le journal du serveur, ci-dessus.
             ], 500);
         }
     }
