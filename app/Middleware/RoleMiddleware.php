@@ -71,17 +71,18 @@ class RoleMiddleware implements MiddlewareInterface
         /** @var PDO $db */
         $db = $this->container->get('db');
 
-        // TODO: relire le compte connecté dans la table users
-        // Entrées  : $db (PDO), $userId (int, vient de la session)
-        // Sortie   : ['role' => string, 'suspended' => int|bool], ou null si
-        //            aucun compte ne porte cet id
-        // Règle    : requête préparée (l'id ne doit jamais être collé dans le
-        //            texte SQL) ; ne lire que les deux colonnes utiles.
-        // Indice   : regarde comment ProfileController::show lit son
-        //            utilisateur ; fetch() renvoie false quand rien n'est trouvé.
-        //
-        // En attendant : null, donc toute session est refusée (fermé par défaut).
-        return null;
+        // La session est un badge ; relire, c'est vérifier le registre au lieu
+        // du badge. Une lecture par requête, sur la clé primaire : coût
+        // négligeable ici, et la justesse prime sur la latence.
+        // Seulement les deux colonnes utiles (jamais le hash du mot de passe),
+        // et l'id passe à part du texte SQL (requête préparée).
+        $stmt = $db->prepare('SELECT role, suspended FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $compte = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        // fetch() renvoie false quand aucune ligne ne correspond : on le
+        // traduit en null, que process() comprend comme « compte disparu ».
+        return $compte === false ? null : $compte;
     }
 
     /**
@@ -89,15 +90,10 @@ class RoleMiddleware implements MiddlewareInterface
      */
     private function roleAutorise(string $role): bool
     {
-        // TODO: décider si ce rôle entre dans le groupe
-        // Entrées  : $role (string, relu en base), $this->rolesAutorises
-        //            (string[], donnée dans routes.php pour ce groupe)
-        // Sortie   : bool
-        // Règle    : chaque rôle a exactement les droits que la spécification
-        //            lui donne ; comparaison stricte, aucun rôle « passe-partout ».
-        //
-        // En attendant : false, donc 403 pour tout le monde (fermé par défaut).
-        return false;
+        // Chaque rôle a exactement les droits que la spécification lui donne :
+        // aucun rôle « passe-partout ». true = comparaison stricte (type ET
+        // valeur, comme ===) : sans lui, PHP convertirait avant de comparer.
+        return in_array($role, $this->rolesAutorises, true);
     }
 
     private function rediriger(string $url): Response
