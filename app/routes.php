@@ -11,6 +11,7 @@ use App\Controllers\ReviewController;
 use App\Controllers\EmployeeController;
 use App\Controllers\ProfileController;
 use App\Controllers\HealthController;
+use App\Middleware\RoleMiddleware;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface     as Response;
@@ -63,13 +64,16 @@ return function (App $app) {
     // =========================
     // DRIVER ROUTES
     // =========================
+    // Chaque groupe protégé reçoit la liste des rôles que la spécification
+    // lui donne, ni plus ni moins (/employee : employé seulement, l'admin n'a
+    // pas la modération dans ses droits).
     $app->group('/driver', function ($group) {
         $group->get('/dashboard', [RideController::class, 'getDriverRideHistory']);
         $group->get('/carpools/create', CarpoolController::class . ':createForm');
         $group->post('/carpools', CarpoolController::class . ':storeCarpool');
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
-    });
+    })->add(new RoleMiddleware($container, ['driver']));
 
     // =========================
     // PASSENGER ROUTES
@@ -105,7 +109,7 @@ return function (App $app) {
         $group->map(['POST', 'DELETE'], '/reviews/delete/{id}', [ReviewController::class, 'delete']);
         $group->post('/reviews/{id}/approve', EmployeeController::class . ':approveReview');
         $group->post('/reviews/{id}/reject', EmployeeController::class . ':rejectReview');
-    });
+    })->add(new RoleMiddleware($container, ['employee']));
 
     // =========================
     // ADMIN PANEL
@@ -117,7 +121,7 @@ return function (App $app) {
         $group->delete('/delete-ride/{id}', [AdminController::class, 'deleteRide']);
         $group->post('/user/{id}/suspend', AdminController::class . ':suspendUser');
         $group->get('/graph-data', AdminController::class . ':getGraphData');
-    });
+    })->add(new RoleMiddleware($container, ['admin']));
 
     // =========================
     // STATIC PAGES
