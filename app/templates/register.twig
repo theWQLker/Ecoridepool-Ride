@@ -8,8 +8,10 @@
 		<h2 class="text-xl font-semibold text-center">Inscription / Register</h2>
 
 		{# Formulaire POST vers la route register – Registration POST form #}
+		{# url_for et non path_for : path_for venait de Slim 3 et n'existe plus
+		   dans Twig-View 3, son appel faisait échouer toute la page en 500. #}
 		<form
-			id="registerForm" class="mt-4 space-y-4" method="POST" action="{{ path_for('register') }}" autocomplete="off" enctype="application/x-www-form-urlencoded">
+			id="registerForm" class="mt-4 space-y-4" method="POST" action="{{ url_for('register') }}" autocomplete="off" enctype="application/x-www-form-urlencoded">
 
 			{# Nom complet / Full name #}
 			<label class="block">
@@ -114,5 +116,10 @@ roleSel.addEventListener('change', () => vehBlock.classList.toggle('hidden', rol
 confirm.addEventListener('input', () => confirm.setCustomValidity(pwd.value === confirm.value ? '' : 'Passwords do not match'));
 });
 	</script>
+
+	{# Envoi du formulaire : UserController::register lit un corps JSON.
+	   Sans ce script, le navigateur envoie le formulaire encodé en URL et
+	   le contrôleur répond 400 « champs requis manquants ». #}
+	<script src="/js/register.js"></script>
 {% endblock %}
 

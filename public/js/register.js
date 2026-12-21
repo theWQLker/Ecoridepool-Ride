@@ -26,9 +26,8 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("energy_type").value || null;
     }
 
-    console.group("Register Payload");
-    console.log(payload);
-    console.groupEnd();
+    // Pas de console.log(payload) : il contient le mot de passe en clair,
+    // lisible par toute personne qui ouvre la console sur ce poste.
 
     try {
       const response = await fetch("/register", {

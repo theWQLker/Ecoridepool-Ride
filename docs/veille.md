@@ -18,6 +18,59 @@ Modèle à copier :
 
 ---
 
+## 2026-12-21 — Inscription : message SQL brut renvoyé au visiteur
+
+- **Date** : 2026-12-21
+- **Source** : CWE-209 (Generation of Error Message Containing Sensitive
+  Information) — https://cwe.mitre.org/data/definitions/209.html ; OWASP WSTG
+  « Testing for Account Enumeration » —
+  https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/03-Identity_Management_Testing/04-Testing_for_Account_Enumeration_and_Guessable_User_Account
+- **Impact EcoRide** : `UserController::register` renvoie `$e->getMessage()` dans
+  la réponse JSON quand MySQL refuse l'insertion. Vérifié en local : un deuxième
+  `POST /register` avec le même email reçoit
+  `SQLSTATE[23000] … Duplicate entry '<email>' for key 'users.email'`. Le visiteur
+  apprend le nom de la table et de l'index, et peut tester si un email a déjà un
+  compte. La page d'erreur 500 générale, elle, ne montre rien en production
+  (`APP_ENV=production`).
+- **Correction** (à faire, tranche feature/validation) : renvoyer un message
+  générique (la ligne existe déjà en commentaire dans le contrôleur), garder le
+  détail dans `error_log`, et décider quoi répondre pour un email déjà pris sans
+  révéler qu'il existe.
+
+## 2026-12-21 — Inscription conducteur : compte créé à moitié
+
+- **Date** : 2026-12-21
+- **Source** : CWE-662 (Improper Synchronization) — https://cwe.mitre.org/data/definitions/662.html ;
+  documentation PHP PDO, transactions — https://www.php.net/manual/fr/pdo.transactions.php
+- **Impact EcoRide** : `UserController::register` insère l'utilisateur **avant** de
+  vérifier les champs du véhicule. Vérifié en local : un `POST /register` avec
+  `role=driver` sans véhicule répond 400, mais la ligne `users` (rôle driver) est
+  déjà écrite, sans véhicule. Le même email ne peut plus s'inscrire (doublon), et un
+  conducteur sans véhicule existe en base.
+- **Correction** (à faire, tranches feature/validation et feature/model-layer) :
+  valider tous les champs avant toute écriture, et faire les deux insertions dans
+  une transaction PDO (`beginTransaction` / `commit` / `rollBack`).
+
+## 2026-12-21 — Mot de passe en clair dans les journaux
+
+- **Date** : 2026-12-21
+- **Source** : CWE-532 (Insertion of Sensitive Information into Log File) —
+  https://cwe.mitre.org/data/definitions/532.html ; OWASP Logging Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+- **Impact EcoRide** :
+  - `public/js/register.js` affichait tout le formulaire, mot de passe compris,
+    dans la console du navigateur. Le script n'était pas chargé par la vue
+    (c'est une des causes de la panne d'inscription) ; le rebrancher sans
+    retirer ce journal aurait activé la fuite.
+  - `UserController::login` écrit le corps de la requête dans `error_log`, donc
+    chaque mot de passe de connexion arrive en clair dans les journaux du serveur
+    (vérifié dans la sortie du conteneur local). `public/js/login.js` l'affiche
+    aussi dans la console.
+- **Correction** :
+  - appliquée (feature/register-fix) : suppression du `console.log` du formulaire
+    dans `register.js`, avant de charger le script dans `register.twig` ;
+  - à faire (feature/securite-acces) : `UserController::login` et `login.js`.
+
 ## 2026-12-21 — Email des utilisateurs transmis à un service d'avatars tiers
 
 - **Date** : 2026-12-21
