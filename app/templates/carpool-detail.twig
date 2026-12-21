@@ -98,7 +98,7 @@
 			{# FR : Zone d’action (réserver / retour) | EN : Action area (join / back) #}
 
 			<!-- Join Form -->
-				<div id="joinSection" class="space-y-2"> <form id="joinForm" method="POST" action="/carpools/{{ carpool.id }}/join" class="text-center">
+				<div id="joinSection" class="space-y-2"> <form id="joinForm" method="POST" action="/carpools/{{ carpool.id }}/join" class="text-center">{% include 'partials/csrf.twig' %}
 					<input
 					type="number" id="passengerCount" name="passenger_count" value="1" min="1" class="border rounded px-3 py-2 w-20 text-center" required oninput="updateCost()" onchange="updateCost()">
 					{# FR : Nombre de passagers à réserver | EN : Passenger seat count #}

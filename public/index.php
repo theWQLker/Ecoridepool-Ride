@@ -78,8 +78,27 @@ $container->set('prefs', function () {
 $app = AppFactory::create();
 
 // ────────────────────────────────────────────────────────────
+// CSRF protection
+// ────────────────────────────────────────────────────────────
+// Toute requête POST, PUT, DELETE ou PATCH doit porter le jeton de la
+// session (champ caché d'un formulaire, ou en-têtes csrf_name / csrf_value
+// pour un fetch). Sinon la Guard répond 400, avant tout contrôleur.
+// Mode persistant : un seul jeton par session, pour que plusieurs fetch
+// dans une même page ne s'invalident pas les uns les autres.
+// Stockage null : la Guard range ses jetons dans $_SESSION['csrf'], à part.
+$stockageCsrf = null; // passé par référence, d'où une variable
+$csrf = new Guard($app->getResponseFactory(), 'csrf', $stockageCsrf, null, 200, 16, true);
+$container->set('csrf', $csrf);
+// Les vues lisent le jeton par l'extension, au moment du rendu.
+$container->get('view')->addExtension(new \App\Twig\CsrfExtension($csrf));
+
+// ────────────────────────────────────────────────────────────
 // Add middleware
 // ────────────────────────────────────────────────────────────
+// Slim exécute en premier le dernier middleware ajouté. La Guard est
+// ajoutée AVANT le parseur de corps pour s'exécuter APRÈS lui : elle doit
+// trouver le jeton dans un corps déjà décodé (formulaire ou JSON).
+$app->add($csrf);
 // Parse JSON, form data, etc.
 $app->addBodyParsingMiddleware();
 // Routing
@@ -88,12 +107,6 @@ $app->addRoutingMiddleware();
 $app->add(MethodOverrideMiddleware::class);
 // Twig view rendering
 $app->add(TwigMiddleware::create($app, $container->get('view')));
-
-// CSRF protection
-// /** @var ResponseFactoryInterface $responseFactory */
-// $responseFactory = $app->getResponseFactory();
-// $csrf = new Guard($responseFactory);
-// $app->add($csrf);
 
 // ────────────────────────────────────────────────────────────
 // Error handling

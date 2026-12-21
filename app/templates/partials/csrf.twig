@@ -1,0 +1,5 @@
+{# Jeton CSRF : à placer dans chaque formulaire POST. Sans lui, la Guard
+   répond 400 : un site tiers ne peut pas connaître ce jeton, donc ne peut
+   pas faire agir le navigateur d'un utilisateur connecté à sa place. #}
+<input type="hidden" name="{{ csrf.keys.name }}" value="{{ csrf.name }}">
+<input type="hidden" name="{{ csrf.keys.value }}" value="{{ csrf.value }}">
