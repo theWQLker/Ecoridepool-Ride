@@ -50,19 +50,23 @@ ecoride-slim/
 
 ## Local Setup
 
+Requires Docker with Compose v2. No PHP, MySQL or MongoDB to install.
+
 ```bash
 git clone https://github.com/theWQLker/Ecoridepool-Ride
 cd Ecoridepool-Ride
-composer install
-
-# Import MySQL dump
-mysql -u user -p ecoride < ecoride_dump.sql
-
-# Import MongoDB backup
-mongorestore --db ecoride ecoride_mongo_backup/
-
-php -S localhost:8000 -t public
+cp .env.example .env
+docker compose up
 ```
+
+Then open http://localhost:8080. `http://localhost:8080/health` should answer `{"status":"ok","mysql":"ok","mongodb":"ok"}`.
+
+- The app container is built from the same `Dockerfile` as production (Apache + PHP 8.2), so local and production run the identical image.
+- `app/` and `public/` are mounted: code changes show without a rebuild. After a `composer.json` change, run `docker compose build`.
+- MySQL is seeded on first start from the dumps in `data/data2/22253/`. To reset the database: `docker compose down -v`, then `docker compose up`.
+- `.env` holds local-only values and is never committed.
+
+The seeded local database already contains the demo accounts listed below.
 
 ---
 
