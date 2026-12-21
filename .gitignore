@@ -1,7 +1,12 @@
 /vendor
 /node_modules
+
+# Secrets : tout .env et toute variante .env.* à n'importe quelle profondeur.
+# Seul le gabarit .env.example (valeurs factices) est versionné.
 **/.env
+**/.env.*
 !**/.env.example
+
 /.idea
 /.vscode
 *.log
