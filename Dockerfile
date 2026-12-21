@@ -34,6 +34,14 @@ FROM base
 # mod_rewrite : public/.htaccess renvoie toutes les URL vers index.php (Slim).
 RUN a2enmod rewrite
 
+# Ne pas annoncer les versions : « Apache/2.4.72 » et « PHP/8.2.37 » dans
+# les en-têtes disent à un attaquant quelles failles connues essayer.
+# expose_php retire X-Powered-By ; ServerTokens Prod réduit Server à
+# « Apache » ; ServerSignature Off retire la version des pages d'erreur Apache.
+RUN echo "expose_php = Off" > /usr/local/etc/php/conf.d/zz-securite.ini \
+ && sed -ri 's/^ServerTokens .*/ServerTokens Prod/; s/^ServerSignature .*/ServerSignature Off/' \
+      /etc/apache2/conf-available/security.conf
+
 # La racine web est public/ : app/, vendor/ et data/ restent hors d'atteinte
 # du navigateur.
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
