@@ -298,6 +298,13 @@ class CarpoolController
             return $response->withStatus(404);
         }
 
+        // Le middleware garantit « un conducteur », pas « le conducteur de CE
+        // trajet » : sans ce contrôle, n'importe quel conducteur démarre le
+        // trajet d'un autre en changeant l'id dans l'URL.
+        if (!$this->estAuConducteurConnecte($carpool)) {
+            return $response->withStatus(403);
+        }
+
         // Refuse de démarrer si aucun passager
         if ((int)$carpool['occupied_seats'] === 0) {
             $response->getBody()->write("Cannot start ride with 0 passengers.");
@@ -309,6 +316,26 @@ class CarpoolController
             ->execute([$carpoolId]);
 
         return $response->withHeader('Location', '/driver/dashboard')->withStatus(302);
+    }
+
+    /**
+     * Ce trajet appartient-il au conducteur connecté ?
+     */
+    private function estAuConducteurConnecte(array $carpool): bool
+    {
+        // TODO(human): décider si le trajet appartient au conducteur connecté
+        // Entrées  : $carpool (array, ligne de carpools lue en base),
+        //            $_SESSION['user'] (array ou absent)
+        // Sortie   : bool
+        // Règle    : vrai seulement si le conducteur du trajet est l'utilisateur
+        //            de la session ; un visiteur sans session n'est jamais
+        //            propriétaire. Attention aux types : la base renvoie des
+        //            chaînes, la session peut contenir un entier.
+        // Indice   : completeCarpool, juste en dessous, fait déjà ce contrôle,
+        //            mais dans sa requête SQL.
+        //
+        // En attendant : false, donc 403 (fermé par défaut).
+        return false;
     }
 
     /**
