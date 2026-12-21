@@ -323,19 +323,19 @@ class CarpoolController
      */
     private function estAuConducteurConnecte(array $carpool): bool
     {
-        // TODO: décider si le trajet appartient au conducteur connecté
-        // Entrées  : $carpool (array, ligne de carpools lue en base),
-        //            $_SESSION['user'] (array ou absent)
-        // Sortie   : bool
-        // Règle    : vrai seulement si le conducteur du trajet est l'utilisateur
-        //            de la session ; un visiteur sans session n'est jamais
-        //            propriétaire. Attention aux types : la base renvoie des
-        //            chaînes, la session peut contenir un entier.
-        // Indice   : completeCarpool, juste en dessous, fait déjà ce contrôle,
-        //            mais dans sa requête SQL.
-        //
-        // En attendant : false, donc 403 (fermé par défaut).
-        return false;
+        // Pas de nouvelle requête : startCarpool a déjà lu le trajet en base.
+        // La question « qui ? » se règle ici ; « depuis quel statut ? » relève
+        // de feature/cycle-de-vie-trajet (update conditionnel sur le statut).
+        $idSession = $_SESSION['user']['id'] ?? null;
+
+        // Sans session, on n'est jamais propriétaire.
+        if ($idSession === null) {
+            return false;
+        }
+
+        // La base renvoie "3" (chaîne), la session peut contenir 3 (entier) :
+        // on ramène les deux en entier, puis comparaison stricte.
+        return (int) $carpool['driver_id'] === (int) $idSession;
     }
 
     /**
