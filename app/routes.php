@@ -43,7 +43,8 @@ return function (App $app) {
     // =========================
     $app->get('/login', fn($req, $res) => Twig::fromRequest($req)->render($res, 'login.twig'));
     $app->post('/login', [UserController::class, 'login']);
-    $app->get('/logout', [UserController::class, 'logout']);
+    // Pas de GET /logout : une action qui change l'état se fait en POST, avec
+    // jeton CSRF ; un simple lien ou une image ne doit pas déconnecter.
     $app->post('/logout', [UserController::class, 'logout']);
 
     // =========================

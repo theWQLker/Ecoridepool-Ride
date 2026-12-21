@@ -171,6 +171,11 @@ class UserController
                 session_start();
             }
 
+            // Nouvel identifiant de session au moment où les droits changent :
+            // un identifiant connu d'un attaquant avant la connexion (fixation
+            // de session) ne vaut plus rien après. true supprime l'ancien.
+            session_regenerate_id(true);
+
             // Save user data to session
             // Enregistre les données utilisateur dans la session
             $_SESSION['user'] = [
@@ -217,14 +222,19 @@ class UserController
 
         $_SESSION = [];
         session_destroy();
-        setcookie(session_name(), '', time() - 42000, '/');
+        // Le cookie est effacé avec les mêmes attributs que ceux de sa création,
+        // sinon le navigateur le considère comme un autre cookie et le garde.
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $params['path'],
+            'secure'   => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'],
+        ]);
 
-        // Detect method (GET = redirect, POST = API)
-        if ($request->getMethod() === 'GET') {
-            return $response->withHeader('Location', '/menu')->withStatus(302);
-        }
-
-        // POST – JSON response
+        // Déconnexion en POST seulement (la route GET est retirée) : une image
+        // ou un lien sur un autre site ne peut plus déconnecter l'utilisateur.
         return $this->jsonResponse($response, ['message' => 'Déconnexion réussie / Logout successful']);
     }
 

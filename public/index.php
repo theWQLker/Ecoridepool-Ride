@@ -11,6 +11,25 @@ ini_set('display_startup_errors', $isDev ? '1' : '0');
 // Toutes les erreurs restent journalisées, même quand on ne les affiche pas.
 error_reporting(E_ALL);
 
+// Cookie de session durci, réglé AVANT session_start (après, c'est trop tard).
+// HttpOnly : un script de la page ne peut pas lire le cookie, donc une faille
+//   XSS ne suffit plus à voler la session.
+// SameSite=Lax : le navigateur n'envoie pas le cookie sur un POST venu d'un
+//   autre site (deuxième barrière avec le jeton CSRF).
+// Secure : cookie envoyé seulement en HTTPS. Render termine le TLS devant
+//   Apache et le signale par X-Forwarded-Proto ; en local, http reste possible.
+$enHttps = ($_SERVER['HTTPS'] ?? '') === 'on'
+    || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+// Mode strict : PHP refuse un identifiant de session qu'il n'a pas créé lui-même.
+ini_set('session.use_strict_mode', '1');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'secure'   => $enHttps,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+
 // Start session once
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
