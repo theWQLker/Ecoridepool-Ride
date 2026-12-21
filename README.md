@@ -74,14 +74,14 @@ The test dataset ships with known accounts, one set per role, so every user jour
 |---|---|---|
 | Passenger | `user1@ecoride.com` … `user8@ecoride.com` | `password123` |
 | Driver | `driver1@ecoride.com` … `driver4@ecoride.com` | `driverpass` |
-| Employee | `employee1@ecoride.com`, `employee2@ecoride.com` | `employee123` |
+| Employee | `employee1@ecoride.com` | provided to the jury in the project file |
 | Admin | `admin1@ecoride.com`, `admin2@ecoride.com` | provided to the jury in the project file |
 
-The admin password of the online instance is not published: an admin can suspend accounts, and the public demo must stay intact until the exam.
+The employee and admin passwords of the online instance are not published: these roles moderate reviews, resolve disputes and suspend accounts, and the public demo must stay intact until the exam.
 
 ### Seeding the accounts
 
-`scripts/seed_users.php` inserts the 16 accounts above into an existing `users` table (passwords hashed with bcrypt). It connects with the same environment variables as the application: `DB_HOST`, `DB_PORT` (default 3306), `DB_NAME`, `DB_USER`, `DB_PASS`, and `DB_SSL` (TLS by default, as TiDB Cloud requires; set it to `0` for a local MySQL).
+`scripts/seed_users.php` inserts 16 demo accounts (the ones above, plus `employee2@ecoride.com`) into an existing `users` table (passwords hashed with bcrypt). It connects with the same environment variables as the application: `DB_HOST`, `DB_PORT` (default 3306), `DB_NAME`, `DB_USER`, `DB_PASS`, and `DB_SSL` (TLS by default, as TiDB Cloud requires; set it to `0` for a local MySQL).
 
 ```bash
 composer install
