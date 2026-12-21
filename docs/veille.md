@@ -40,9 +40,12 @@ Modèle à copier :
   session 302 `/login`, compte absent ou suspendu en base 302 et session
   détruite, rôle hors liste 403 (commit e6981e2). `startCarpool` refuse le trajet
   d'un autre conducteur (10c094c). Les cinq routes sans appelant sont retirées
-  (e688f63). Preuve : curl anonyme sur 16 routes → 302 ou 404. **Reste** : la
-  relecture du compte en base, le test du rôle et le test du propriétaire sont
-  des `TODO` ; en attendant, ils refusent tout (fermé par défaut).
+  (e688f63). Règles écrites le même jour (98c5879, 44b4b82) : relecture
+  `SELECT role, suspended FROM users WHERE id = ?`, rôle comparé en strict,
+  propriétaire comparé en entiers. Preuves : curl anonyme sur 16 routes → 302
+  ou 404 ; passager 403 sur les trois groupes ; admin 403 sur `/employee` ;
+  driver2 403 sur le trajet de driver3, que driver3 démarre ; conducteur
+  suspendu en cours de session renvoyé vers `/login`.
   Hors tranche : depuis quel statut on démarre ou résout (feature/cycle-de-vie-trajet).
 
 ## 2026-12-21 — CSRF : jetons réactivés sur toute l'application
