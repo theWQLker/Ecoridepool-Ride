@@ -6,7 +6,9 @@
 
 		{# Titre + résumé utilisateur | User heading + summary #}
 		<div class="text-center space-y-1">
-			<img src="https://i.pravatar.cc/100?u={{ user.email }}" alt="{{ user.name }} profile picture" class="w-24 h-24 rounded-full mx-auto shadow-md border">
+			{# Pastille d'initiale rendue ici : l'ancien avatar distant recevait l'email de l'utilisateur dans son URL (RGPD).
+			   aria-hidden car le nom complet est lu juste en dessous. #}
+			<div aria-hidden="true" class="w-24 h-24 rounded-full mx-auto shadow-md border bg-green-600 text-white text-4xl font-semibold flex items-center justify-center select-none">{{ (user.name|default('?'))|first|upper }}</div>
 			<h2 class="text-xl font-semibold">{{ user.name ?? "Guest User" }}</h2>
 			<p class="text-gray-600 text-sm">{{ user.role | capitalize }}</p>
 

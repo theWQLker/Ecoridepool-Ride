@@ -71,6 +71,31 @@ Modèle à copier :
     dans `register.js`, avant de charger le script dans `register.twig` ;
   - à faire (feature/securite-acces) : `UserController::login` et `login.js`.
 
+## 2026-12-21 — Email des utilisateurs transmis à un service d'avatars tiers
+
+- **Date** : 2026-12-21
+- **Source** : RGPD art. 5.1 b et c (limitation des finalités, minimisation des
+  données) et art. 44 (transferts hors UE) —
+  https://www.cnil.fr/fr/reglement-europeen-protection-donnees ;
+  CNIL, « Minimiser la collecte de données » (guide RGPD du développeur) —
+  https://www.cnil.fr/fr/developpeur
+- **Impact EcoRide** : `app/templates/profile.twig` affichait l'avatar avec
+  `<img src="https://i.pravatar.cc/100?u={{ user.email }}">`. À chaque affichage
+  de `/profile`, le navigateur envoyait à `i.pravatar.cc` l'adresse email réelle,
+  en clair dans l'URL, avec l'adresse IP du visiteur et la page d'origine. Aucun
+  contrat, aucune information de l'utilisateur, aucune base légale : un transfert
+  de donnée personnelle à un tiers, peut-être hors UE, pour une simple image.
+- **Correction** (appliquée, branche `feature/avatars`) : l'image distante est
+  remplacée par une pastille qui affiche la première lettre du nom, calculée par
+  Twig côté serveur (`first` puis `upper`). Plus aucun appel sortant pour
+  l'avatar. Vérifié sur une page `/profile` rendue en local : aucune URL de
+  service d'avatar, aucun email dans un attribut `src` ou `href`.
+  Reste à traiter ailleurs : la page charge encore `cdn.tailwindcss.com`
+  (et `admin.twig` charge `cdn.jsdelivr.net`), qui reçoivent l'IP et la page
+  d'origine, mais pas d'email.
+
+---
+
 ## 2026-12-20 — Secrets commités dans le dépôt Git
 
 - **Date** : 2026-12-20
