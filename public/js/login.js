@@ -7,7 +7,7 @@ document
     const password = document.getElementById("password").value;
 
     try {
-      console.log(" Sending:", { email, password });
+      // Pas de console.log du corps envoyé : il contient le mot de passe.
 
       const response = await fetch("/login", {
         method: "POST",
