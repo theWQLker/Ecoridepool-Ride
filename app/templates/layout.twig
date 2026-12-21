@@ -139,6 +139,9 @@ infoPanel.classList.add('hidden');
 });
 
 function logout() {
+// La copie de l'utilisateur faite par login.js ne doit pas survivre à la
+// déconnexion sur un poste partagé.
+localStorage.removeItem('user');
 fetch('/logout', {
 method: 'POST',
 credentials: 'same-origin'
