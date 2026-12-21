@@ -69,17 +69,17 @@ return function (App $app) {
         $group->post('/carpools', CarpoolController::class . ':storeCarpool');
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
-        $group->put('/complete-ride/{id}', [RideController::class, 'completeRide']);
-        $group->put('/cancel-ride/{id}', [RideController::class, 'cancelRide']);
     });
 
     // =========================
     // PASSENGER ROUTES
     // =========================
     $app->get('/rides', [RideController::class, 'getPassengerRideHistory']);
-    $app->put('/complete-ride/{id}', [RideController::class, 'completeRide']);
-    $app->put('/cancel-ride/{id}', [RideController::class, 'cancelRide']);
-    $app->post('/cancel-ride/{id}', [RideController::class, 'cancelRide']);
+    // complete-ride et cancel-ride retirées (5 routes) : aucun template rendu ni
+    // aucun JS ne les appelait (seul carpool.twig, que rien n'affiche), et
+    // completeRide lit la table rides, absente des dumps. Une route supprimée
+    // ne peut plus être attaquée ; cancelRide sera rebranché par
+    // feature/cycle-de-vie-trajet avec la règle d'annulation.
 
     // =========================
     // CARPOOL BROWSING (PASSENGER)
