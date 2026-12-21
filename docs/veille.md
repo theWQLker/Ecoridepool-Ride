@@ -96,6 +96,36 @@ Modèle à copier :
 
 ---
 
+## 2026-12-20 — Garde pre-commit anti-secret
+
+- **Date** : 2026-12-20
+- **Source** : OWASP Secrets Management Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html ;
+  documentation Git `githooks` — https://git-scm.com/docs/githooks
+- **Impact EcoRide** : suite de l'entrée « Secrets commités » ci-dessous. Chronologie :
+  1. *Secret exposé détecté* : `docker/.env` (variables `DB_PASS` et `JWT_SECRET`)
+     et `hash.php` suivis par Git dans un dépôt public.
+  2. *Rotation effectuée* : nouvelles valeurs générées avec `openssl rand`, anciennes
+     considérées compromises.
+  3. *Purge de l'historique* : `git filter-repo --invert-paths`, force-push des branches.
+  4. *Garde mise en place* (cette entrée) : sans garde, la même erreur peut revenir au
+     prochain `git add -A`.
+- **Correction** (appliquée) :
+  - `.gitignore` : `**/.env` et `**/.env.*` ignorés à toute profondeur, sauf
+    `**/.env.example`.
+  - Hooks Git **locaux**, installés dans `.git/hooks` et jamais versionnés (ils ne
+    partent pas sur GitHub) : `pre-commit` refuse un fichier indexé `.env` ou
+    `.env.*` (hors `.env.example`), ou une ligne ajoutée qui affecte une valeur non
+    vide à `DB_PASS`, `JWT_SECRET`, `PASSWORD`, `SECRET` ou `API_KEY` ; les gabarits
+    (vide, `change-me`, `<placeholder>`, `${VAR}`) passent. Il refuse aussi un commit
+    direct sur `main` ou `dev`. `commit-msg` impose `type(scope): description`.
+  - Les scripts sont conservés hors du dépôt et réinstallés après chaque clone.
+  - Testé : commit d'un `.env` forcé (`git add -f`), d'un `.env.local`, d'une
+    constante `API_KEY` en dur → refusés ; `.env.example` avec gabarits → accepté.
+  - Limite connue : un hook local se contourne par `git commit --no-verify` et ne
+    s'applique qu'aux clones où il a été installé. Un scan côté serveur (GitHub secret
+    scanning / push protection) reste à activer en complément.
+
 ## 2026-12-20 — Secrets commités dans le dépôt Git
 
 - **Date** : 2026-12-20
