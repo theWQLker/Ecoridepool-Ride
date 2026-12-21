@@ -1,0 +1,70 @@
+# Environnement de développement local d'EcoRidePool.
+# Mise en route : cp .env.example .env, puis docker compose up.
+#
+# Une seule image applicative, celle du Dockerfile racine que Render utilise
+# en production : ce qui marche ici marche en ligne, rien n'est découvert au
+# déploiement qui n'était pas déjà visible en local.
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:10000"
+    environment:
+      # development : affiche les traces d'erreur, jamais en ligne.
+      APP_ENV: development
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      # Le MySQL local ne chiffre pas ses connexions, TiDB Cloud si.
+      DB_SSL: "0"
+      MONGO_URI: mongodb://mongo:27017
+    volumes:
+      # Seuls app/ et public/ sont montés : une modification du code se voit
+      # sans reconstruire, et vendor/ reste celui installé dans l'image.
+      # Après un changement de composer.json : docker compose build.
+      - ./app:/var/www/html/app
+      - ./public:/var/www/html/public
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASS}
+    volumes:
+      - db_data:/var/lib/mysql
+      # Exécutés par ordre alphabétique, au tout premier démarrage seulement
+      # (volume db_data vide). Pour repartir de zéro : docker compose down -v.
+      # Ces dumps seront remplacés par le schéma de feature/bdd-schema :
+      # ce montage et le README changeront dans la même tranche.
+      - ./data/data2/22253/ecoridepool_users.sql:/docker-entrypoint-initdb.d/01-users.sql:ro
+      - ./data/data2/22253/ecoridepool_vehicles.sql:/docker-entrypoint-initdb.d/02-vehicles.sql:ro
+      - ./data/data2/22253/ecoridepool_carpools.sql:/docker-entrypoint-initdb.d/03-carpools.sql:ro
+      - ./data/data2/22253/ecoridepool_ride_requests.sql:/docker-entrypoint-initdb.d/04-ride_requests.sql:ro
+      - ./data/data2/22253/ecoridepool_ride_reviews.sql:/docker-entrypoint-initdb.d/05-ride_reviews.sql:ro
+      - ./docker/mysql/10-commission.sql:/docker-entrypoint-initdb.d/10-commission.sql:ro
+    healthcheck:
+      # L'application attend que MySQL accepte les connexions, sinon les
+      # premières requêtes échoueraient pendant l'import des dumps.
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mongo:
+    image: mongo:7.0
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  db_data:
+  mongo_data:
