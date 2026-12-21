@@ -77,7 +77,7 @@
 
 								{% if user.role != 'admin' %}
 									{# FR : Un admin ne peut pas se suspendre lui-même. | EN : Prevent self-suspension for admins. #}
-									<form method="POST" action="/admin/user/{{ user.id }}/suspend" class="w-full">
+									<form method="POST" action="/admin/user/{{ user.id }}/suspend" class="w-full">{% include 'partials/csrf.twig' %}
 										<button type="submit" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded text-sm">
 											{% if user.suspended %}Unsuspend{% else %}Suspend
 											{% endif %}
@@ -130,7 +130,7 @@
 												Save
 											</button>
 											{% if user.role != 'admin' %}
-												<form method="POST" action="/admin/user/{{ user.id }}/suspend">
+												<form method="POST" action="/admin/user/{{ user.id }}/suspend">{% include 'partials/csrf.twig' %}
 													<button type="submit" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded text-xs">
 														{% if user.suspended %}Unsuspend{% else %}Suspend
 														{% endif %}

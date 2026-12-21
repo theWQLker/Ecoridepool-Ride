@@ -8,7 +8,7 @@
 		<h2 class="text-2xl font-bold text-green-800 mb-6 text-center">Leave a Review</h2>
 
 		{# Formulaire POST avis (cible = /review/submit) / Review POST form #}
-		<form method="POST" action="/review/submit" enctype="application/x-www-form-urlencoded">
+		<form method="POST" action="/review/submit" enctype="application/x-www-form-urlencoded">{% include 'partials/csrf.twig' %}
 			<input type="hidden" name="ride_request_id" value="{{ ride_request_id }}">
 			<input
 			type="hidden" name="target_id" value="{{ driver_id }}">

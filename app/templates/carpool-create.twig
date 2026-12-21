@@ -10,7 +10,7 @@
 		{# FR : Titre bilingue. | EN : Bilingual heading. #}
 
 		<form
-			method="post" action="/driver/carpools" class="space-y-4">
+			method="post" action="/driver/carpools" class="space-y-4">{% include 'partials/csrf.twig' %}
 			{# FR : Formulaire POST pour créer un trajet. | EN : POST form to create a carpool ride. #}
 			<input
 			name="pickup_location" placeholder="Departure / Départ" class="w-full p-2 border rounded" required>
