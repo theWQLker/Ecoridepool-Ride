@@ -350,7 +350,7 @@ class RideController
         }
 
         // 2. Annule
-        $this->db->prepare("UPDATE ride_requests SET status='cancelled' WHERE id=?")
+        $this->db->prepare("UPDATE ride_requests SET status='canceled' WHERE id=?")
             ->execute([$rideId]);
 
         // 3. Rembourse (passenger_count * 5)
