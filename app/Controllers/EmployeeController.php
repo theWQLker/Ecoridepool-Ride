@@ -2,7 +2,10 @@
 
 namespace App\Controllers;
 
+use App\Models\Carpool;
 use App\Models\Review;
+use App\Services\CarpoolService;
+use App\Services\Refusal;
 use App\Services\ReviewService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -23,72 +26,24 @@ class EmployeeController
     }
 
     /**
-     * Display employee dashboard (disputes, resolved rides, reviews)
-     * Affiche le tableau de bord employé (litiges, trajets résolus, avis)
+     * Tableau de bord employé : litiges ouverts, litiges résolus, avis à relire.
+     * EN: employee dashboard: open disputes, resolved ones, pending reviews.
      */
     public function index(Request $request, Response $response): Response
     {
-        try {
-            /**
-             * 1. Fetch carpools marked as "disputed"
-             *    Récupère les trajets dont le statut est "disputed"
-             *    LEFT JOIN avec ride_requests pour afficher l'utilisateur ayant signalé
-             */
-            $stmtDisputed = $this->db->prepare("
-                SELECT c.*, d.name AS driver_name, p.name AS flagged_by
-                FROM carpools c
-                JOIN users d ON c.driver_id = d.id
-                LEFT JOIN ride_requests rr ON rr.carpool_id = c.id AND rr.status = 'disputed'
-                LEFT JOIN users p ON rr.passenger_id = p.id
-                WHERE c.status = 'disputed'
-            ");
-            $stmtDisputed->execute();
-            $disputed = $stmtDisputed->fetchAll(PDO::FETCH_ASSOC);
+        return $this->renderDashboard($response);
+    }
 
-            /**
-             * 2. Fetch carpools marked as "resolved"
-             *    Récupère les trajets dont le statut est "resolved"
-             */
-            $stmtResolved = $this->db->prepare("
-                SELECT c.*, d.name AS driver_name, p.name AS flagged_by
-                FROM carpools c
-                JOIN users d ON c.driver_id = d.id
-                LEFT JOIN ride_requests rr ON rr.carpool_id = c.id AND rr.status = 'disputed'
-                LEFT JOIN users p ON rr.passenger_id = p.id
-                WHERE c.status = 'resolved'
-            ");
-            $stmtResolved->execute();
-            $resolved = $stmtResolved->fetchAll(PDO::FETCH_ASSOC);
+    private function renderDashboard(Response $response, ?string $error = null): Response
+    {
+        $carpools = new Carpool($this->db);
 
-            /**
-             * 3. Fetch all ride reviews grouped with related data:
-             *    - Author's name (users table)
-             *    - Ride details (pickup/dropoff from ride_requests)
-             *    - Driver's name (via carpools → users)
-             *
-             *    Récupère tous les avis avec :
-             *    - l’auteur
-             *    - le conducteur concerné
-             *    - la localisation départ / arrivée
-             */
-            $reviews = (new Review($this->db))->findPending();
-
-            // Render the dashboard view
-            // Rendu final de la page tableau de bord
-            return $this->view->render($response, 'employee.twig', [
-                'disputes' => $disputed,
-                'resolved' => $resolved,
-                'reviews'  => $reviews
-            ]);
-        } catch (\PDOException $e) {
-            // Error handling / Gestion d’erreur base de données
-            $response->getBody()->write(json_encode([
-                'error' => 'Database error: ' . $e->getMessage()
-            ]));
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
-        }
+        return $this->view->render($response, 'employee.twig', [
+            'disputes' => $carpools->findDisputes('disputed'),
+            'resolved' => $carpools->findDisputes('resolved'),
+            'reviews'  => (new Review($this->db))->findPending(),
+            'error'    => $error,
+        ]);
     }
 
     /**
@@ -154,15 +109,17 @@ class EmployeeController
     }
 
     /**
-     * Mark a carpool as resolved
-     * Marque un trajet comme résolu (statut = resolved)
+     * Clôt un litige, ou réaffiche la page avec la raison du refus.
+     * EN: closes a dispute, or shows the page again with the reason.
      */
     public function resolve(Request $request, Response $response, array $args): Response
     {
-        $carpoolId = $args['id'];
-
-        $stmt = $this->db->prepare("UPDATE carpools SET status = 'resolved' WHERE id = ?");
-        $stmt->execute([$carpoolId]);
+        try {
+            (new CarpoolService($this->db))->resolve((int) $args['id']);
+        } catch (Refusal $refusal) {
+            return $this->renderDashboard($response, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
+        }
 
         return $response->withHeader('Location', '/employee')->withStatus(302);
     }

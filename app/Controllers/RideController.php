@@ -90,6 +90,24 @@ class RideController
         ]);
     }
 
+    /**
+     * Le passager signale un problème sur un trajet terminé.
+     * EN: the passenger reports a problem on a completed ride.
+     */
+    public function dispute(Request $request, Response $response, array $args): Response
+    {
+        try {
+            $this->service->dispute((int) $args['id'], (int) $_SESSION['user']['id']);
+        } catch (Refusal $refusal) {
+            return $this->renderPassengerHistory($response, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
+        }
+
+        $_SESSION['flash'] = 'Problème signalé. Un employé va étudier ce trajet.';
+
+        return $response->withHeader('Location', '/rides')->withStatus(302);
+    }
+
     /*--------------------------------------------------------------------
       getDriverRideHistory()
       FR : Historique conducteur : covoiturages + avis reçus

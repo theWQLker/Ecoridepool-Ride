@@ -233,6 +233,43 @@ class Carpool
     }
 
     /**
+     * Change un statut seulement s'il vaut encore $from. Pour les passages qui
+     * ne dépendent pas du conducteur : le litige et sa résolution.
+     * EN: changes the status only if it is still $from.
+     */
+    public function transition(int $id, string $from, string $to): bool
+    {
+        $stmt = $this->db->prepare('UPDATE carpools SET status = ? WHERE id = ? AND status = ?');
+        $stmt->execute([$to, $id, $from]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
+     * Trajets en litige ou résolus, avec tous les passagers qui ont signalé.
+     * Les noms viennent d'une sous-requête : avec une jointure, un trajet
+     * signalé par deux passagers s'affichait deux fois.
+     * EN: disputed or resolved carpools, one row each, with every reporter.
+     */
+    public function findDisputes(string $status): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT c.id, c.pickup_location, c.dropoff_location, c.status, d.name AS driver_name,
+                   (SELECT GROUP_CONCAT(p.name ORDER BY p.name SEPARATOR ', ')
+                      FROM ride_requests r
+                      JOIN users p ON p.id = r.passenger_id
+                     WHERE r.carpool_id = c.id AND r.status = 'disputed') AS flagged_by
+              FROM carpools c
+              JOIN users d ON d.id = c.driver_id
+             WHERE c.status = ?
+             ORDER BY c.departure_time DESC
+        ");
+        $stmt->execute([$status]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Fait passer un trajet d'un statut au suivant, pour son conducteur.
      *
      * Les conditions sont dans l'UPDATE, pas dans une lecture faite avant :

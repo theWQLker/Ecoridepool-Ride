@@ -87,7 +87,7 @@ return function (App $app) {
         $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
         $group->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
         $group->post('/review/submit', [ReviewController::class, 'submit']);
-        $group->post('/dispute/{id}', [ReviewController::class, 'dispute']);
+        $group->post('/dispute/{id}', [RideController::class, 'dispute']);
     })->add(RoleMiddleware::compteActif($container));
 
     // =========================

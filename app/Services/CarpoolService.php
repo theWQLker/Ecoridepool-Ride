@@ -411,6 +411,56 @@ class CarpoolService
     }
 
     /**
+     * Un passager signale un problème sur un trajet terminé. Sa réservation dit
+     * qui a signalé, le trajet dit qu'un employé doit regarder : les deux
+     * changent ensemble. Aucun crédit ne bouge.
+     *
+     * EN: a passenger reports a problem. The booking (who) and the carpool
+     * (what to review) change together. No credits move.
+     *
+     * @throws Refusal
+     */
+    public function dispute(int $bookingId, int $passengerId): void
+    {
+        Transaction::run($this->db, function () use ($bookingId, $passengerId): void {
+            [$carpool, $booking] = $this->lockOwnBooking($bookingId, $passengerId);
+
+            if ($booking['status'] === 'disputed') {
+                throw new Refusal('Vous avez déjà signalé ce trajet.');
+            }
+            if ($booking['status'] !== 'completed') {
+                throw new Refusal('Signalement impossible : seul un trajet terminé peut être signalé.');
+            }
+            // « disputed » : un autre passager a signalé avant.
+            if (!in_array($carpool['status'], ['completed', 'disputed'], true)) {
+                throw new Refusal('Signalement impossible : le litige de ce trajet est déjà résolu.');
+            }
+
+            $this->bookings->setStatus($bookingId, 'disputed');
+            $this->carpools->transition((int) $carpool['id'], 'completed', 'disputed');
+        });
+    }
+
+    /**
+     * Un employé clôt un litige. Une seule écriture, avec sa condition : pas
+     * besoin de transaction.
+     * EN: an employee closes a dispute, only from the disputed status.
+     *
+     * @throws Refusal
+     */
+    public function resolve(int $carpoolId): void
+    {
+        if ($this->carpools->transition($carpoolId, 'disputed', 'resolved')) {
+            return;
+        }
+
+        if ($this->carpools->findWithDetails($carpoolId) === null) {
+            throw new Refusal("Ce trajet n'existe pas.", 404);
+        }
+        throw new Refusal("Résolution impossible : ce trajet n'est pas en litige.");
+    }
+
+    /**
      * Ce que le passager a payé, au prix figé le jour de sa réservation.
      */
     private static function paid(array $booking): int

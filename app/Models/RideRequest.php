@@ -95,11 +95,12 @@ class RideRequest
     }
 
     /**
-     * Nombre de trajets terminés d'un passager. EN: completed trips count.
+     * Nombre de trajets terminés d'un passager, ceux qu'il a signalés compris.
+     * EN: completed trips count, reported ones included.
      */
     public function countCompleted(int $passengerId): int
     {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM ride_requests WHERE passenger_id = ? AND status = 'completed'");
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM ride_requests WHERE passenger_id = ? AND status IN ('completed', 'disputed')");
         $stmt->execute([$passengerId]);
 
         return (int) $stmt->fetchColumn();

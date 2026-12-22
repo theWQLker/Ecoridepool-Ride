@@ -7,6 +7,10 @@
 		{# Titre tableau de bord | Dashboard title #}
 		<h2 class="text-2xl font-bold text-green-800 text-center mb-6">Employee Dashboard</h2>
 
+		{% if error %}
+			<p class="mb-6 p-3 rounded bg-red-100 text-red-800 text-center text-sm" role="alert">{{ error }}</p>
+		{% endif %}
+
 		{# Barre de navigation fixe | Sticky navigation bar #}
 		<div class="sticky top-16 bg-gray-100 bg-opacity-95 py-3 z-20 mb-6" style="backdrop-filter: blur(4px);">
 			<div class="flex justify-center space-x-4">
