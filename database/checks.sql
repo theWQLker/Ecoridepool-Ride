@@ -52,11 +52,24 @@ SELECT 'prix au-dessus du prix conseillé', COUNT(*)
   FROM carpools
  WHERE distance_km IS NOT NULL AND price_per_seat > GREATEST(5, CEIL(distance_km / 20))
 UNION ALL
+-- Une réservation annulée garde le départ et l'arrivée de son époque : le
+-- conducteur a pu modifier le trajet depuis.
 SELECT 'réservation dont le conducteur ou le trajet recopié diffère', COUNT(*)
   FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
  WHERE r.driver_id <> c.driver_id
-    OR r.pickup_location <> c.pickup_location
-    OR r.dropoff_location <> c.dropoff_location
+    OR (r.status <> 'canceled' AND (r.pickup_location <> c.pickup_location
+                                 OR r.dropoff_location <> c.dropoff_location))
+UNION ALL
+SELECT 'statuts du trajet et de la réservation incompatibles', COUNT(*)
+  FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
+ WHERE (r.status = 'accepted' AND c.status NOT IN ('upcoming', 'in progress'))
+    OR (r.status = 'completed' AND c.status NOT IN ('completed', 'disputed', 'resolved'))
+    OR (r.status = 'disputed' AND c.status NOT IN ('disputed', 'resolved'))
+UNION ALL
+SELECT 'trajet en litige ou résolu sans passager qui a signalé', COUNT(*)
+  FROM carpools c
+ WHERE c.status IN ('disputed', 'resolved')
+   AND NOT EXISTS (SELECT 1 FROM ride_requests r WHERE r.carpool_id = c.id AND r.status = 'disputed')
 UNION ALL
 SELECT 'trajet avec le véhicule d''un autre conducteur', COUNT(*)
   FROM carpools c JOIN vehicles v ON v.id = c.vehicle_id

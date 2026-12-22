@@ -83,10 +83,11 @@ return function (App $app) {
         $group->post('/profile/top-up', [ProfileController::class, 'topUp']);
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
+        $group->post('/rides/{id}/cancel', [RideController::class, 'cancelBooking']);
         $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
         $group->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
         $group->post('/review/submit', [ReviewController::class, 'submit']);
-        $group->post('/dispute/{id}', [ReviewController::class, 'dispute']);
+        $group->post('/dispute/{id}', [RideController::class, 'dispute']);
     })->add(RoleMiddleware::compteActif($container));
 
     // =========================
@@ -100,20 +101,14 @@ return function (App $app) {
         $group->get('/dashboard', [RideController::class, 'getDriverRideHistory']);
         $group->get('/carpools/create', CarpoolController::class . ':createForm');
         $group->post('/carpools', CarpoolController::class . ':storeCarpool');
+        $group->get('/carpools/{id}/edit', [CarpoolController::class, 'editForm']);
+        $group->post('/carpools/{id}/edit', [CarpoolController::class, 'updateCarpool']);
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
+        $group->post('/carpools/{id}/cancel', [CarpoolController::class, 'cancelCarpool']);
         $group->post('/vehicles', [DriverController::class, 'addVehicle']);
         $group->post('/vehicles/{id}/delete', [DriverController::class, 'deleteVehicle']);
     })->add(new RoleMiddleware($container, ['driver']));
-
-    // =========================
-    // PASSENGER ROUTES
-    // =========================
-    // complete-ride et cancel-ride retirées (5 routes) : aucun template rendu ni
-    // aucun JS ne les appelait (seul carpool.twig, que rien n'affiche), et
-    // completeRide lit la table rides, absente des dumps. Une route supprimée
-    // ne peut plus être attaquée ; cancelRide sera rebranché par
-    // feature/cycle-de-vie-trajet avec la règle d'annulation.
 
     // =========================
     // CARPOOL BROWSING (PASSENGER)

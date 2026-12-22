@@ -42,14 +42,47 @@ class RideRequest
     }
 
     /**
+     * EN: one booking by id, or null.
+     */
+    public function find(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM ride_requests WHERE id = ?');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Relit une réservation et la verrouille. À appeler après Carpool::lock,
+     * comme partout ailleurs.
+     * EN: reads and locks a booking. The carpool must already be locked.
+     */
+    public function lock(int $id): array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM ride_requests WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * EN: changes a booking's status. The caller holds the lock.
+     */
+    public function setStatus(int $id, string $status): void
+    {
+        $this->db->prepare('UPDATE ride_requests SET status = ? WHERE id = ?')->execute([$status, $id]);
+    }
+
+    /**
      * Réservations d'un passager avec leur trajet, et si l'avis est déjà donné.
+     * Départ et arrivée viennent de la réservation : si elle est annulée, le
+     * conducteur a pu modifier le trajet ensuite.
      * EN: a passenger's bookings with their trip and whether it was reviewed.
      */
     public function historyOf(int $passengerId): array
     {
         $stmt = $this->db->prepare('
-            SELECT r.*, c.departure_time, c.pickup_location, c.dropoff_location,
-                   c.status AS carpool_status,
+            SELECT r.*, c.departure_time, c.status AS carpool_status,
                    EXISTS (SELECT 1 FROM ride_reviews a WHERE a.ride_request_id = r.id) AS review_exists
               FROM ride_requests r
               JOIN carpools c ON c.id = r.carpool_id
@@ -62,11 +95,12 @@ class RideRequest
     }
 
     /**
-     * Nombre de trajets terminés d'un passager. EN: completed trips count.
+     * Nombre de trajets terminés d'un passager, ceux qu'il a signalés compris.
+     * EN: completed trips count, reported ones included.
      */
     public function countCompleted(int $passengerId): int
     {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM ride_requests WHERE passenger_id = ? AND status = 'completed'");
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM ride_requests WHERE passenger_id = ? AND status IN ('completed', 'disputed')");
         $stmt->execute([$passengerId]);
 
         return (int) $stmt->fetchColumn();
@@ -91,15 +125,43 @@ class RideRequest
     }
 
     /**
-     * Ce passager a-t-il déjà une réservation sur ce trajet ?
-     * EN: does this passenger already have a booking on this carpool?
+     * La réservation de ce passager sur ce trajet, annulée comprise, ou null.
+     * EN: this passenger's booking on this carpool, canceled or not, or null.
      */
-    public function existsFor(int $passengerId, int $carpoolId): bool
+    public function findFor(int $passengerId, int $carpoolId): ?array
     {
-        $stmt = $this->db->prepare('SELECT 1 FROM ride_requests WHERE passenger_id = ? AND carpool_id = ?');
+        $stmt = $this->db->prepare('SELECT id, status FROM ride_requests WHERE passenger_id = ? AND carpool_id = ?');
         $stmt->execute([$passengerId, $carpoolId]);
 
-        return $stmt->fetchColumn() !== false;
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Remet en service une réservation annulée, avec les conditions du jour. La
+     * base n'accepte qu'une ligne par passager et par trajet : on ne peut pas
+     * en ajouter une deuxième. L'ancien débit et son remboursement restent
+     * dans les mouvements de crédits.
+     * EN: reactivates a canceled booking with today's price. Only one row per
+     * passenger and carpool is allowed; past movements keep the history.
+     *
+     * @param array $carpool Ligne du trajet, lue sous verrou.
+     */
+    public function rebook(int $id, array $carpool, int $seats, int $commission): void
+    {
+        $this->db->prepare("
+            UPDATE ride_requests
+               SET pickup_location = ?, dropoff_location = ?, passenger_count = ?,
+                   price_per_seat = ?, commission = ?, status = 'accepted',
+                   created_at = CURRENT_TIMESTAMP
+             WHERE id = ?
+        ")->execute([
+            $carpool['pickup_location'],
+            $carpool['dropoff_location'],
+            $seats,
+            $carpool['price_per_seat'],
+            $commission,
+            $id,
+        ]);
     }
 
     /**

@@ -21,8 +21,10 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 ## Features
 
 - **Authentication** — registration, login, session management
-- **Trip management** — drivers create trips, start them and mark them completed
+- **Trip management** — drivers create trips, edit them while nobody has booked, start, complete or cancel them
 - **Booking system** — passengers search, filter, and join trips; booking runs in one locked transaction
+- **Cancellation** — a passenger or the driver cancels before the trip starts, every passenger gets a full refund
+- **Disputes** — passengers report a problem on a completed trip, employees resolve it
 - **Credits** — 20 at sign-up, free kilometres, simulated top-up, history of every movement, eco bonus on electric trips
 - **Vehicles** — drivers add several vehicles and delete unused ones
 - **Role-based dashboards** — separate views for Admin, Driver, and Passenger
@@ -113,7 +115,7 @@ docker compose run --rm db-tools backup.sh
 docker compose run --rm db-tools restore.sh <file> --ecraser
 ```
 
-The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md) (in French).
+The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses, cancellation and disputes in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md) (in French).
 
 ---
 

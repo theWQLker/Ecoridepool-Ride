@@ -6,8 +6,9 @@
 	<div
 		class="p-4 max-w-md mx-auto">
 		{# FR : Conteneur centré avec largeur maximale. | EN : Centered container with max width. #}
-		<h2 class="text-xl font-bold mb-4">Offer a Carpool / Proposer un covoiturage</h2>
-		{# FR : Titre bilingue. | EN : Bilingual heading. #}
+		<h2 class="text-xl font-bold mb-4">{{ carpool_id ? 'Modifier le trajet' : 'Offer a Carpool / Proposer un covoiturage' }}</h2>
+		{# Le même formulaire publie et modifie : mêmes champs, mêmes contrôles.
+		   EN: one form for publishing and editing. #}
 
 		{% if erreur %}
 			{# Refus de la base (places, date, véhicule) : la raison, en clair. #}
@@ -15,7 +16,7 @@
 		{% endif %}
 
 		<form
-			method="post" action="/driver/carpools" class="space-y-4">{% include 'partials/csrf.twig' %}
+			method="post" action="/driver/carpools{{ carpool_id ? '/' ~ carpool_id ~ '/edit' }}" class="space-y-4">{% include 'partials/csrf.twig' %}
 			{# FR : Formulaire POST pour créer un trajet. | EN : POST form to create a carpool ride. #}
 			<input
 			name="pickup_location" value="{{ form.pickup_location ?? '' }}" placeholder="Departure / Départ" class="w-full p-2 border rounded" required>
@@ -60,7 +61,7 @@
 			</select>
 
 			<button type="submit" class="bg-green-700 text-white px-4 py-2 rounded">
-				Publish Carpool / Publier le trajet
+				{{ carpool_id ? 'Enregistrer' : 'Publish Carpool / Publier le trajet' }}
 			</button>
 			{# FR : Bouton d’envoi. | EN : Submit button. #}
 		</form>

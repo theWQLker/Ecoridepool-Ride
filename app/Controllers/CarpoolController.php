@@ -137,8 +137,20 @@ class CarpoolController
     }
 
     /**
-     * Démarrer et clôturer répondent de la même façon : le tableau de bord si
-     * c'est fait, la page du trajet avec la raison si c'est refusé.
+     * Le conducteur annule son trajet et rembourse ses passagers.
+     * EN: the driver cancels their carpool, passengers are refunded.
+     */
+    public function cancelCarpool(Request $request, Response $response, array $args): Response
+    {
+        return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
+            $refunded = $this->service->cancel($carpoolId, $driverId);
+            $_SESSION['flash'] = "Trajet annulé, réservations remboursées : {$refunded}.";
+        });
+    }
+
+    /**
+     * Démarrer, clôturer et annuler répondent de la même façon : le tableau de
+     * bord si c'est fait, la page du trajet avec la raison si c'est refusé.
      *
      * @param callable(int, int): void $action
      */
@@ -171,31 +183,80 @@ class CarpoolController
     {
         $form = (array) $request->getParsedBody();
 
-        try {
+        return $this->saveForm($response, $form, '/carpools', null, function () use ($form): void {
             $this->service->publish((int) $_SESSION['user']['id'], $form);
+        });
+    }
+
+    /**
+     * Formulaire de modification, rempli avec le trajet actuel.
+     * EN: edit form, filled with the current carpool.
+     */
+    public function editForm(Request $request, Response $response, array $args): Response
+    {
+        $carpoolId = (int) $args['id'];
+
+        try {
+            $carpool = $this->service->findEditable($carpoolId, (int) $_SESSION['user']['id']);
         } catch (Refusal $refusal) {
-            return $this->renderForm($response, $form, $refusal->getMessage())
+            return $this->renderDetail($response, $carpoolId, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
+        }
+
+        // Le champ datetime-local attend « 2027-01-15T08:00 ».
+        $carpool['departure_time'] = date('Y-m-d\TH:i', strtotime($carpool['departure_time']));
+
+        return $this->renderForm($response, $carpool, null, $carpoolId);
+    }
+
+    /**
+     * Enregistre la modification d'un trajet.
+     * EN: saves an edited carpool.
+     */
+    public function updateCarpool(Request $request, Response $response, array $args): Response
+    {
+        $form = (array) $request->getParsedBody();
+        $carpoolId = (int) $args['id'];
+
+        return $this->saveForm($response, $form, '/driver/dashboard', $carpoolId, function () use ($carpoolId, $form): void {
+            $this->service->edit($carpoolId, (int) $_SESSION['user']['id'], $form);
+            $_SESSION['flash'] = 'Trajet modifié.';
+        });
+    }
+
+    /**
+     * Publier et modifier répondent de la même façon : la page suivante si c'est
+     * fait, le formulaire avec la raison si c'est refusé.
+     */
+    private function saveForm(Response $response, array $form, string $next, ?int $carpoolId, callable $save): Response
+    {
+        try {
+            $save();
+        } catch (Refusal $refusal) {
+            return $this->renderForm($response, $form, $refusal->getMessage(), $carpoolId)
                 ->withStatus($refusal->getCode());
         } catch (\PDOException $e) {
             // Date illisible ou nombre trop grand pour sa colonne : la base
             // refuse. Le détail SQL reste dans le journal.
-            error_log('storeCarpool : ' . $e->getMessage());
-            return $this->renderForm($response, $form, 'Trajet non publié : vérifiez la date, la distance et la durée.')
+            error_log('saveForm : ' . $e->getMessage());
+            return $this->renderForm($response, $form, 'Trajet non enregistré : vérifiez la date, la distance et la durée.', $carpoolId)
                 ->withStatus(400);
         }
 
-        return $response->withHeader('Location', '/carpools')->withStatus(302);
+        return $response->withHeader('Location', $next)->withStatus(302);
     }
 
     /**
-     * @param array $form Valeurs déjà saisies, pour ne pas les faire retaper.
+     * @param array    $form      Valeurs déjà saisies, pour ne pas les faire retaper.
+     * @param int|null $carpoolId Trajet à modifier, null pour en publier un.
      */
-    private function renderForm(Response $response, array $form = [], ?string $error = null): Response
+    private function renderForm(Response $response, array $form = [], ?string $error = null, ?int $carpoolId = null): Response
     {
-        return $this->view->render($response, 'carpool-create.twig', [
-            'vehicles' => $this->vehicles->findAllByDriver((int) $_SESSION['user']['id']),
-            'form'     => $form,
-            'erreur'   => $error,
+        return $this->view->render($response, 'carpool-form.twig', [
+            'vehicles'   => $this->vehicles->findAllByDriver((int) $_SESSION['user']['id']),
+            'form'       => $form,
+            'erreur'     => $error,
+            'carpool_id' => $carpoolId,
         ]);
     }
 

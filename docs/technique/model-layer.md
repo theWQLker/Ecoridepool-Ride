@@ -16,7 +16,7 @@ Un contrôleur lit la requête, appelle un service, répond. Les règles sont da
 | Classe | Rôle |
 |---|---|
 | `CreditRules` | Les nombres et les calculs : prix, commission, bonus. Aucun accès à la base. |
-| `CarpoolService` | Publier, réserver, démarrer, clôturer. |
+| `CarpoolService` | Publier, modifier, réserver, annuler, démarrer, clôturer, signaler, résoudre. |
 | `AccountService` | Inscription, kilomètres offerts, recharge simulée. |
 | `VehicleService` | Ajouter ou supprimer un véhicule. |
 | `ReviewService` | Avis et note du conducteur. |
@@ -99,7 +99,7 @@ L'ancien code, sur le même TiDB, vendait la dernière place plusieurs fois dans
 - La recharge est une simulation : aucun paiement, aucune donnée bancaire.
 - Un véhicule ne se modifie pas : changer son énergie après une réservation
   donnerait un bonus à tort. On le supprime tant qu'il n'a pas servi.
-- L'annulation d'une réservation ou d'un trajet n'est pas encore branchée, et un
-  litige ne bouge aucun crédit.
+- Un litige ne bouge aucun crédit. L'annulation est arrivée après cette fiche :
+  voir [cycle-de-vie-trajet.md](cycle-de-vie-trajet.md).
 - Les essais simultanés ont été faits à la main, pas encore par des tests
   automatiques.

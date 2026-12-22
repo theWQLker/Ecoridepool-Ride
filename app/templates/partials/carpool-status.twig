@@ -1,0 +1,12 @@
+{# Libellé français d'un statut de trajet, au même endroit pour le passager et
+   le conducteur.
+   EN: French label of a carpool status. #}
+{%- set labels = {
+	'upcoming':    'À venir',
+	'in progress': 'En cours',
+	'completed':   'Terminé',
+	'disputed':    'En litige',
+	'resolved':    'Litige résolu',
+	'canceled':    'Annulé'
+} -%}
+{{- labels[status] -}}

@@ -143,7 +143,7 @@ CREATE TABLE ride_requests (
   completed_at     DATETIME          NULL,
   PRIMARY KEY (id),
   -- Une seule ligne par passager et par trajet, même après une annulation :
-  -- réserver de nouveau devra remettre cette ligne à « accepted ».
+  -- réserver de nouveau remet cette ligne à « accepted », au prix du jour.
   UNIQUE KEY uq_ride_requests_passenger_carpool (passenger_id, carpool_id),
   KEY idx_ride_requests_driver (driver_id),
   KEY idx_ride_requests_carpool (carpool_id),

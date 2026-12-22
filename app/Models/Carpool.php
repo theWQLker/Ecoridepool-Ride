@@ -38,7 +38,8 @@ class Carpool
 
     /**
      * Trajets d'un conducteur pour son tableau de bord : en cours d'abord, puis
-     * ceux qui ont des passagers, puis les autres à venir, puis les terminés.
+     * ceux qui ont des passagers, puis les autres à venir, puis les passés
+     * (terminés, en litige, résolus, annulés).
      * EN: a driver's trips, the ones needing attention first.
      */
     public function findByDriver(int $driverId): array
@@ -48,7 +49,6 @@ class Carpool
                    total_seats, occupied_seats, status
               FROM carpools
              WHERE driver_id = ?
-               AND status IN ('upcoming', 'in progress', 'completed')
              ORDER BY CASE
                         WHEN status = 'in progress'                     THEN 1
                         WHEN status = 'upcoming' AND occupied_seats > 0 THEN 2
@@ -63,7 +63,36 @@ class Carpool
     }
 
     /**
+     * L'heure qu'il est à Paris, au même format que departure_time.
+     *
+     * Le conducteur saisit l'heure de Paris et la base la garde telle quelle.
+     * PHP, MySQL et TiDB sont réglés en UTC : comparer à NOW() laisserait
+     * réserver un trajet parti depuis une heure en hiver, deux en été. PHP
+     * connaît ce décalage sans rien installer ; la base aurait besoin de tables
+     * de fuseaux horaires, qui ne sont pas toujours chargées.
+     *
+     * EN: current time in Paris. Departure times are typed and stored as Paris
+     * local time while the servers run in UTC, so NOW() would be 1-2 h late.
+     */
+    private static function parisNow(): string
+    {
+        return (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Paris')))->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * L'heure de départ est-elle passée ? Les deux textes ont le même format,
+     * année en premier : les comparer revient à comparer les dates.
+     * EN: is the departure time in the past?
+     */
+    public static function hasLeft(array $carpool): bool
+    {
+        return $carpool['departure_time'] <= self::parisNow();
+    }
+
+    /**
      * Trajets à venir où il reste une place, selon les filtres de la recherche.
+     * Un trajet en retard reste « upcoming » pour que son conducteur puisse
+     * encore le démarrer, mais il n'est plus proposé.
      * EN: upcoming carpools with a free seat, matching the search filters.
      *
      * @param array $filters pickup, dropoff, minSeats, energy, eco (tous facultatifs)
@@ -76,9 +105,10 @@ class Carpool
             JOIN users    u ON c.driver_id  = u.id
             JOIN vehicles v ON c.vehicle_id = v.id
             WHERE c.status = 'upcoming'
+              AND c.departure_time > ?
               AND c.occupied_seats < c.total_seats
         ";
-        $values = [];
+        $values = [self::parisNow()];
 
         // Le texte SQL ne reçoit que des « ? » : les valeurs tapées par le
         // visiteur partent à part et ne peuvent pas devenir du SQL.
@@ -144,6 +174,22 @@ class Carpool
     }
 
     /**
+     * Remplace les informations d'un trajet. L'appelant tient le verrou.
+     * EN: replaces a carpool's details. The caller holds the lock.
+     */
+    public function update(int $id, array $data): void
+    {
+        $this->db->prepare('
+            UPDATE carpools
+               SET vehicle_id = :vehicle_id, pickup_location = :pickup_location,
+                   dropoff_location = :dropoff_location, departure_time = :departure_time,
+                   distance_km = :distance_km, duration_min = :duration_min,
+                   price_per_seat = :price_per_seat, total_seats = :total_seats
+             WHERE id = :id
+        ')->execute(['id' => $id] + $data);
+    }
+
+    /**
      * Lit un trajet et le verrouille jusqu'à la fin de la transaction : une
      * autre réservation du même trajet attend ici, puis lit des places à jour.
      * EN: reads and locks the row until the transaction ends.
@@ -164,6 +210,63 @@ class Carpool
     {
         $this->db->prepare('UPDATE carpools SET occupied_seats = occupied_seats + ? WHERE id = ?')
             ->execute([$seats, $id]);
+    }
+
+    /**
+     * Rend des places annulées. L'appelant tient le verrou.
+     * EN: gives cancelled seats back. The caller holds the lock.
+     */
+    public function releaseSeats(int $id, int $seats): void
+    {
+        $this->db->prepare('UPDATE carpools SET occupied_seats = occupied_seats - ? WHERE id = ?')
+            ->execute([$seats, $id]);
+    }
+
+    /**
+     * Annule un trajet et libère toutes ses places. L'appelant tient le verrou.
+     * EN: cancels a carpool and frees every seat. The caller holds the lock.
+     */
+    public function cancel(int $id): void
+    {
+        $this->db->prepare("UPDATE carpools SET status = 'canceled', occupied_seats = 0 WHERE id = ?")
+            ->execute([$id]);
+    }
+
+    /**
+     * Change un statut seulement s'il vaut encore $from. Pour les passages qui
+     * ne dépendent pas du conducteur : le litige et sa résolution.
+     * EN: changes the status only if it is still $from.
+     */
+    public function transition(int $id, string $from, string $to): bool
+    {
+        $stmt = $this->db->prepare('UPDATE carpools SET status = ? WHERE id = ? AND status = ?');
+        $stmt->execute([$to, $id, $from]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
+     * Trajets en litige ou résolus, avec tous les passagers qui ont signalé.
+     * Les noms viennent d'une sous-requête : avec une jointure, un trajet
+     * signalé par deux passagers s'affichait deux fois.
+     * EN: disputed or resolved carpools, one row each, with every reporter.
+     */
+    public function findDisputes(string $status): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT c.id, c.pickup_location, c.dropoff_location, c.status, d.name AS driver_name,
+                   (SELECT GROUP_CONCAT(p.name ORDER BY p.name SEPARATOR ', ')
+                      FROM ride_requests r
+                      JOIN users p ON p.id = r.passenger_id
+                     WHERE r.carpool_id = c.id AND r.status = 'disputed') AS flagged_by
+              FROM carpools c
+              JOIN users d ON d.id = c.driver_id
+             WHERE c.status = ?
+             ORDER BY c.departure_time DESC
+        ");
+        $stmt->execute([$status]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
@@ -310,29 +413,6 @@ class Carpool
         if ($carpoolId !== null) {
             $this->decrementOccupiedSeats($carpoolId, (int)$rideInfo['passenger_count']);
             // checkAndMarkAsCompleted appelé dans decrementOccupiedSeats
-        }
-    }
-
-    /*--------------------------------------------------------------------
-      decrementSeatsByRide()
-      FR : Libère des sièges suite à l’annulation d’un ride.
-      EN : Free seats when a ride is cancelled.
-    --------------------------------------------------------------------*/
-    public function decrementSeatsByRide(int $rideId): void
-    {
-        $stmt = $this->db->prepare("
-            SELECT r.driver_id, rr.passenger_count
-            FROM rides r
-            JOIN ride_requests rr ON r.passenger_id = rr.passenger_id
-            WHERE r.id = :ride_id
-        ");
-        $stmt->execute(['ride_id' => $rideId]);
-        $info = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$info) return;
-
-        $carpoolId = $this->getActiveCarpoolId($info['driver_id']);
-        if ($carpoolId !== null) {
-            $this->decrementOccupiedSeats($carpoolId, (int)$info['passenger_count']);
         }
     }
 }

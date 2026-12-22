@@ -69,7 +69,7 @@ une par une par leur id. Ce qui est payé est exactement ce qui est terminé.
 maintenant à choisir le message, plus à décider.
 
 **La raison du refus est lue après.** Un `UPDATE` sans effet ne dit pas
-pourquoi. `refuserTransition` relit le trajet pour le message seulement :
+pourquoi. `explainRefusal` relit le trajet pour le message seulement :
 
 | Situation | Code | Message |
 |---|---|---|
@@ -137,8 +137,8 @@ mode pessimiste, qui est le mode par défaut des clusters neufs.
 
 - Corrigé depuis (`feature/model-layer`) : un trajet terminé ne se réserve plus,
   et le prix n'est plus écrit en dur.
-- Litige et résolution ne contrôlent pas leur statut de départ
-  (`feature/cycle-de-vie-trajet`).
+- Corrigé depuis : litige et résolution contrôlent leur statut de départ, voir
+  [cycle-de-vie-trajet.md](cycle-de-vie-trajet.md).
 - La 500 de la clôture renvoie le message SQL (`feature/validation`).
 - Le message de refus s'affiche en vert, deux fois, sous un bouton « Join »
   inutile au conducteur : c'est la page existante (`feature/ui-refonte`).
