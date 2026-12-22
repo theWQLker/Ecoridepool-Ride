@@ -1,0 +1,2 @@
+# Un script shell en fins de ligne Windows ne démarre pas dans un conteneur.
+*.sh text eol=lf

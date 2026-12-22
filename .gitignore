@@ -7,6 +7,9 @@
 **/.env.*
 !**/.env.example
 
+# Sauvegardes de base : elles contiennent des données personnelles.
+/backups
+
 /.idea
 /.vscode
 *.log

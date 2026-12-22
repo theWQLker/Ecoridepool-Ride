@@ -23,7 +23,7 @@
 
 | Compétence | Preuves (chemins) | Statut |
 |---|---|---|
-| **Mettre en place une base de données relationnelle** | `data/ful.sql`, `data/schema.mwb` (MCD MySQL Workbench), `data/dIAGRAM.PNG`, InnoDB + clés étrangères + `ON DELETE CASCADE`. **Mais** seules `users` / `rides` / `vehicles` sont définies — `carpools`, `ride_requests`, `ride_reviews` n'ont **aucun DDL nulle part** | **WEAK** |
+| **Mettre en place une base de données relationnelle** | `data/ful.sql`, `data/schema.mwb` (MCD MySQL Workbench), `data/dIAGRAM.PNG`, InnoDB + clés étrangères + `ON DELETE CASCADE`. **Mais** `ful.sql` ne définit que `users` / `rides` / `vehicles`. `carpools`, `ride_requests` et `ride_reviews` ne sont que dans deux exports mal nommés (`data/data` et `data/data2/22253/`), et **aucun fichier ne reconstruit seul** la base que le code utilise *(ligne corrigée le 2026-12-22 : l'audit disait à tort qu'elles n'avaient aucun DDL)* | **WEAK** |
 | **Développer des composants d'accès aux données SQL** | 5 modèles (`app/Models/`), `app/db.php` ; requêtes préparées PDO systématiques, `ERRMODE_EXCEPTION`, TLS pour TiDB Cloud | **OK** |
 | **Développer des composants d'accès aux données NoSQL** | `app/Services/PrefsService.php` — connexion paresseuse, timeouts bornés (3 s), dégradation gracieuse, docblocks bilingues. Fichier le plus abouti du dépôt | **OK** |
 | **Développer des composants métier côté serveur** | 8 contrôleurs, 2 856 lignes (`app/Controllers/`) : crédits, décrément de places, workflow de litiges, modération d'avis, tableaux de bord par rôle | **OK** |
@@ -77,7 +77,8 @@ Un validateur léger (email, politique de mot de passe, `password_confirm`, tél
 **Pourquoi :** aujourd'hui toute règle navigateur est contournable en curl — c'est précisément ce que le jury testera.
 
 ### 6. Livrer le schéma SQL complet
-`carpools`, `ride_requests` et `ride_reviews` n'ont aucun DDL. Produire un `schema.sql` (structure) + `seed.sql` (données) qui reconstruisent réellement l'application, et régénérer le MCD / MLD en cohérence.
+Les tables sont réparties entre plusieurs exports, sans fichier complet. Produire un `schema.sql` (structure) + `seed.sql` (données) qui reconstruisent réellement l'application, et régénérer le MCD / MLD en cohérence.
+**Fait le 2026-12-22 :** dossier `database/` et `docs/technique/bdd-schema.md`.
 
 ### 7. Produire les maquettes
 Wireframes (mobile + desktop) de 3-4 écrans clés, commités dans `docs/maquettes/`.

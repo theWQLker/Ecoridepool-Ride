@@ -232,42 +232,81 @@ class CarpoolController
             );
         }
 
-        /* --- INSERT réservation + commission ------------------------- */
-        $this->db->prepare("
-            INSERT INTO ride_requests
-               (passenger_id, driver_id, carpool_id,
-                pickup_location, dropoff_location,
-                passenger_count, status, created_at, commission)
-            VALUES (?, ?, ?, ?, ?, ?, 'accepted', NOW(), ?)
-        ")->execute([
-            $userId,
-            $carpool['driver_id'],
-            $carpoolId,
-            $carpool['pickup_location'],
-            $carpool['dropoff_location'],
-            $requestedSeats,
-            $commission
-        ]);
+        // La base peut refuser l'une des trois écritures : réservation déjà
+        // faite, plus de place, solde insuffisant. Les contrôles ci-dessus ont
+        // déjà répondu dans le cas normal ; ici, une autre requête est passée
+        // entre le contrôle et l'écriture.
+        // EN: the database may refuse any of the three writes when another
+        // request got in between the checks above and the write.
+        $reservationId = null;
+        $placesPrises  = false;
+        try {
+            /* --- INSERT réservation + commission ------------------------- */
+            $this->db->prepare("
+                INSERT INTO ride_requests
+                   (passenger_id, driver_id, carpool_id,
+                    pickup_location, dropoff_location,
+                    passenger_count, status, created_at, commission)
+                VALUES (?, ?, ?, ?, ?, ?, 'accepted', NOW(), ?)
+            ")->execute([
+                $userId,
+                $carpool['driver_id'],
+                $carpoolId,
+                $carpool['pickup_location'],
+                $carpool['dropoff_location'],
+                $requestedSeats,
+                $commission
+            ]);
+            $reservationId = (int)$this->db->lastInsertId();
 
-        /* ---------------------------------------------------------------
-           FR : Incrémente le nombre de sièges occupés
-           EN : Increment occupied seat count
-        --------------------------------------------------------------- */
-        $this->db->prepare("
-            UPDATE carpools
-               SET occupied_seats = occupied_seats + ?
-             WHERE id = ?
-        ")->execute([$requestedSeats, $carpoolId]);
+            /* ---------------------------------------------------------------
+               FR : Incrémente le nombre de sièges occupés
+               EN : Increment occupied seat count
+            --------------------------------------------------------------- */
+            $this->db->prepare("
+                UPDATE carpools
+                   SET occupied_seats = occupied_seats + ?
+                 WHERE id = ?
+            ")->execute([$requestedSeats, $carpoolId]);
+            $placesPrises = true;
 
-        /* ---------------------------------------------------------------
-           FR : Débite le passager du montant total
-           EN : Debit passenger’s credits
-        --------------------------------------------------------------- */
-        $this->db->prepare("
-            UPDATE users
-               SET credits = credits - ?
-             WHERE id = ?
-        ")->execute([$totalCost, $userId]);
+            /* ---------------------------------------------------------------
+               FR : Débite le passager du montant total
+               EN : Debit passenger’s credits
+            --------------------------------------------------------------- */
+            $this->db->prepare("
+                UPDATE users
+                   SET credits = credits - ?
+                 WHERE id = ?
+            ")->execute([$totalCost, $userId]);
+        } catch (\PDOException $e) {
+            // On défait ce qui est déjà écrit, sinon il resterait une
+            // réservation non payée. À remplacer par une transaction quand la
+            // réservation passera dans la couche modèle.
+            if ($placesPrises) {
+                $this->db->prepare("UPDATE carpools SET occupied_seats = occupied_seats - ? WHERE id = ?")
+                    ->execute([$requestedSeats, $carpoolId]);
+            }
+            if ($reservationId !== null) {
+                $this->db->prepare("DELETE FROM ride_requests WHERE id = ?")->execute([$reservationId]);
+            }
+
+            error_log('joinCarpool : ' . $e->getMessage());
+
+            // 1062 : unicité ; 3819 : CHECK ; 1690 et 1264 : nombre négatif
+            // dans une colonne UNSIGNED. Le reste est une vraie panne.
+            $message = match ($e->errorInfo[1] ?? null) {
+                1062       => "Vous avez déjà réservé ce trajet.",
+                3819       => "Réservation impossible : il n'y a plus assez de places.",
+                1690, 1264 => "Réservation impossible : votre solde est insuffisant.",
+                default    => null,
+            };
+            if ($message === null) {
+                throw $e;
+            }
+
+            return $this->reloadCarpoolWithMessage($response, $carpoolId, $message)->withStatus(409);
+        }
 
         // Retourne la page détail avec message de succès
         return $this->reloadCarpoolWithMessage(
@@ -507,7 +546,7 @@ class CarpoolController
           FR : Affiche le formulaire “Offrir un covoiturage” (liste véhicules)
           EN : Show “Offer a carpool” form (driver vehicles list)
        ------------------------------------------------------------------ */
-    public function createForm(Request $request, Response $response): Response
+    public function createForm(Request $request, Response $response, array $args = [], ?string $erreur = null): Response
     {
         $userId = $_SESSION['user']['id'] ?? null;
         $stmt   = $this->db->prepare("SELECT * FROM vehicles WHERE driver_id = ?");
@@ -515,7 +554,8 @@ class CarpoolController
         $vehicles = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return $this->view->render($response, 'carpool-create.twig', [
-            'vehicles' => $vehicles
+            'vehicles' => $vehicles,
+            'erreur'   => $erreur
         ]);
     }
 
@@ -529,20 +569,34 @@ class CarpoolController
         $data   = $request->getParsedBody();
         $userId = $_SESSION['user']['id'] ?? null;
 
-        $stmt = $this->db->prepare("
-               INSERT INTO carpools
-                   (driver_id, vehicle_id, pickup_location, dropoff_location,
-                    departure_time, total_seats, occupied_seats, status)
-               VALUES (?, ?, ?, ?, ?, ?, 0, 'upcoming')
-           ");
-        $stmt->execute([
-            $userId,
-            $data['vehicle_id'],
-            $data['pickup_location'],
-            $data['dropoff_location'],
-            $data['departure_time'],
-            $data['total_seats']
-        ]);
+        try {
+            $stmt = $this->db->prepare("
+                   INSERT INTO carpools
+                       (driver_id, vehicle_id, pickup_location, dropoff_location,
+                        departure_time, total_seats, occupied_seats, status)
+                   VALUES (?, ?, ?, ?, ?, ?, 0, 'upcoming')
+               ");
+            $stmt->execute([
+                $userId,
+                $data['vehicle_id'] ?? null,
+                $data['pickup_location'] ?? null,
+                $data['dropoff_location'] ?? null,
+                $data['departure_time'] ?? null,
+                $data['total_seats'] ?? null
+            ]);
+        } catch (\PDOException $e) {
+            // La base refuse un trajet sans lieu ni date, avec 0 place ou plus
+            // de 8, ou un véhicule inconnu. Le formulaire revient avec une
+            // explication au lieu d'une page d'erreur ; le détail SQL reste
+            // dans le journal.
+            error_log('storeCarpool : ' . $e->getMessage());
+            return $this->createForm(
+                $request,
+                $response,
+                [],
+                "Trajet non publié : vérifiez les lieux, la date, le véhicule et le nombre de places (1 à 8)."
+            )->withStatus(400);
+        }
 
         return $response->withHeader('Location', '/carpools')->withStatus(302);
     }

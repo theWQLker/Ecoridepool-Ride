@@ -18,6 +18,28 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Contraintes CHECK ignorées sans erreur par TiDB
+
+- **Date** : 2026-12-22
+- **Source** : documentation TiDB, « Constraints » —
+  https://docs.pingcap.com/tidb/stable/constraints ; « System Variables »,
+  `tidb_enable_check_constraint` —
+  https://docs.pingcap.com/tidb/stable/system-variables
+- **Impact EcoRide** : le nouveau schéma protège les places, les notes et les
+  crédits avec des `CHECK`. MySQL 8 les applique ; TiDB, la base en ligne, les
+  ignore par défaut avec un simple avertissement. Une règle testée en local
+  n'existerait donc pas en ligne. Prouvé sur un TiDB v8.5.3 local : 8 passagers
+  réservent la même place en même temps, le trajet est vendu en trop 14 fois sur
+  15, contre 0 sur 15 quand les `CHECK` sont actives.
+- **Correction** :
+  - le solde et les quantités sont en `UNSIGNED`, l'unicité et les clés
+    étrangères ne passent pas par un `CHECK` : elles tiennent dans tous les cas ;
+  - la procédure de remplacement (`docs/deploiement.md`, section 9) active le
+    réglage avant de créer les tables, puis compte les contraintes enregistrées ;
+  - `database/checks.sql` refait ces contrôles par une lecture.
+  - Reste à faire : vérifier que l'offre en ligne permet ce réglage, et passer la
+    réservation en transaction pour ne plus dépendre de lui.
+
 ## 2026-12-22 — Paiement en double : vérification puis action
 
 - **Date** : 2026-12-22

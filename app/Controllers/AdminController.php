@@ -106,7 +106,13 @@ class AdminController
     }
 
     /**
-     * Delete a User
+     * Supprimer un compte sans historique.
+     *
+     * Un compte qui a voyagé, publié, noté ou bougé des crédits est refusé
+     * (409) : l'effacer ferait disparaître les trajets et les paiements des
+     * autres. L'admin le suspend à la place.
+     *
+     * EN: deletes an account with no history. Otherwise 409, suspend instead.
      */
     public function deleteUser(Request $request, Response $response, array $args): Response
     {
@@ -116,26 +122,46 @@ class AdminController
 
         $userId = $args['id'];
 
-        // Begin transaction for safety
         $this->db->beginTransaction();
 
         try {
-            // Update ride_requests to canceled
-            $updateRequests = $this->db->prepare("UPDATE ride_requests SET status = 'canceled' 
-                                                 WHERE (passenger_id = :user_id OR driver_id = :user_id) 
-                                                 AND status NOT IN ('completed', 'canceled')");
-            $updateRequests->execute(['user_id' => $userId]);
+            // Le crédit d'inscription ne compte pas comme un historique : chaque
+            // compte en a un, et sans ce retrait aucun ne serait supprimable.
+            // Tout autre mouvement reste et bloque la suppression.
+            $this->db->prepare("DELETE FROM credit_movements WHERE user_id = ? AND type = 'signup'")
+                ->execute([$userId]);
 
-            // Delete the user
-            $deleteStmt = $this->db->prepare("DELETE FROM users WHERE id = :id");
-            $deleteStmt->execute(['id' => $userId]);
+            // Pas de vérification avant : les clés étrangères décident. Un
+            // trajet, une réservation, un avis ou un mouvement de crédits
+            // suffit à refuser, même s'il arrive au dernier moment.
+            // EN: foreign keys decide, so nothing can slip in between a check
+            // and the delete.
+            $deleteStmt = $this->db->prepare("DELETE FROM users WHERE id = ?");
+            $deleteStmt->execute([$userId]);
+
+            if ($deleteStmt->rowCount() === 0) {
+                $this->db->rollBack();
+                return $this->jsonResponse($response, ['error' => 'Compte introuvable'], 404);
+            }
 
             $this->db->commit();
 
-            return $this->jsonResponse($response, ['message' => 'User deleted successfully']);
-        } catch (\Exception $e) {
+            return $this->jsonResponse($response, ['message' => 'Compte supprimé']);
+        } catch (PDOException $e) {
+            // Le crédit d'inscription revient avec le rollBack : un refus ne
+            // change rien en base.
             $this->db->rollBack();
-            return $this->jsonResponse($response, ['error' => 'Error deleting user'], 500);
+
+            // 1451 : une autre table cite encore ce compte.
+            if (($e->errorInfo[1] ?? null) === 1451) {
+                return $this->jsonResponse($response, [
+                    'error' => 'Ce compte a un historique (trajets, réservations, avis ou crédits) : '
+                        . 'il ne peut pas être supprimé. Vous pouvez le suspendre.'
+                ], 409);
+            }
+
+            error_log('deleteUser : ' . $e->getMessage());
+            return $this->jsonResponse($response, ['error' => 'Suppression impossible : erreur de base de données.'], 500);
         }
     }
 

@@ -99,7 +99,7 @@ Contrôles :
 
 Si `/health` renvoie 503, la ligne `"mysql":"error"` ou `"mongodb":"error"` dit
 quelle base ne répond pas. Le détail de l'erreur est dans la sortie du conteneur
-(jamais dans la réponse HTTP, voir section 8).
+(jamais dans la réponse HTTP, voir section 10).
 
 ## 5. Créer le service sur Render (une seule fois)
 
@@ -152,27 +152,59 @@ Redéployer ou redémarrer le service ne perd donc aucune donnée en base.
 Les fichiers de sauvegarde produits ci-dessous contiennent des données
 personnelles : les garder hors du dépôt Git.
 
-### MySQL (TiDB Cloud)
+### Base relationnelle (TiDB Cloud)
 
-Prérequis : client MySQL 8 (`mysqldump`, `mysql`). Les commandes utilisent
-les variables de la section 2 : les définir d'abord dans le terminal
-(`export DB_HOST=...`), sans les écrire dans un fichier du dépôt. Le chemin
-`--ssl-ca` est celui de Debian/Ubuntu ; l'adapter sur un autre système.
+Les scripts `database/backup.sh` et `database/restore.sh` tournent dans un
+conteneur `mysql:8.0` : rien à installer à part Docker. Ils lisent les mêmes
+variables que l'application et ne contiennent aucun identifiant.
 
-Sauvegarde :
+Dans un terminal Bash, à la racine du dépôt :
+
+```bash
+export DB_HOST=<hôte TiDB> DB_PORT=4000 DB_USER=<préfixe>.root DB_NAME=<base>
+read -rs DB_PASS && export DB_PASS      # saisi sans s'afficher ni rester dans l'historique
+
+# --no-deps : ne démarre pas le MySQL local. DB_SSL=1 : TLS, certificat vérifié.
+en_ligne() {
+  docker compose run --rm --no-deps -T -e DB_HOST -e DB_PORT -e DB_USER \
+    -e DB_PASS -e DB_NAME -e DB_SSL=1 db-tools "$@"
+}
+# Une commande SQL sur la base DB_NAME
+sql() { en_ligne -c '. ./connexion.sh; mysql --defaults-extra-file="$OPTIONS" "$@"' sql "$@"; }
+```
+
+Sauvegarde, écrite dans `backups/` (ignoré par Git) :
+
+```bash
+en_ligne backup.sh
+```
+
+Restauration. Sans `--ecraser`, le script refuse une base qui contient déjà des
+tables ; il refuse toujours un fichier incomplet :
+
+```bash
+en_ligne restore.sh <fichier> --ecraser
+```
+
+**Personne ne doit utiliser le site pendant la sauvegarde.** Sur MySQL, l'option
+`--single-transaction` de `mysqldump` prend une photo de la base à un instant
+donné. Sur TiDB elle échoue (erreur 1305, `SAVEPOINT sp does not exist`). Le
+script reconnaît TiDB et utilise `--skip-lock-tables` : les tables sont lues
+l'une après l'autre, et une réservation faite entre deux lectures donnerait un
+fichier incohérent. Pour ce projet de démonstration, choisir un moment sans
+visite suffit.
+
+La même sauvegarde sans le script, avec un client `mysqldump` 8.0 :
 
 ```bash
 mysqldump -h "$DB_HOST" -P 4000 -u "$DB_USER" -p \
-  --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/ssl/certs/ca-certificates.crt --single-transaction --no-tablespaces \
-  "$DB_NAME" > ecoride-mysql-AAAA-MM-JJ.sql
+  --ssl-mode=VERIFY_IDENTITY --ssl-ca=<cacert.pem> \
+  --skip-lock-tables --no-tablespaces --set-gtid-purged=OFF --column-statistics=0 \
+  --result-file=<fichier.sql> "$DB_NAME"
 ```
 
-Restauration (écrase les tables présentes dans le fichier) :
-
-```bash
-mysql -h "$DB_HOST" -P 4000 -u "$DB_USER" -p \
-  --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/ssl/certs/ca-certificates.crt "$DB_NAME" < ecoride-mysql-AAAA-MM-JJ.sql
-```
+La dernière ligne du fichier doit contenir `Dump completed`, sinon il est coupé.
+Le script fait ce contrôle lui-même.
 
 ### MongoDB (Atlas)
 
@@ -196,7 +228,147 @@ Relancer `curl -i https://<nom-du-service>.onrender.com/health` (200 attendu),
 puis afficher une page qui lit chaque base : `/carpools` (MySQL) et `/profile`
 d'un utilisateur ayant des préférences (MongoDB).
 
-## 9. Contraintes de l'hébergement et décisions prises
+## 9. Remplacer la base en ligne par le nouveau schéma
+
+La base en ligne date de 2025. Elle n'a pas la structure de
+`database/schema.sql` : aucune contrainte `CHECK`, une ancienne table `rides`
+qui ne sert plus, une colonne `users.status` en double de `suspended`, une
+colonne `commission` qui accepte NULL, et la collation `utf8mb4_bin`.
+
+**Le principe : créer une nouvelle base à côté et changer `DB_NAME`.** Rien
+n'est modifié dans l'ancienne, donc le retour arrière tient en une variable. Les
+écarts ci-dessus disparaissent sans script de migration.
+
+Ce que ça implique : les comptes et trajets créés en ligne ne sont pas repris.
+Ils restent dans l'ancienne base et dans la sauvegarde.
+
+### Avant de commencer
+
+- Prendre un moment sans visite.
+- Avoir sous la main les mots de passe admin et employé de l'instance en ligne.
+- Définir `en_ligne` et `sql` (section 8), avec `DB_NAME` = **l'ancienne** base.
+
+Les exemples supposent `ecoridepool` pour l'ancienne base et `ecoridepool_v2`
+pour la nouvelle.
+
+### 1. Sauvegarder
+
+```bash
+en_ligne backup.sh
+```
+
+Attendu : `Sauvegarde écrite : … (n tables)`. Sauvegarder aussi MongoDB (section
+8). Sans ces deux fichiers, on s'arrête là.
+
+### 2. Activer les contraintes, puis créer la base
+
+TiDB ignore les `CHECK` tant que ce réglage vaut `OFF`, sa valeur par défaut.
+Il doit être actif **avant** la création des tables : une contrainte ignorée
+n'est pas enregistrée, l'activer après ne la fait pas revenir.
+
+```bash
+sql -e "SET GLOBAL tidb_enable_check_constraint = ON"
+sql -e "SHOW GLOBAL VARIABLES LIKE 'tidb_enable_check_constraint'"   # attendu : ON
+sql -e "CREATE DATABASE ecoridepool_v2"
+export DB_NAME=ecoridepool_v2
+```
+
+À vérifier ce jour-là : la documentation de l'offre gratuite ne dit pas si ce
+`SET GLOBAL` est permis. S'il est refusé, les clés étrangères, les unicités, les
+listes de valeurs et les colonnes `UNSIGNED` protègent quand même. Mais le
+nombre de places, la note, le prix minimum et le signe des mouvements ne sont
+plus gardés que par le code, et deux réservations simultanées peuvent dépasser
+le nombre de places. Dans ce cas, attendre que la réservation passe en
+transaction avant de basculer.
+
+### 3. Créer les tables et charger les données
+
+```bash
+en_ligne -c '. ./connexion.sh
+  for f in schema seed; do mysql --defaults-extra-file="$OPTIONS" "$DB_NAME" < $f.sql; done'
+sql -e "SELECT COUNT(*) FROM information_schema.check_constraints
+        WHERE constraint_schema = 'ecoridepool_v2'"                  # attendu : 13
+```
+
+### 4. Changer les mots de passe admin et employé
+
+`seed.sql` est public, donc ses hashes aussi. Cette étape se fait **avant** la
+bascule. On reprend les hashes de l'ancienne base :
+
+```bash
+sql -e "UPDATE ecoridepool_v2.users n
+          JOIN ecoridepool.users o ON o.email COLLATE utf8mb4_unicode_ci = n.email
+           SET n.password = o.password
+         WHERE n.role IN ('admin', 'employee');
+        SELECT ROW_COUNT()"                                          # attendu : 3
+```
+
+Trois et non quatre : `employee2@ecoride.com` n'existe pas dans l'ancienne base.
+Sans rien faire, il garderait le mot de passe public de `seed.sql`. Il faut donc
+lui en donner un avant la bascule. Cette commande lit le mot de passe au clavier et affiche son
+hash, à mettre dans un `UPDATE` :
+
+```bash
+read -rs MDP && printf '%s' "$MDP" | docker compose run --rm --no-deps -T app \
+  php -r 'echo password_hash(stream_get_contents(STDIN), PASSWORD_BCRYPT), PHP_EOL;'; unset MDP
+```
+
+### 5. Contrôler avant d'ouvrir
+
+```bash
+en_ligne -c '. ./connexion.sh; mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < checks.sql'
+```
+
+Attendu : 0 partout dans les deux premiers tableaux, puis 24 / 3 / 21 / 400 / 40
+/ 0 dans le troisième.
+
+### 6. Vider les préférences MongoDB
+
+Les préférences sont rangées par numéro de compte. Les numéros changent avec la
+nouvelle base : un compte afficherait celles de quelqu'un d'autre. Après la
+sauvegarde de l'étape 1, vider la collection `ecoridepool.user_preferences`
+depuis la console Atlas.
+
+### 7. Basculer
+
+Dans Render, onglet **Environment** : `DB_NAME` = `ecoridepool_v2`, puis **Save
+Changes**. Render redéploie seul.
+
+- `/health` répond 200 avec `mysql` et `mongodb` à `ok` ;
+- `/carpools` affiche des trajets à venir ;
+- un passager et un conducteur du README se connectent ;
+- les quatre comptes admin et employé se connectent avec le mot de passe en
+  ligne, et **refusent** celui de la base locale (401).
+
+### 8. Déployer le code
+
+**La base d'abord, le code ensuite** (fusion sur `main`). L'ancien code
+fonctionne sur la nouvelle base, sauf la suppression d'un compte par l'admin. En
+séparant les deux, on sait lequel est en cause si quelque chose casse.
+
+### Retour arrière
+
+Remettre l'ancienne valeur de `DB_NAME` dans Render et restaurer les
+préférences MongoDB (section 8). L'ancienne base n'a pas bougé. Ce qui a été
+créé en ligne depuis la bascule reste dans la nouvelle.
+
+L'ancienne base se supprime plus tard, une fois la nouvelle validée et la
+sauvegarde vérifiée par une restauration.
+
+### Les dates vieillissent
+
+Les trajets « à venir » vont jusqu'à 45 jours après le chargement. Avant une
+démonstration, refaire les étapes 1 à 7 avec un nouveau nom de base.
+
+### Ce qui a été essayé
+
+La procédure a été répétée en local sur un TiDB v8.5.3, avec les structures de
+2025 et le réglage `CHECK` à `OFF` au départ : étapes 1 à 5, puis l'ancien et le
+nouveau code sur chacune des deux bases (connexion, liste des trajets, profil).
+Elle n'a pas encore été jouée sur l'instance en ligne : le `SET GLOBAL`, le TLS
+vers TiDB Cloud et la bascule dans Render restent à vérifier là-bas.
+
+## 10. Contraintes de l'hébergement et décisions prises
 
 | Contrainte de Render (offre gratuite) | Décision |
 |---|---|

@@ -24,7 +24,7 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 - **Trip management** — drivers create trips, start them and mark them completed
 - **Booking system** — passengers search, filter, and join trips
 - **Role-based dashboards** — separate views for Admin, Driver, and Passenger
-- **Advanced search** — filter by price, duration, eco-friendliness
+- **Search** — filter by departure, destination, free seats, energy type, and eco-friendly cars (electric or hybrid)
 - **Preference management** — MongoDB-backed user preferences
 - **Reviews and moderation** — passengers review drivers, employees approve or reject reviews (MySQL)
 
@@ -43,8 +43,7 @@ Ecoridepool-Ride/
 ├── public/
 │   ├── index.php       # Slim entry point
 │   └── js/             # Frontend scripts
-├── data/data2/22253/   # MySQL dumps loaded by the local database on first start
-├── docker/mysql/       # Extra MySQL init script (commission column)
+├── database/           # schema.sql, seed.sql (test data), checks.sql (consistency), backup.sh, restore.sh
 ├── compose.yaml        # Local environment: app, MySQL, MongoDB
 ├── Dockerfile          # Image used both locally and on Render
 └── .env.example        # Local values to copy into .env
@@ -67,7 +66,7 @@ Then open http://localhost:8080. `http://localhost:8080/health` should answer `{
 
 - The app container is built from the same `Dockerfile` as production (Apache + PHP 8.2), so local and production run the identical image.
 - `app/` and `public/` are mounted: code changes show without a rebuild. After a `composer.json` change, run `docker compose build`.
-- MySQL is seeded on first start from the dumps in `data/data2/22253/`. To reset the database: `docker compose down -v`, then `docker compose up`.
+- MySQL is created on first start from `database/schema.sql`, then filled by `database/seed.sql`. Trip dates are relative to that day. To reset the database: `docker compose down -v`, then `docker compose up`.
 - `.env` holds local-only values and is never committed.
 
 The seeded local database already contains the demo accounts listed below.
@@ -87,17 +86,32 @@ The test dataset ships with known accounts, one set per role, so every user jour
 
 The employee and admin passwords of the online instance are not published: these roles moderate reviews, resolve disputes and suspend accounts, and the public demo must stay intact until the exam.
 
-### Seeding the accounts
+### Where the accounts come from
 
-`scripts/seed_users.php` inserts 16 demo accounts (the ones above, plus `employee2@ecoride.com`) into an existing `users` table (passwords hashed with bcrypt). It connects with the same environment variables as the application: `DB_HOST`, `DB_PORT` (default 3306), `DB_NAME`, `DB_USER`, `DB_PASS`, and `DB_SSL` (TLS by default, as TiDB Cloud requires; set it to `0` for a local MySQL).
+`database/seed.sql` is the only source: it creates the accounts above (plus `employee2@ecoride.com`) with their vehicles, trips, bookings, reviews and credit movements. Passwords are stored as bcrypt hashes. The script expects an empty database created by `database/schema.sql`; Docker runs both on first start.
+
+To try the admin or employee screens locally, give the role to a passenger account, then log in with it:
 
 ```bash
-composer install
-# with the DB_* variables set in your shell
-php scripts/seed_users.php
+docker compose exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "UPDATE users SET role = \"admin\" WHERE email = \"user8@ecoride.com\""'
 ```
 
-Run it on an empty `users` table: emails are unique, so a second run stops at the first existing account.
+---
+
+## Database
+
+Six tables, with foreign keys and constraints. Design, diagrams and decisions (in French): [docs/technique/bdd-schema.md](docs/technique/bdd-schema.md).
+
+```bash
+# Consistency checks, 0 expected on every line of the first two tables
+docker compose exec -T mysql sh -c 'mysql -t -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < database/checks.sql
+
+# Backup into ./backups (ignored by Git), then restore
+docker compose run --rm db-tools backup.sh
+docker compose run --rm db-tools restore.sh <file> --ecraser
+```
+
+The consistency checks are meant for freshly loaded data. The application does not write `credit_movements` yet, so balances and movements differ as soon as you book a trip or create an account.
 
 ---
 

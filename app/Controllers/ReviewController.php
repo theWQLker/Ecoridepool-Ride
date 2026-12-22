@@ -48,13 +48,28 @@ class ReviewController
         $stmt = $this->db->prepare("INSERT INTO ride_reviews 
         (ride_request_id, reviewer_id, target_id, rating, comment, created_at)
         VALUES (:ride_request_id, :reviewer_id, :target_id, :rating, :comment, NOW())");
-        $stmt->execute([
-            ':ride_request_id' => $rideRequestId,
-            ':reviewer_id' => $userId,
-            ':target_id' => $targetId,
-            ':rating' => $rating,
-            ':comment' => $comment
-        ]);
+        try {
+            $stmt->execute([
+                ':ride_request_id' => $rideRequestId,
+                ':reviewer_id' => $userId,
+                ':target_id' => $targetId,
+                ':rating' => $rating,
+                ':comment' => $comment
+            ]);
+        } catch (\PDOException $e) {
+            error_log('submit review : ' . $e->getMessage());
+
+            // 1062 : un avis existe déjà pour cette réservation (double envoi
+            // du formulaire). Même réponse que le contrôle ci-dessus.
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                return $response->withHeader('Location', '/rides')->withStatus(302);
+            }
+
+            // Note hors de 1 à 5, ou réservation inconnue : la base refuse, la
+            // demande est mauvaise, le serveur n'est pas en panne.
+            $response->getBody()->write("Avis refusé : la note doit être comprise entre 1 et 5, pour un trajet que vous avez fait.");
+            return $response->withStatus(400);
+        }
 
         return $response->withHeader('Location', '/rides')->withStatus(302);
     }

@@ -1,7 +1,7 @@
 # Fiche technique : environnement Docker de développement
 
-Fichiers : `compose.yaml`, `.env.example`, `docker/mysql/10-commission.sql`,
-section « Local Setup » du `README.md`. Le `Dockerfile` est celui de la
+Fichiers : `compose.yaml`, `.env.example`, dossier
+[`database/`](bdd-schema.md), section « Local Setup » du `README.md`. Le `Dockerfile` est celui de la
 production, décrit dans [`deploiement.md`](deploiement.md).
 
 ## 1. Ce que fait l'environnement
@@ -38,8 +38,8 @@ flowchart TD
   COMPOSE --> MY["mysql : MySQL 8.0"]
   COMPOSE --> APP["app : construite depuis le Dockerfile racine, la même image que Render (Apache + PHP 8.2)"]
   COMPOSE --> MO["mongo : MongoDB 7.0"]
-  MY --> DUMPS["Premier démarrage seulement : dumps de data/data2/22253/ (users, vehicles, carpools, ride_requests, ride_reviews)"]
-  DUMPS --> COM["docker/mysql/10-commission.sql : ajoute la colonne commission et la remplit pour les réservations du dump"]
+  MY --> DUMPS["Premier démarrage seulement : database/schema.sql, les six tables et leurs contraintes"]
+  DUMPS --> COM["database/seed.sql : données de test, dates calculées depuis ce jour-là"]
   COM --> VOL1["Volume db_data : la base survit aux redémarrages"]
   MO --> VOL2["Volume mongo_data : préférences vides au départ, l'application le tolère"]
   APP --> CFG["Variables : APP_ENV=development, DB_HOST=mysql, DB_PORT=3306, DB_SSL=0, MONGO_URI=mongodb://mongo:27017"]
@@ -61,8 +61,8 @@ pas un diagramme UML.
 2. **`docker compose up`** lit `compose.yaml` et `.env`, construit l'image
    `app` si elle n'existe pas, puis démarre `mysql` et `mongo`.
 3. **MySQL**, si son volume `db_data` est vide, exécute dans l'ordre les
-   fichiers montés dans `/docker-entrypoint-initdb.d/` : les cinq dumps
-   (`01` à `05`), puis `10-commission.sql`. Au démarrage suivant, le volume
+   fichiers montés dans `/docker-entrypoint-initdb.d/` : `schema.sql`
+   puis `seed.sql` (préfixes `01` et `02`). Au démarrage suivant, le volume
    n'est plus vide : rien n'est rejoué, les données sont conservées.
 4. **`app`** attend que le healthcheck de MySQL réponde (`mysqladmin ping`),
    puis démarre Apache. Ses variables d'environnement pointent vers les
@@ -88,36 +88,23 @@ volumes), puis `docker compose up`.
 | Apache avec PHP intégré, pas nginx + php-fpm | Parité avec la production : un seul conteneur, un seul processus à surveiller (Apache), là où nginx + php-fpm en demandent deux qui doivent se parler. Le trafic d'une application de démonstration ne justifie pas cette complexité. |
 | `compose.yaml` à la racine | `docker compose up` marche directement depuis la racine d'un clone, sans option ni chemin à connaître. |
 | Montage de `app/` et `public/` seulement | Le code modifié se voit tout de suite. Monter tout le dépôt cacherait le `vendor/` installé dans l'image, et un clone neuf, qui n'a pas de `vendor/`, planterait. Après un changement de `composer.json` : `docker compose build`. |
-| Base remplie au premier démarrage par les dumps de `data/data2/22253/` | C'est le seul jeu complet du dépôt (les dumps de `data/` n'ont que trois tables). Sans données, impossible de tester une recherche ou une réservation. |
-| Ajouts dans un script séparé, `10-commission.sql`, sans toucher aux dumps | On voit tout de suite ce qui a été ajouté et pourquoi ; le script se retire quand le schéma complet de la base le remplace. |
+| Base créée au premier démarrage par `database/schema.sql` puis `seed.sql` | Sans données, impossible de tester une recherche ou une réservation. Ces deux fichiers ont remplacé les exports de 2025 et le script `10-commission.sql`, qui complétait leur colonne manquante : voir [`bdd-schema.md`](bdd-schema.md). |
+| Service `db-tools`, lancé seulement à la demande | Sauvegarder et restaurer sans installer de client MySQL, avec la même version que la base. |
 | Healthcheck sur MySQL, et `app` qui l'attend | Les premières requêtes ne partent pas vers une base qui n'accepte pas encore les connexions. |
 | `APP_ENV=development` et `DB_SSL=0` en local seulement | Les traces d'erreur aident à développer ; le MySQL local ne chiffre pas ses connexions. En ligne, `APP_ENV` vaut `production` et TLS est actif vers TiDB Cloud. |
 
 ### La colonne `commission`
 
-La réservation (`CarpoolController::joinCarpool`) écrit dans
-`ride_requests.commission` la part de la plateforme : 2 crédits par place. Le
-tableau de bord admin en fait la somme (`SUM(commission)`) et calcule le gain
-du conducteur (`SUM(passenger_count * 5) - SUM(commission)`). Les dumps
-n'avaient pas cette colonne : sur une base reconstruite depuis le dépôt, chaque
-réservation renvoyait une erreur 500 (`Unknown column 'commission'`).
-
-```sql
-ALTER TABLE ride_requests ADD COLUMN commission INT UNSIGNED NOT NULL DEFAULT 0;
-UPDATE ride_requests SET commission = passenger_count * 2
- WHERE status IN ('accepted', 'completed', 'disputed');
-```
-
-| Choix | Pourquoi |
-|---|---|
-| `INT UNSIGNED` | Le code compte en crédits entiers, jamais négatifs. Un `DECIMAL` ferait croire à des centimes qui n'existent pas. |
-| `NOT NULL DEFAULT 0` | Une ligne sans commission vaut 0, jamais NULL : les sommes et la soustraction du tableau de bord restent justes, et un INSERT qui ne fournit pas la colonne ne plante pas. |
-| Rattrapage des réservations du dump | Sans lui, une réservation terminée aurait 0 de commission, et l'admin afficherait un gain conducteur de 5 crédits au lieu de 3. La règle appliquée est celle de la réservation : 2 crédits par place. |
-| Une demande `pending` garde 0 | Elle n'a jamais été débitée. |
+La réservation y écrit la part de la plateforme : 2 crédits par place. Les
+exports de 2025 n'avaient pas cette colonne, et chaque réservation renvoyait une
+erreur 500 sur une base neuve. Un script l'ajoutait après coup. Elle fait
+maintenant partie de `schema.sql` : entier non signé, jamais NULL, 0 par défaut,
+pour que les sommes du tableau de bord restent justes.
 
 ## 4. Comment on a vérifié
 
-Sur un volume MySQL neuf (`docker compose down -v`, puis `docker compose up`) :
+Essais faits avec les exports de 2025, sur un volume MySQL neuf. Ceux du schéma
+actuel sont dans [`bdd-schema.md`](bdd-schema.md), section 8.
 
 | Vérification | Attendu | Obtenu |
 |---|---|---|
@@ -141,17 +128,13 @@ Sur un volume MySQL neuf (`docker compose down -v`, puis `docker compose up`) :
   publié, pas ceux de MySQL ni de MongoDB). En ligne, les identifiants
   viennent des variables d'environnement de Render.
 - **Rien de local n'entre dans l'image.** `.dockerignore` exclut les `.env`,
-  `data/` et `docker/` : les dumps et les réglages locaux sont montés au
+  `data/`, `database/` et `backups/` : les scripts SQL sont montés au
   démarrage, jamais copiés dans l'image qui part en production.
 
 ## 6. Ce qui reste, hors de cette tranche
 
-- Les dumps de `data/data2/22253/` sont provisoires. Quand le schéma complet de
-  la base les remplacera, le montage d'initialisation de `compose.yaml` et le
-  README changeront en même temps, sinon un clone neuf démarrerait sur une
-  base vide.
 - MongoDB démarre vide : les préférences sont « non renseignées » jusqu'à ce
   que l'utilisateur les saisisse.
-- La règle « 2 crédits par place » est écrite à la fois dans le code et dans
-  `10-commission.sql`. Elle passera dans une classe de service avec la couche
+- La règle « 2 crédits par place » est écrite dans le code, et vérifiée par
+  `database/checks.sql`. Elle passera dans une classe de service avec la couche
   modèle.
