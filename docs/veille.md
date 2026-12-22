@@ -18,6 +18,29 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Paiement en double : vérification puis action
+
+- **Date** : 2026-12-22
+- **Source** : CWE-367 (Time-of-check Time-of-use Race Condition) —
+  https://cwe.mitre.org/data/definitions/367.html ; documentation MySQL 8.0,
+  verrous posés par chaque requête —
+  https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html
+- **Impact EcoRide** : `CarpoolController::completeCarpool` lisait le statut du
+  trajet avant la transaction, puis écrivait sans condition. Vérifié en local :
+  10 clôtures simultanées, depuis 10 sessions du même conducteur, paient 5 ou 6
+  fois, sur 30 essais sur 30. `startCarpool` ne regardait pas le statut : un
+  trajet terminé redémarrait et payait à chaque nouvelle clôture (+24 crédits au
+  lieu de +6 en quatre clôtures).
+- **Correction** : le statut et le conducteur sont des conditions de l'`UPDATE`,
+  `rowCount()` désigne la seule requête gagnante (70285bd, 3c91bc1), et le
+  montant ne porte que sur les réservations que cette clôture termine (d36cfbe).
+  Même essai après correction : 1 paiement par essai, 30 sur 30, les autres
+  requêtes reçoivent 409. Leçon : une transaction ne protège pas un contrôle
+  fait avant elle. Reste la réservation, qui a le même défaut
+  (feature/model-layer).
+
+---
+
 ## 2026-12-22 — Certificat des bases de données non vérifié
 
 - **Date** : 2026-12-22
