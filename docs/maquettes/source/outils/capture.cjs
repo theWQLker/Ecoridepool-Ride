@@ -31,6 +31,7 @@ const ecrans = [
   ['13-utilisateurs', 'utilisateurs', 'ecrans', [BUREAU], false, true],
   ['14-statistiques', 'statistiques', 'ecrans', [BUREAU], false, true],
   ['15-mes-trajets', 'mes-trajets', 'ecrans', [MOBILE], false, true],
+  ['15b-mes-trajets-conducteur', 'mes-trajets-conducteur', 'ecrans', [MOBILE], false, true],
   ['16-mes-credits', 'mes-credits', 'ecrans', [MOBILE], false, true],
   ['17-publier', 'publier-un-trajet', 'ecrans', [BUREAU], false, true],
 ];

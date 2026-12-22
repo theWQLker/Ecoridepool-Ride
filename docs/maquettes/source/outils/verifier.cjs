@@ -8,7 +8,7 @@ const { chromium } = require('playwright-core');
 
 const source = path.resolve(__dirname, '..');
 const pages = fs.readdirSync(source).filter((f) => f.endsWith('.html') && !['charte.html', 'enchainement.html'].includes(f));
-const mobilesSeuls = ['01c-liste-filtres', '12-avis', '15-mes-trajets', '16-mes-credits'];
+const mobilesSeuls = ['01c-liste-filtres', '12-avis', '15-mes-trajets', '15b-mes-trajets-conducteur', '16-mes-credits'];
 const bureauSeuls = ['10-accueil', '11-litiges', '13-utilisateurs', '14-statistiques', '17-publier'];
 
 function mesurer() {

@@ -32,6 +32,7 @@ Les autres écrans réutilisent les mêmes composants. La charte suffit à les d
 |---|---|---|
 | Accueil | [bureau](ecrans/accueil_bureau.png) | 1, 2 |
 | Mes trajets | [mobile](ecrans/mes-trajets_mobile.png) | 10, 11 |
+| Mes trajets d'un conducteur, côté passager | [mobile](ecrans/mes-trajets-conducteur_mobile.png) | 8, 10 |
 | Mes crédits | [mobile](ecrans/mes-credits_mobile.png) | 7 |
 | Publier un trajet | [bureau](ecrans/publier-un-trajet_bureau.png) | 9 |
 | Litiges ouverts | [bureau](ecrans/litiges_bureau.png) | 12 |
@@ -61,6 +62,8 @@ Les autres écrans réutilisent les mêmes composants. La charte suffit à les d
 Elles sont fictives et racontent une seule histoire. Nous sommes le dimanche 10 janvier 2027. Léa a 18 crédits : ses 20 crédits d'inscription, deux réservations Lyon–Grenoble à 6 et une recharge de 10. Le trajet Lyon–Paris du mardi 12 coûte 24 crédits, il lui en manque 6. Elle active ses 1 600 km offerts (98 crédits), réserve, et il lui reste 74.
 
 L'écran « Mes crédits » montre le moment avant l'activation, « Mes trajets » le moment après la réservation. Le trajet Grenoble–Lyon attend encore la réponse de Léa : le conducteur n'est pas payé tant qu'elle n'a pas répondu ou qu'un employé n'a pas décidé.
+
+Karim conduit Léa à Paris le mardi 12, puis rentre à Lyon le jeudi 14 comme passager de Sofia. C'est le même compte : deux onglets séparent ce qu'il conduit et ce qu'il réserve.
 
 Le prix conseillé vaut la distance divisée par 20, arrondie au-dessus, avec un minimum de 5. Lyon–Paris : 465 km, donc 24.
 

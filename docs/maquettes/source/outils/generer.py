@@ -332,6 +332,14 @@ mes = ('<div class="mobile"><h1>Mes trajets</h1><h2>À venir</h2>'
        + "</div>")
 ecrire("15-mes-trajets.html", "Mes trajets", public(mes, "Mes trajets", onglet="Mes trajets"))
 
+# Un conducteur a deux listes : les trajets qu'il conduit, ceux où il est passager.
+mes_conducteur = ('<nav class="onglets" aria-label="Mes trajets"><a href="#conduis">Je conduis</a><a href="#passager" aria-current="page">Je suis passager</a></nav>'
+                  '<div class="mobile"><h1>Mes trajets</h1><h2>À venir</h2>'
+                  + passage("Paris → Lyon", "Jeu. 14 janv., 17:00", "Sofia R.", 24, "Réservation confirmée",
+                            '<div class="paire"><a class="bouton" href="02-detail.html">Voir le détail</a><button type="button" class="bouton">Annuler la réservation</button></div>')
+                  + "</div>")
+ecrire("15b-mes-trajets-conducteur.html", "Mes trajets", public(mes_conducteur, "Mes trajets", onglet="Mes trajets"))
+
 mouvements = [("Recharge (paiement simulé)", "Sam. 9 janv.", "+10", 18), ("Réservation Grenoble → Lyon", "Dim. 20 déc.", "−6", 8),
               ("Réservation Lyon → Grenoble", "Ven. 18 déc.", "−6", 14), ("Inscription", "Lun. 14 déc.", "+20", 20)]
 lignes = "".join(f'<li><span>{t}</span><span class="montant">{m}</span><span class="sec">{d}</span><span class="sec solde">solde {s}</span></li>'
@@ -406,6 +414,9 @@ def schema():
     boite(60, 760, "Mes trajets", "annuler, valider ou signaler, avis", True)
     boite(660, 460, "Mes crédits", "activer 1 600 km ou recharger", True)
     boite(660, 360, "Mon compte", "profil et menu", True)
+    boite(660, 260, "Devenir conducteur", "permis et premier véhicule", True)
+    fleche("770,360 770,324")
+    fleche("880,290 956,290")
     fleche("170,220 170,256")
     fleche("170,320 170,356")
     fleche("280,290 386,290", "0 trajet", 335, 280, "middle")
@@ -419,9 +430,9 @@ def schema():
     fleche("170,620 170,656", "Confirmer et payer", 180, 642)
     fleche("170,720 170,756")
 
-    titre(960, 140, "CONDUCTEUR")
+    titre(960, 140, "CONDUCTEUR, QUI PEUT AUSSI RÉSERVER")
     boite(960, 160, "Connexion", "rôle conducteur", porte=True)
-    boite(960, 260, "Mes trajets", "côté conducteur", True)
+    boite(960, 260, "Mes trajets", "je conduis ou je suis passager", True)
     boite(960, 360, "Publier un trajet", "distance, prix conseillé", True)
     boite(960, 460, "Démarrer puis arriver", "aucun crédit versé", True)
     boite(960, 560, "Le passager répond", "valider ou signaler", True)
@@ -492,7 +503,7 @@ neutres = "".join(f'<tr><th scope="row">{n}</th><td>{pastille(c)}</td><td>{o}</t
 
 securite = "".join(f'<tr><th scope="row">{a}</th><td>{b}</td><td>{c}</td><td>{d}</td></tr>' for a, b, c, d in [
     ("Accueil, liste, détail", "non", "—", "nom court et note du conducteur, auteur des avis"),
-    ("Confirmation", "oui", "passager", "les siennes"), ("Mes trajets, mes crédits", "oui", "compte actif", "les siennes"),
+    ("Confirmation", "oui", "passager ou conducteur", "les siennes"), ("Mes trajets, mes crédits", "oui", "compte actif", "les siennes"),
     ("Publier un trajet", "oui", "conducteur", "les siennes"), ("Litiges", "oui", "employé", "noms et e-mails des deux parties"),
     ("Avis à relire", "oui", "employé", "auteur et conducteur noté"),
     ("Utilisateurs", "oui", "administrateur", "nom, e-mail, permis"), ("Statistiques", "oui", "administrateur", "aucune, chiffres agrégés")])
