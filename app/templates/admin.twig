@@ -47,7 +47,7 @@
 					class="sm:hidden space-y-4"> {# FR : Affichage cartes (mobile), ne montre que 6+ cachés. | EN : Card view for mobile; hides beyond 6th card. #}
 					{% for user in users %}
 						{# FR : Boucle sur tous les utilisateurs. | EN : Loop through all users. #}
-						<div class="bg-gray-50 border border-gray-200 rounded-xl shadow p-4 space-y-2 {% if loop.index > 6 %}hidden sm:block{% endif %}">
+						<div data-user-row class="bg-gray-50 border border-gray-200 rounded-xl shadow p-4 space-y-2 {% if loop.index > 6 %}hidden sm:block{% endif %}">
 							<p class="text-sm">
 								<strong>Name:</strong>
 								{{ user.name }}</p>
@@ -65,13 +65,12 @@
 								</select>
 							</div>
 
-							{% if user.role == 'driver' %}
-								{# FR : Champ permis visible seulement pour un conducteur. | EN : License field shown only for drivers. #}
-								<div>
-									<label class="text-sm font-medium">License #:</label>
-									<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm mt-1" data-user-id="{{ user.id }}" value="{{ user.license_number }}">
-								</div>
-							{% endif %}
+							{# Champ permis toujours présent, désactivé hors conducteur : admin.js
+							   doit pouvoir le remplir quand on promeut un passager. #}
+							<div>
+								<label class="text-sm font-medium">License #:</label>
+								<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm mt-1" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
+							</div>
 
 							<!-- Action buttons -->
 							<div class="flex gap-2">
@@ -110,7 +109,7 @@
 						</thead>
 						<tbody id="userTable">
 							{% for user in users %}
-								<tr class="hover:bg-gray-50 border-t">
+								<tr data-user-row class="hover:bg-gray-50 border-t">
 									<td class="p-2 border">{{ user.name }}</td>
 									<td class="p-2 border break-all">{{ user.email }}</td>
 
@@ -125,9 +124,7 @@
 
 									<!-- License field (desktop) -->
 									<td class="p-2 border">
-										{% if user.role == 'driver' %}
-											<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm" data-user-id="{{ user.id }}" value="{{ user.license_number }}">
-										{% endif %}
+										<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
 									</td>
 
 									<!-- Actions -->
