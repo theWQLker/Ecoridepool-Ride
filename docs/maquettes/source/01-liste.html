@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trajets Lyon → Paris | EcoRide</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="css/maquettes.css" rel="stylesheet">
+<script src="wireframe.js"></script>
+</head>
+<body class="">
+<div class="page">
+<header class="entete"><a class="logo" href="10-accueil.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a>
+<nav class="menu" aria-label="Navigation principale"><a href="10-accueil.html">Accueil</a><a href="01-liste.html" aria-current=page>Covoiturages</a><a href="15-mes-trajets.html">Mes trajets</a><a href="#contact">Contact</a><a href="16-mes-credits.html">Mon compte</a></nav>
+<a class="lien-compte" href="#compte">Mon compte</a></header>
+<main><form class="recherche" role="search"><div class="cellule"><label for="dep">Départ</label><input id="dep" type="text" value="Lyon"></div><div class="cellule"><label for="arr">Arrivée</label><input id="arr" type="text" value="Paris"></div><div class="cellule"><label for="dat">Date</label><input id="dat" type="text" value="mar. 12/01/2027"></div><div class="cellule courte"><label for="pla">Places</label><input id="pla" type="text" value="1"></div><button type="button" class="bouton principal">Rechercher</button></form><div class="carte resume"><div><b>Lyon → Paris</b><div class="petit sec">Mar. 12 janvier 2027 · 1 place</div></div>
+<button type="button" class="bouton">Modifier</button></div><div class="colonnes"><div class="filtres">
+<button type="button" class="bouton filtres-bouton" aria-expanded="false" aria-controls="panneau">Filtres (4)</button>
+<div class="contenu" id="panneau">
+<h2>Filtres</h2>
+<label class="case"><input type="checkbox" checked>Électrique ou hybride</label>
+<div class="champ"><label for="prix">Prix maximum (crédits)</label><input id="prix" type="text" inputmode="numeric" value="24"></div>
+<div class="champ"><label for="duree">Durée maximale</label><select id="duree"><option>6 h</option></select></div>
+<div class="champ"><label for="note">Note minimale</label><select id="note"><option>4 sur 5</option></select></div>
+<p class="petit sec">Les résultats changent dès que vous modifiez un filtre.</p>
+<a class="lien effacer" href="01-liste.html">Effacer les filtres</a>
+</div></div><section class="resultats" aria-labelledby="t"><h1 id="t">3 trajets Lyon → Paris</h1><p class="intro">Mardi 12 janvier 2027 · dont 1 complet · du plus tôt au plus tard</p><a href="02-detail.html" class="trajet">
+<span class="heure">08:00<span>13:15</span></span>
+<span class="route">Lyon → Paris<span>Durée 5 h 15</span></span>
+<span class="conducteur"><span class="avatar" aria-hidden="true">KB</span>Karim B. · 4,8</span>
+<span class="energie">Renault Zoe, électrique</span>
+<span class="places">3 places libres</span>
+<span class="prix">24<span>crédits</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#4b5563" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+</a><a href="02-detail.html" class="trajet">
+<span class="heure">11:30<span>16:15</span></span>
+<span class="route">Lyon → Paris<span>Durée 4 h 45</span></span>
+<span class="conducteur"><span class="avatar" aria-hidden="true">SR</span>Sofia R. · 4,5</span>
+<span class="energie">Toyota Yaris, hybride</span>
+<span class="places">2 places libres</span>
+<span class="prix">22<span>crédits</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#4b5563" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+</a><div class="trajet">
+<span class="heure">17:00<span>22:00</span></span>
+<span class="route">Lyon → Paris<span>Durée 5 h 00</span></span>
+<span class="conducteur"><span class="avatar" aria-hidden="true">NT</span>Nadia T. · 4,3</span>
+<span class="energie">Peugeot e-208, électrique</span>
+<span class="places rouge">Complet</span>
+<span class="prix">24<span>crédits</span></span>
+
+</div></section></div></main>
+<footer class="pied" id="contact"><span>EcoRide, covoiturage entre villes</span>
+<a href="mailto:contact@ecoride.com">contact@ecoride.com</a><a href="#mentions">Mentions légales</a></footer>
+<nav class="barre-basse" aria-label="Navigation mobile"><a href="01-liste.html" aria-current=page><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Recherche</span></a><a href="15-mes-trajets.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg><span>Mes trajets</span></a><a href="16-mes-credits.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>Compte</span></a></nav>
+</div>
+</body>
+</html>
