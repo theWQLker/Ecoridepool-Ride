@@ -546,7 +546,7 @@ class CarpoolController
           FR : Affiche le formulaire “Offrir un covoiturage” (liste véhicules)
           EN : Show “Offer a carpool” form (driver vehicles list)
        ------------------------------------------------------------------ */
-    public function createForm(Request $request, Response $response): Response
+    public function createForm(Request $request, Response $response, array $args = [], ?string $erreur = null): Response
     {
         $userId = $_SESSION['user']['id'] ?? null;
         $stmt   = $this->db->prepare("SELECT * FROM vehicles WHERE driver_id = ?");
@@ -554,7 +554,8 @@ class CarpoolController
         $vehicles = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return $this->view->render($response, 'carpool-create.twig', [
-            'vehicles' => $vehicles
+            'vehicles' => $vehicles,
+            'erreur'   => $erreur
         ]);
     }
 
@@ -568,20 +569,34 @@ class CarpoolController
         $data   = $request->getParsedBody();
         $userId = $_SESSION['user']['id'] ?? null;
 
-        $stmt = $this->db->prepare("
-               INSERT INTO carpools
-                   (driver_id, vehicle_id, pickup_location, dropoff_location,
-                    departure_time, total_seats, occupied_seats, status)
-               VALUES (?, ?, ?, ?, ?, ?, 0, 'upcoming')
-           ");
-        $stmt->execute([
-            $userId,
-            $data['vehicle_id'],
-            $data['pickup_location'],
-            $data['dropoff_location'],
-            $data['departure_time'],
-            $data['total_seats']
-        ]);
+        try {
+            $stmt = $this->db->prepare("
+                   INSERT INTO carpools
+                       (driver_id, vehicle_id, pickup_location, dropoff_location,
+                        departure_time, total_seats, occupied_seats, status)
+                   VALUES (?, ?, ?, ?, ?, ?, 0, 'upcoming')
+               ");
+            $stmt->execute([
+                $userId,
+                $data['vehicle_id'] ?? null,
+                $data['pickup_location'] ?? null,
+                $data['dropoff_location'] ?? null,
+                $data['departure_time'] ?? null,
+                $data['total_seats'] ?? null
+            ]);
+        } catch (\PDOException $e) {
+            // La base refuse un trajet sans lieu ni date, avec 0 place ou plus
+            // de 8, ou un véhicule inconnu. Le formulaire revient avec une
+            // explication au lieu d'une page d'erreur ; le détail SQL reste
+            // dans le journal.
+            error_log('storeCarpool : ' . $e->getMessage());
+            return $this->createForm(
+                $request,
+                $response,
+                [],
+                "Trajet non publié : vérifiez les lieux, la date, le véhicule et le nombre de places (1 à 8)."
+            )->withStatus(400);
+        }
 
         return $response->withHeader('Location', '/carpools')->withStatus(302);
     }

@@ -9,6 +9,11 @@
 		<h2 class="text-xl font-bold mb-4">Offer a Carpool / Proposer un covoiturage</h2>
 		{# FR : Titre bilingue. | EN : Bilingual heading. #}
 
+		{% if erreur %}
+			{# Refus de la base (places, date, véhicule) : la raison, en clair. #}
+			<p class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm" role="alert">{{ erreur }}</p>
+		{% endif %}
+
 		<form
 			method="post" action="/driver/carpools" class="space-y-4">{% include 'partials/csrf.twig' %}
 			{# FR : Formulaire POST pour créer un trajet. | EN : POST form to create a carpool ride. #}
