@@ -63,7 +63,36 @@ class Carpool
     }
 
     /**
+     * L'heure qu'il est à Paris, au même format que departure_time.
+     *
+     * Le conducteur saisit l'heure de Paris et la base la garde telle quelle.
+     * PHP, MySQL et TiDB sont réglés en UTC : comparer à NOW() laisserait
+     * réserver un trajet parti depuis une heure en hiver, deux en été. PHP
+     * connaît ce décalage sans rien installer ; la base aurait besoin de tables
+     * de fuseaux horaires, qui ne sont pas toujours chargées.
+     *
+     * EN: current time in Paris. Departure times are typed and stored as Paris
+     * local time while the servers run in UTC, so NOW() would be 1-2 h late.
+     */
+    private static function parisNow(): string
+    {
+        return (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Paris')))->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * L'heure de départ est-elle passée ? Les deux textes ont le même format,
+     * année en premier : les comparer revient à comparer les dates.
+     * EN: is the departure time in the past?
+     */
+    public static function hasLeft(array $carpool): bool
+    {
+        return $carpool['departure_time'] <= self::parisNow();
+    }
+
+    /**
      * Trajets à venir où il reste une place, selon les filtres de la recherche.
+     * Un trajet en retard reste « upcoming » pour que son conducteur puisse
+     * encore le démarrer, mais il n'est plus proposé.
      * EN: upcoming carpools with a free seat, matching the search filters.
      *
      * @param array $filters pickup, dropoff, minSeats, energy, eco (tous facultatifs)
@@ -76,9 +105,10 @@ class Carpool
             JOIN users    u ON c.driver_id  = u.id
             JOIN vehicles v ON c.vehicle_id = v.id
             WHERE c.status = 'upcoming'
+              AND c.departure_time > ?
               AND c.occupied_seats < c.total_seats
         ";
-        $values = [];
+        $values = [self::parisNow()];
 
         // Le texte SQL ne reçoit que des « ? » : les valeurs tapées par le
         // visiteur partent à part et ne peuvent pas devenir du SQL.

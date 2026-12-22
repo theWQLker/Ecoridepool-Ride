@@ -140,6 +140,11 @@ class CarpoolService
                 if ($carpool['status'] !== 'upcoming') {
                     throw new Refusal("Réservation impossible : ce trajet n'est plus à venir.");
                 }
+                // La recherche ne le montre plus, mais une page restée ouverte
+                // ou une requête directe arrive encore ici.
+                if (Carpool::hasLeft($carpool)) {
+                    throw new Refusal("Réservation impossible : l'heure de départ est passée.");
+                }
 
                 $balance = $this->users->lockBalance($passengerId);
 
