@@ -408,34 +408,34 @@ class CarpoolController
         $driverId  = $_SESSION['user']['id'] ?? null;
         $carpoolId = (int)$args['id'];
 
-        /* Vérifie que le trajet appartient bien au conducteur et
-           qu’il est actuellement « in progress » */
-        $stmt = $this->db->prepare("
-            SELECT status
-            FROM carpools
-            WHERE id = :id AND driver_id = :driver_id
-        ");
-        $stmt->execute([
-            'id'        => $carpoolId,
-            'driver_id' => $driverId
-        ]);
-        $carpool = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$carpool || $carpool['status'] !== 'in progress') {
-            // 403 : action non autorisée
-            return $response->withStatus(403);
-        }
-
         try {
             $this->db->beginTransaction();
 
-            /* 1) Met le covoiturage à “completed” */
-            $this->db->prepare("
+            /* 1) Met le covoiturage à “completed”, seulement s'il est à ce
+                  conducteur et encore « in progress ».
+                  Le contrôle est dans l'UPDATE, première requête de la
+                  transaction : MySQL verrouille la ligne. Une deuxième clôture
+                  envoyée en même temps attend le commit, relit le statut
+                  « completed » et ne modifie rien, donc ne paie rien.
+                  EN: the check is the UPDATE itself. It locks the row, so a
+                  simultaneous request waits for the commit, then matches no
+                  row and pays nothing. */
+            $cloture = $this->db->prepare("
                 UPDATE carpools
                 SET status = 'completed',
                     updated_at = NOW()
                 WHERE id = :id
-            ")->execute(['id' => $carpoolId]);
+                  AND driver_id = :driver_id
+                  AND status = 'in progress'
+            ");
+            $cloture->execute(['id' => $carpoolId, 'driver_id' => $driverId]);
+
+            // rowCount() dit si c'est CETTE requête qui a clôturé le trajet :
+            // une seule obtient 1, et elle seule continue jusqu'au paiement.
+            if ($cloture->rowCount() === 0) {
+                $this->db->rollBack();
+                return $this->refuserTransition($response, $carpoolId, 'in progress');
+            }
 
             /* 2) Passe toutes les demandes ‘accepted’ à ‘completed’ */
             $this->db->prepare("
