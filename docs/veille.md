@@ -224,6 +224,14 @@ Modèle à copier :
 
 ---
 
+### 2026-12-21 — Reprise de l'incident secrets : première purge incomplète
+
+Source: revue de sécurité des deux dépôts publics.
+Constat: la purge du 20/12 portait sur docker/.env et hash.php, et sa vérification cherchait ces chaînes précises. Elle ne couvrait donc pas l'URI Atlas, mot de passe inclus, codée en dur dans app/db.php et présente dans quatre commits accessibles depuis origin/main. Un second dépôt public, Travixosys/Ecoride, contenait encore l'intégralité de docker/.env.
+Impact EcoRide: identifiants de base de données exposés publiquement malgré la purge annoncée.
+Correction: rotation des identifiants concernés, passage des deux dépôts en privé jusqu'à la fermeture des failles ouvertes.
+Enseignement: une purge d'historique ne vaut que par l'exhaustivité de sa vérification. La rotation est le seul contrôle qui couvre ce qu'on n'a pas trouvé, et l'inventaire des dépôts distants fait partie du périmètre.
+
 ## 2026-12-20 — Garde pre-commit anti-secret
 
 - **Date** : 2026-12-20
