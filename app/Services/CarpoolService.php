@@ -285,12 +285,12 @@ class CarpoolService
      * EN: a driver cancels their upcoming carpool. Every passenger is fully
      * refunded, all or nothing.
      *
-     * @return int Nombre de réservations remboursées.
+     * @return int[] Les réservations remboursées.
      * @throws Refusal
      */
-    public function cancel(int $carpoolId, int $driverId): int
+    public function cancel(int $carpoolId, int $driverId): array
     {
-        return Transaction::run($this->db, function () use ($carpoolId, $driverId): int {
+        return Transaction::run($this->db, function () use ($carpoolId, $driverId): array {
             $this->lockOwnUpcoming($carpoolId, $driverId, "d'annuler");
 
             $bookings = $this->bookings->lockAccepted($carpoolId);
@@ -300,7 +300,7 @@ class CarpoolService
             }
             $this->carpools->cancel($carpoolId);
 
-            return count($bookings);
+            return array_column($bookings, 'id');
         });
     }
 
@@ -396,18 +396,22 @@ class CarpoolService
      * EN: the driver has arrived. The trip is closed but no credits move until
      * each passenger answers.
      *
+     * @return int[] Les réservations qui attendent une réponse.
      * @throws Refusal
      */
-    public function arrive(int $carpoolId, int $driverId): void
+    public function arrive(int $carpoolId, int $driverId): array
     {
-        Transaction::run($this->db, function () use ($carpoolId, $driverId): void {
+        return Transaction::run($this->db, function () use ($carpoolId, $driverId): array {
             // Première écriture de la transaction : elle verrouille le trajet.
             // Une deuxième demande attend ici, puis ne trouve plus « in
             // progress » : l'heure d'arrivée n'est écrite qu'une fois.
             if (!$this->carpools->changeStatus($carpoolId, $driverId, 'in progress', 'completed')) {
                 throw $this->explainRefusal($carpoolId, $driverId, "d'indiquer l'arrivée");
             }
+            $bookings = $this->bookings->lockAccepted($carpoolId);
             $this->bookings->markArrived($carpoolId);
+
+            return array_column($bookings, 'id');
         });
     }
 

@@ -246,6 +246,27 @@ class RideRequest
         return $stmt->fetchColumn() !== false;
     }
 
+    /**
+     * Adresse des passagers et description du trajet, pour leur écrire.
+     * EN: passengers' addresses and trip details, for emails.
+     *
+     * @param int[] $ids
+     */
+    public function findContacts(array $ids): array
+    {
+        $marks = implode(', ', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("
+            SELECT p.email, r.pickup_location, r.dropoff_location, c.departure_time
+              FROM ride_requests r
+              JOIN users p ON p.id = r.passenger_id
+              JOIN carpools c ON c.id = r.carpool_id
+             WHERE r.id IN ($marks)
+        ");
+        $stmt->execute($ids);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /** EN: reports waiting for an employee, oldest trip first. */
     public function findOpenReports(): array
     {

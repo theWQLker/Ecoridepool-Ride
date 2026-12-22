@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Services\CarpoolService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
+use App\Services\TripMailer;
 
 class CarpoolController
 {
@@ -134,7 +135,8 @@ class CarpoolController
     public function completeCarpool(Request $request, Response $response, array $args): Response
     {
         return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
-            $this->service->arrive($carpoolId, $driverId);
+            $bookingIds = $this->service->arrive($carpoolId, $driverId);
+            (new TripMailer($this->db))->arrived($bookingIds);
             $_SESSION['flash'] = 'Arrivée enregistrée. Vous serez payé quand vos passagers auront validé le trajet.';
         });
     }
@@ -146,8 +148,9 @@ class CarpoolController
     public function cancelCarpool(Request $request, Response $response, array $args): Response
     {
         return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
-            $refunded = $this->service->cancel($carpoolId, $driverId);
-            $_SESSION['flash'] = "Trajet annulé, réservations remboursées : {$refunded}.";
+            $bookingIds = $this->service->cancel($carpoolId, $driverId);
+            (new TripMailer($this->db))->canceled($bookingIds);
+            $_SESSION['flash'] = 'Trajet annulé, réservations remboursées : ' . count($bookingIds) . '.';
         });
     }
 
