@@ -46,7 +46,7 @@ VALUES
    'driver', '06 39 98 00 05', 'DRV1003', 4.50, 50, @jour - INTERVAL 36 DAY),
   (6, 'Marc Dubois', 'driver4@ecoride.com',
    '$2y$10$GadQqjA1SN2KOt2rZpR/n.bBkZjGuTCcFHUboT7UvJknaJQPV.QZm',
-   'driver', '06 39 98 00 06', 'DRV1004', 4.00, 35, @jour - INTERVAL 35 DAY),
+   'driver', '06 39 98 00 06', 'DRV1004', 4.00, 25, @jour - INTERVAL 35 DAY),
   (7, 'Léa Martin', 'user1@ecoride.com',
    '$2y$10$QD3JMJoHNivmMiL63/5LfOawpoKw9tNLpcVaHRFzVqdz1Y7QTqdMi',
    'user', '06 39 98 00 07', NULL, NULL, 34, @jour - INTERVAL 30 DAY),
@@ -100,7 +100,7 @@ VALUES
   (3, 4, 2, 'Lyon Perrache', 'Grenoble gare', TIMESTAMP(@jour + INTERVAL 1 DAY, '07:30:00'),
    110, 75, 6, 4, 3, 'upcoming', @jour - INTERVAL 5 DAY),
   (4, 5, 3, 'Paris Porte de la Chapelle', 'Lille Flandres', TIMESTAMP(@jour + INTERVAL 2 DAY, '18:00:00'),
-   225, 150, 10, 3, 1, 'upcoming', @jour - INTERVAL 4 DAY),
+   225, 150, 10, 3, 2, 'upcoming', @jour - INTERVAL 4 DAY),
   (5, 6, 4, 'Paris Porte Maillot', 'Rouen gare', TIMESTAMP(@jour + INTERVAL 20 DAY, '09:00:00'),
    135, 105, 7, 3, 0, 'upcoming', @jour - INTERVAL 3 DAY),
   (6, 5, 3, 'Nantes gare', 'Rennes gare', TIMESTAMP(@jour + INTERVAL 6 DAY, '10:00:00'),
@@ -173,6 +173,8 @@ SELECT r.id, r.passenger_id, c.driver_id, c.id, c.pickup_location, c.dropoff_loc
     UNION ALL SELECT 21,  8, 17, 1, 'completed',  5
     UNION ALL SELECT 22,  8, 18, 1, 'accepted',  14
     UNION ALL SELECT 23, 12, 19, 1, 'refunded',   8
+    -- Marc (6) est conducteur : il voyage ici avec Sofia (5).
+    UNION ALL SELECT 24,  6,  4, 1, 'accepted',   1
   ) AS r
   JOIN carpools c ON c.id = r.carpool_id;
 
