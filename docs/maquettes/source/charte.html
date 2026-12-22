@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Charte graphique EcoRide</title>
+<link rel="stylesheet" href="css/maquettes.css">
+<style>
+  @page { size: A4; }
+  html, body { background: #fff; }
+  body { font-size: 13px; }
+  .feuille { break-after: page; }
+  .feuille:last-child { break-after: auto; }
+  h1 { font-size: 30px; line-height: 1.15; }
+  h2.ch { font-size: 20px; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 2px solid var(--encre); }
+  h3.ch { font-size: 14px; margin: 18px 0 8px; }
+  p.intro { color: var(--encre-2); margin-bottom: 12px; max-width: 160mm; }
+  .entete { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--trait); margin-bottom: 18px; }
+  .entete svg { width: 44px; height: 44px; color: var(--vert); }
+  .entete span { margin-left: auto; color: var(--encre-3); font-size: 12px; }
+  .principes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .principes div { border: 1px solid var(--trait); border-radius: 8px; padding: 10px 12px; }
+  .principes strong { display: block; margin-bottom: 2px; }
+  .nuancier { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .teinte { border: 1px solid var(--trait); border-radius: 8px; overflow: hidden; break-inside: avoid; }
+  .teinte__aplat { height: 54px; display: flex; align-items: flex-end; padding: 6px 8px; font-weight: 700; font-size: 12px; }
+  .teinte__txt { padding: 6px 8px; font-size: 11.5px; line-height: 1.35; }
+  .teinte__txt code { font-weight: 700; color: var(--encre); }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--trait); vertical-align: middle; }
+  th { font-size: 11px; color: var(--encre-2); }
+  td.ok { font-weight: 700; }
+  .echantillon { display: inline-block; padding: 1px 8px; border-radius: 4px; font-weight: 600; border: 1px solid var(--trait); }
+  .regles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .regle { border: 1px solid var(--trait); border-radius: 8px; padding: 10px 12px; break-inside: avoid; }
+  .regle h4 { margin: 0 0 6px; font-size: 13px; }
+  .regle ul { margin: 0; padding-left: 16px; }
+  .regle--non { border-left: 4px solid var(--rouge-texte); }
+  .regle--oui { border-left: 4px solid var(--vert); }
+  .typo-ligne { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--trait); }
+  .typo-ligne span:first-child { font-size: 11px; color: var(--encre-3); }
+  .vitrine { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .legende-comp { font-size: 11px; color: var(--encre-3); margin-top: 2px; }
+  .grille-comp { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .champ--erreur .saisie { border: 2px solid var(--rouge-texte); }
+  .champ--focus .saisie { outline: 3px solid var(--encre); outline-offset: 2px; }
+  .mini-carte { max-width: 100%; }
+  .cible-demo { display: flex; gap: 12px; align-items: center; }
+  .cible-demo div { width: 44px; height: 44px; border: 2px dashed var(--encre-2); display: flex; align-items: center; justify-content: center; font-size: 10px; }
+  .espaces { display: flex; gap: 12px; align-items: flex-end; }
+  .espaces div { background: var(--neutre-fond); border: 1px solid var(--trait-champ); }
+  .espaces span { display: block; font-size: 10px; color: var(--encre-3); text-align: center; margin-top: 4px; }
+  .note-bas { font-size: 11px; color: var(--encre-3); margin-top: 10px; }
+  /* La page A4 fait moins de 760 px : on garde la carte en version bureau. */
+  .carte.trajet { display: grid; grid-template-columns: 1fr auto; padding: 14px 16px; }
+  .carte.trajet .trajet__prix { order: 0; grid-column: 2; grid-row: 1 / span 2; flex-direction: column; align-items: flex-end; text-align: right; border-top: 0; padding-top: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 48 48"><path d="M6 31v-6l4-1 5-6h13l6 6h5c2 0 3 1 3 3v4h-3M12 31h18" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="14" cy="32" r="3.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="33" cy="32" r="3.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M33 16c0-7 6-11 12-11 0 7-4 12-11 12" fill="currentColor"/><path d="M5 39h38" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-etoile" viewBox="0 0 20 20"><path d="m10 1.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" fill="currentColor"/></symbol>
+  <symbol id="i-eclair" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-feuille" viewBox="0 0 24 24"><path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15M5 19l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-goutte" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-alerte" viewBox="0 0 24 24"><path d="M12 3 2 20h20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4M12 17v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<!-- =============================== Page 1 =============================== -->
+<section class="feuille">
+  <div class="entete"><svg aria-hidden="true"><use href="#i-logo"/></svg><strong style="font-size:18px">EcoRide</strong><span>Charte graphique · version 1 · décembre 2026</span></div>
+  <h1>Charte graphique</h1>
+  <p class="intro" style="margin-top:8px">Cette charte fixe les couleurs, les typographies et les composants de l'interface EcoRide. Les maquettes l'appliquent, et la refonte des templates Twig en reprend les valeurs exactes depuis <code>docs/maquettes/source/css/maquettes.css</code>.</p>
+
+  <h3 class="ch">Quatre règles de couleur</h3>
+  <div class="principes">
+    <div><strong>Un seul vert, pour l'action</strong>Le vert <code>#15803D</code> désigne ce qu'on peut faire : bouton principal, lien, case cochée. Avec le blanc, il atteint 5,02:1, au-dessus du minimum de 4,5:1.</div>
+    <div><strong>Une barre de marque blanche</strong>L'en-tête est blanc. Le vert n'y apparaît que dans le logo. Le texte de navigation est à l'encre, donc lisible à 15,86:1.</div>
+    <div><strong>L'énergie écrite à l'encre</strong>« Électrique », « Hybride », « Écologique » sont des informations, pas des actions. Ils s'écrivent à l'encre avec une icône, jamais en vert : la couleur ne porte pas seule le sens.</div>
+    <div><strong>Ambre et rouge pour les statuts</strong>L'ambre signale ce qui attend une action (« Arrivé, à valider »). Le rouge signale un échec ou un problème (« Annulé », erreur). Ces couleurs n'apparaissent nulle part ailleurs.</div>
+  </div>
+
+  <h3 class="ch">Palette</h3>
+  <div class="nuancier" id="nuancier"></div>
+  <p class="note-bas">Les ratios de cette charte sont calculés au moment de l'export, avec la formule WCAG 2.1 (luminance relative sRGB). Le même calcul est rejouable avec <code>node docs/maquettes/source/outils/contrastes.cjs</code>.</p>
+</section>
+
+<!-- =============================== Page 2 =============================== -->
+<section class="feuille">
+  <h2 class="ch">Contrastes mesurés</h2>
+  <p class="intro">Seuils WCAG 2.1 niveau AA : 4,5:1 pour le texte, 3:1 pour les éléments graphiques utiles (bordure de champ, contour de focus, logo).</p>
+  <table>
+    <thead><tr><th>Usage</th><th>Exemple</th><th>Couleur / fond</th><th>Ratio</th><th>Seuil</th><th>Résultat</th></tr></thead>
+    <tbody id="contrastes"></tbody>
+  </table>
+  <p class="note-bas">Pour mémoire, le bouton actuel de l'application (blanc sur <code>#16A34A</code>) mesure <strong id="ancien"></strong> : il échoue au seuil de 4,5:1. C'est la raison du passage au vert <code>#15803D</code>.</p>
+
+</section>
+
+<!-- =============================== Page 3 =============================== -->
+<section class="feuille">
+  <h2 class="ch" >Règles d'usage des couleurs</h2>
+  <div class="regles" style="margin-top:10px">
+    <div class="regle regle--oui"><h4>À faire</h4><ul>
+      <li>Un seul bouton principal vert par zone de décision (carte de trajet, bloc de réservation, fenêtre).</li>
+      <li>Le texte courant à l'encre <code>#1C2421</code>, le texte secondaire en <code>#4A5550</code>.</li>
+      <li>Tout statut porte un mot écrit et une pastille : la couleur double le texte, elle ne le remplace pas.</li>
+      <li>La teinte <code>#E8F3EC</code> sert de fond à la confirmation, avec une bordure verte et une icône.</li>
+    </ul></div>
+    <div class="regle regle--non"><h4>À éviter</h4><ul>
+      <li>Du texte en vert clair, ou du vert sur la teinte verte pour un texte.</li>
+      <li>Un bouton rouge ou ambre : une action d'annulation est un bouton secondaire à l'encre.</li>
+      <li>Colorer le type d'énergie (pastille verte « Électrique ») : il deviendrait un faux bouton.</li>
+      <li>Un texte plus clair que <code>#5E6A65</code> (5,64:1), quelle que soit sa taille.</li>
+    </ul></div>
+  </div>
+
+  <h2 class="ch" style="margin-top:22px">Typographie</h2>
+  <p class="intro">Une seule famille : la police du système (<code>system-ui</code>, Segoe UI sous Windows, San Francisco sous macOS et iOS, Roboto sous Android). Aucun fichier de police n'est téléchargé : 0 Ko, aucun texte invisible au chargement, des lettres que l'utilisateur connaît déjà.</p>
+  <div class="typo-ligne"><span>Titre de page<br>36 px · 700 · bureau<br>28 px · mobile</span><span style="font-size:36px;font-weight:700;line-height:1.2">Lyon → Grenoble</span></div>
+  <div class="typo-ligne"><span>Titre de section<br>22 px · 700</span><span style="font-size:22px;font-weight:700">Mes trajets à venir</span></div>
+  <div class="typo-ligne"><span>Titre de carte<br>18 px · 700</span><span style="font-size:18px;font-weight:700">07:40 → 09:05</span></div>
+  <div class="typo-ligne"><span>Texte courant<br>16 px · 400 · interligne 1,5</span><span style="font-size:16px">Votre place est réservée avec Sophie R. le jeudi 14 janvier à 07:40.</span></div>
+  <div class="typo-ligne"><span>Étiquette de champ<br>14 px · 600</span><span style="font-size:14px;font-weight:600">Ville de départ</span></div>
+  <div class="typo-ligne"><span>Mention, badge<br>14 px · 400 à 600</span><span style="font-size:14px;color:var(--encre-3)">3 places restantes · 32 avis</span></div>
+  <div class="typo-ligne"><span>Prix<br>28 à 36 px · 800</span><span style="font-size:28px;font-weight:800">5 crédits</span></div>
+  <p class="note-bas">Les champs gardent 16 px sur mobile : en dessous, Safari sur iPhone zoome la page à la saisie. Aucun texte n'est écrit sous 14 px, sauf les intitulés de la barre de navigation mobile (12 px, doublés d'une icône).</p>
+
+</section>
+
+<!-- =============================== Page 4 =============================== -->
+<section class="feuille">
+  <h2 class="ch" >Espacements, formes, cibles</h2>
+  <div class="grille-comp" style="margin-top:10px">
+    <div>
+      <h3 class="ch" style="margin-top:0">Espacements : multiples de 4 px</h3>
+      <div class="espaces">
+        <div><div style="width:4px;height:4px"></div><span>4</span></div>
+        <div><div style="width:8px;height:8px"></div><span>8</span></div>
+        <div><div style="width:12px;height:12px"></div><span>12</span></div>
+        <div><div style="width:16px;height:16px"></div><span>16</span></div>
+        <div><div style="width:24px;height:24px"></div><span>24</span></div>
+        <div><div style="width:32px;height:32px"></div><span>32</span></div>
+        <div><div style="width:48px;height:48px"></div><span>48</span></div>
+      </div>
+      <p class="note-bas">Rayons : 8 px (boutons, champs), 12 px (cartes, fenêtres), arrondi complet (badges, pastilles).</p>
+    </div>
+    <div>
+      <h3 class="ch" style="margin-top:0">Cible tactile et focus</h3>
+      <div class="cible-demo"><div>44 px</div><button class="btn btn--principal focus-demo" type="button">Focus clavier</button></div>
+      <p class="note-bas">Tout élément cliquable mesure au moins 44 × 44 px. Le focus clavier est un contour encre de 3 px, décalé de 2 px : visible sur fond blanc (15,86:1) comme autour du vert (3,16:1).</p>
+    </div>
+  </div>
+
+  <h2 class="ch" style="margin-top:22px">Composants de base</h2>
+
+  <h3 class="ch">Boutons</h3>
+  <div class="vitrine">
+    <button class="btn btn--principal" type="button">Participer pour 5 crédits</button>
+    <button class="btn btn--principal" type="button" style="background:var(--vert-fonce)">Survol</button>
+    <button class="btn btn--secondaire" type="button">Annuler</button>
+    <button class="btn btn--discret" type="button">Effacer les filtres</button>
+  </div>
+  <p class="legende-comp">Principal : l'action attendue, un seul par zone. Secondaire : bordure encre, pour les autres actions, y compris annuler. Discret : lien souligné, pour revenir ou effacer. Hauteur 44 px, texte 16 px gras.</p>
+
+  <h3 class="ch">Champs de formulaire</h3>
+  <div class="grille-comp">
+    <div class="champ"><label for="c1">Ville de départ</label><input class="saisie" id="c1" value="Lyon"><span class="aide">Étiquette toujours visible au-dessus du champ.</span></div>
+    <div class="champ champ--focus"><label for="c2">Ville d'arrivée</label><input class="saisie" id="c2" value="Grenoble"><span class="aide">État focus : contour encre de 3 px.</span></div>
+    <div class="champ champ--erreur"><label for="c3">Nombre de places</label><input class="saisie" id="c3" value="5" aria-invalid="true" aria-describedby="e3"><span class="erreur-champ" id="e3">3 places au maximum sur ce trajet.</span></div>
+    <div><label class="case"><input type="checkbox" checked> Trajets écologiques uniquement</label><span class="aide">Case de 22 px dans une zone cliquable de 44 px.</span></div>
+  </div>
+  <p class="legende-comp" style="margin-top:6px">Bordure <code>#76817C</code> (4,04:1). Une erreur s'écrit sous le champ, en mots, reliée par <code>aria-describedby</code> : la bordure rouge seule ne suffit pas.</p>
+
+</section>
+
+<!-- =============================== Page 5 =============================== -->
+<section class="feuille">
+  <h2 class="ch">Composants de base (suite)</h2>
+  <h3 class="ch">Statuts et étiquettes</h3>
+  <div class="vitrine">
+    <span class="statut statut--neutre">À venir</span>
+    <span class="statut statut--neutre">Terminé</span>
+    <span class="statut statut--ambre">Arrivé, à valider</span>
+    <span class="statut statut--ambre">En cours</span>
+    <span class="statut statut--rouge">Annulé</span>
+    <span class="statut statut--rouge">Problème signalé</span>
+  </div>
+  <div class="vitrine">
+    <span class="etiquette"><svg aria-hidden="true"><use href="#i-eclair"/></svg>Électrique</span>
+    <span class="etiquette"><svg aria-hidden="true"><use href="#i-goutte"/></svg>Hybride</span>
+    <span class="etiquette"><svg aria-hidden="true"><use href="#i-feuille"/></svg>Écologique</span>
+    <span class="note"><svg aria-hidden="true"><use href="#i-etoile"/></svg>4,8 <span class="discret">sur 5 · 32 avis</span></span>
+  </div>
+  <p class="legende-comp">Statut : fond teinté, pastille et mot. Étiquette d'information : contour et texte à l'encre, icône à l'encre.</p>
+
+  <h3 class="ch">Zones de message (à la place de <code>alert()</code>)</h3>
+  <div class="grille-comp">
+    <div class="message message--succes"><svg aria-hidden="true"><use href="#i-check"/></svg><p><strong>Réservation confirmée.</strong> 5 crédits débités, nouveau solde : 13 crédits.</p></div>
+    <div class="message message--erreur"><svg aria-hidden="true"><use href="#i-alerte"/></svg><p><strong>Solde insuffisant.</strong> Il vous faut 10 crédits, vous en avez 8.</p></div>
+    <div class="message message--info"><svg aria-hidden="true"><use href="#i-info"/></svg><p>Vous pourrez annuler depuis « Mes trajets ».</p></div>
+    <div style="font-size:11.5px;color:var(--encre-2)">Succès : le focus va au titre du message. Erreur : <code>role="alert"</code>, lue aussitôt par le lecteur d'écran. Information : texte simple dans la page.</div>
+  </div>
+
+  <h3 class="ch">Carte</h3>
+  <div class="carte trajet mini-carte" style="padding:14px 16px">
+    <div>
+      <div class="trajet__horaires">07:40 <span class="trajet__fleche" aria-hidden="true"></span> 09:05 <span class="trajet__duree">1 h 25</span></div>
+      <div class="trajet__villes"><span>Lyon, Part-Dieu</span><span>Grenoble, gare</span></div>
+    </div>
+    <div class="trajet__prix"><div class="prix" style="font-size:24px">5 crédits<small>par place</small></div><span class="btn btn--principal btn--petit">Voir le détail</span></div>
+    <div class="trajet__conducteur"><span class="pastille" aria-hidden="true">S</span><div><strong>Sophie R.</strong><br><span class="note"><svg aria-hidden="true"><use href="#i-etoile"/></svg>4,8 <span class="discret">sur 5</span></span></div></div>
+  </div>
+  <p class="legende-comp">Fond blanc, bordure <code>#DCE1DE</code>, rayon 12 px, sans ombre. La photo du conducteur est une pastille d'initiale : aucune image chargée.</p>
+</section>
+
+<script>
+  // Même formule que outils/contrastes.cjs (WCAG 2.1, luminance relative sRGB).
+  const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = h => { const n = parseInt(h.slice(1), 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const fr = r => r.toFixed(2).replace('.', ',') + ':1';
+
+  const teintes = [
+    ['Vert d\'action', '#15803D', '#FFFFFF', 'Boutons principaux, liens, logo'],
+    ['Vert foncé', '#14532D', '#FFFFFF', 'Survol et appui du bouton'],
+    ['Teinte verte', '#E8F3EC', '#1C2421', 'Fond de confirmation uniquement'],
+    ['Encre', '#1C2421', '#FFFFFF', 'Texte, titres, focus, bordure secondaire'],
+    ['Encre secondaire', '#4A5550', '#FFFFFF', 'Texte d\'appui, navigation'],
+    ['Encre discrète', '#5E6A65', '#FFFFFF', 'Aides, dates, compteurs'],
+    ['Bordure de champ', '#76817C', '#FFFFFF', 'Contour des champs'],
+    ['Trait', '#DCE1DE', '#1C2421', 'Séparateurs, bordure des cartes'],
+    ['Fond de page', '#F4F6F5', '#1C2421', 'Arrière-plan général'],
+    ['Surface', '#FFFFFF', '#1C2421', 'Cartes, barre de marque'],
+    ['Statut ambre', '#FDF0D5', '#7A4100', 'Texte #7A4100 · trait #B45309'],
+    ['Statut rouge', '#FCE9E9', '#9B1C1C', 'Texte #9B1C1C, erreurs'],
+  ];
+  document.getElementById('nuancier').innerHTML = teintes.map(([nom, fond, texte, role]) =>
+    `<div class="teinte"><div class="teinte__aplat" style="background:${fond};color:${texte}">${nom}</div>
+     <div class="teinte__txt"><code>${fond}</code><br>${role}</div></div>`).join('');
+
+  const couples = [
+    ['Bouton principal', '#FFFFFF', '#15803D', 4.5],
+    ['Bouton principal survolé', '#FFFFFF', '#14532D', 4.5],
+    ['Lien sur blanc', '#15803D', '#FFFFFF', 4.5],
+    ['Lien sur fond de page', '#15803D', '#F4F6F5', 4.5],
+    ['Logo sur barre blanche', '#15803D', '#FFFFFF', 3],
+    ['Texte courant', '#1C2421', '#FFFFFF', 4.5],
+    ['Texte courant sur fond de page', '#1C2421', '#F4F6F5', 4.5],
+    ['Texte secondaire', '#4A5550', '#FFFFFF', 4.5],
+    ['Texte secondaire sur fond de page', '#4A5550', '#F4F6F5', 4.5],
+    ['Texte discret', '#5E6A65', '#FFFFFF', 4.5],
+    ['Texte discret sur fond de page', '#5E6A65', '#F4F6F5', 4.5],
+    ['Texte sur teinte verte', '#1C2421', '#E8F3EC', 4.5],
+    ['Icône verte sur teinte verte', '#15803D', '#E8F3EC', 3],
+    ['Bordure de champ', '#76817C', '#FFFFFF', 3],
+    ['Focus sur blanc', '#1C2421', '#FFFFFF', 3],
+    ['Focus autour du vert', '#1C2421', '#15803D', 3],
+    ['Statut neutre', '#3D4743', '#E9EDEB', 4.5],
+    ['Statut ambre', '#7A4100', '#FDF0D5', 4.5],
+    ['Statut rouge', '#9B1C1C', '#FCE9E9', 4.5],
+    ['Erreur sur blanc', '#9B1C1C', '#FFFFFF', 4.5],
+    ['Trait ambre de statut', '#B45309', '#FFFFFF', 3],
+  ];
+  document.getElementById('contrastes').innerHTML = couples.map(([u, c, f, s]) => {
+    const r = ratio(c, f);
+    return `<tr><td>${u}</td><td><span class="echantillon" style="color:${c};background:${f}">Aa</span></td><td><code>${c}</code> / <code>${f}</code></td><td><strong>${fr(r)}</strong></td><td>${String(s).replace('.', ',')}:1</td><td class="ok">${r >= s ? 'Conforme' : 'Non conforme'}</td></tr>`;
+  }).join('');
+  document.getElementById('ancien').textContent = fr(ratio('#FFFFFF', '#16A34A'));
+</script>
+</body>
+</html>
