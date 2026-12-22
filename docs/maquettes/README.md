@@ -52,6 +52,7 @@ Les autres écrans réutilisent les mêmes composants. La charte suffit à les d
 
 - [Charte graphique](charte-graphique.pdf)
 - [Enchaînement des écrans](enchainement.png)
+- [Cas d'utilisation et séquences](../conception/README.md)
 - [Accessibilité](accessibilite.md)
 - [Éco-conception](eco-conception.md)
 
@@ -59,7 +60,7 @@ Les autres écrans réutilisent les mêmes composants. La charte suffit à les d
 
 Elles sont fictives et racontent une seule histoire. Nous sommes le dimanche 10 janvier 2027. Léa a 18 crédits : ses 20 crédits d'inscription, deux réservations Lyon–Grenoble à 6 et une recharge de 10. Le trajet Lyon–Paris du mardi 12 coûte 24 crédits, il lui en manque 6. Elle active ses 1 600 km offerts (98 crédits), réserve, et il lui reste 74.
 
-L'écran « Mes crédits » montre le moment avant l'activation, « Mes trajets » le moment après la réservation.
+L'écran « Mes crédits » montre le moment avant l'activation, « Mes trajets » le moment après la réservation. Le trajet Grenoble–Lyon attend encore la réponse de Léa : le conducteur n'est pas payé tant qu'elle n'a pas répondu ou qu'un employé n'a pas décidé.
 
 Le prix conseillé vaut la distance divisée par 20, arrondie au-dessus, avec un minimum de 5. Lyon–Paris : 465 km, donc 24.
 
@@ -68,13 +69,9 @@ Le prix conseillé vaut la distance divisée par 20, arrondie au-dessus, avec un
 | Écran | Prévu |
 |---|---|
 | Liste | recherche par date et date la plus proche ; filtres prix, durée et note ; affichage des trajets complets |
-| Détail et confirmation | prix selon la distance, bonus éco, avis sur la page du trajet, réservation en une transaction, écran de confirmation |
-| Mes trajets | annulation de la réservation |
-| Mes crédits | kilomètres offerts, recharge simulée, historique |
-| Publier | distance, prix conseillé et prix modifiable |
-| Litiges | message du passager, décision écrite par l'employé, affichage de qui a signalé |
-| Utilisateurs | recherche et filtres de la liste |
-| Statistiques | commissions comptées par place, bonus, résultat net, crédits offerts et rechargés |
+| Détail et confirmation | avis sur la page du trajet, écran de confirmation |
+| Litiges | liste et dossier côte à côte |
+| Utilisateurs | filtres par rôle et par compte suspendu |
 | Menu et pied de page | page Contact |
 
 La suspension ne retire pas les trajets déjà publiés par le compte : l'écran « Utilisateurs » le dit tel quel.
