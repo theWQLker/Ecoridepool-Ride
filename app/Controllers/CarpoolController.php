@@ -437,32 +437,37 @@ class CarpoolController
                 return $this->refuserTransition($response, $carpoolId, 'in progress');
             }
 
-            /* 2) Passe toutes les demandes ‘accepted’ à ‘completed’ */
-            $this->db->prepare("
+            /* 2) Lit les réservations que cette clôture va terminer.
+                  Avant, le total portait sur toutes les réservations
+                  « completed » du trajet, même celles d'une clôture passée.
+                  FOR UPDATE : la lecture et l'écriture qui suit portent sur les
+                  mêmes lignes, personne ne les modifie entre les deux.
+                  EN: read and lock only the bookings this closing completes,
+                  not every booking already completed on the ride. */
+            $aTerminer = $this->db->prepare("
+                SELECT id, passenger_count, commission
+                FROM ride_requests
+                WHERE carpool_id = :id
+                  AND status     = 'accepted'
+                FOR UPDATE
+            ");
+            $aTerminer->execute(['id' => $carpoolId]);
+
+            /* 3) Termine chacune par son id et cumule la part du conducteur
+                  (5 crédits par place, moins la commission enregistrée).
+                  Par id : ce qui est payé est exactement ce qui est terminé,
+                  même si une réservation arrive pendant la clôture. */
+            $terminer = $this->db->prepare("
                 UPDATE ride_requests
                 SET status = 'completed',
                     completed_at = NOW()
-                WHERE carpool_id = :id
-                  AND status     = 'accepted'
-            ")->execute(['id' => $carpoolId]);
-
-            /* 3) Calcule :
-                  - total_fares    : crédits payés par passagers
-                  - total_commission : part plateforme (2 crédit/siège)
-                  - total_driver_net : ce qui revient au conducteur       */
-            $totalsStmt = $this->db->prepare("
-                SELECT
-                  SUM(passenger_count * 5)                   AS total_fares,
-                  SUM(commission)                            AS total_commission,
-                  (SUM(passenger_count * 5) - SUM(commission)) AS total_driver_net
-                FROM ride_requests
-                WHERE carpool_id = :id
-                  AND status     = 'completed'
+                WHERE id = ?
             ");
-            $totalsStmt->execute(['id' => $carpoolId]);
-            $t                   = $totalsStmt->fetch(PDO::FETCH_ASSOC);
-            $driverNet           = (int)($t['total_driver_net']   ?? 0);
-            $platformCommission  = (int)($t['total_commission']  ?? 0);
+            $driverNet = 0;
+            foreach ($aTerminer->fetchAll(PDO::FETCH_ASSOC) as $reservation) {
+                $terminer->execute([$reservation['id']]);
+                $driverNet += (int)$reservation['passenger_count'] * 5 - (int)$reservation['commission'];
+            }
 
             /* 4) Crédite le conducteur si net > 0 */
             if ($driverNet > 0) {
