@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\Ride;
 use App\Models\RideRequest;
 use App\Models\Carpool;
+use App\Models\Review;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -120,15 +121,7 @@ class RideController
             $carpools = $carpoolsStmt->fetchAll(PDO::FETCH_ASSOC);
 
             /* 2. Avis approuvés reçus */
-            $reviewsStmt = $this->db->prepare("
-                SELECT rr.rating, rr.comment, rr.created_at, u.name AS reviewer_name
-                FROM ride_reviews rr
-                JOIN users u ON rr.reviewer_id = u.id
-                WHERE rr.target_id = :driver_id AND rr.status = 'approved'
-                ORDER BY rr.created_at DESC
-            ");
-            $reviewsStmt->execute(['driver_id' => $driverId]);
-            $reviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
+            $reviews = (new Review($this->db))->findApprovedFor((int) $driverId);
 
             return $this->view->render($response, 'driver-dashboard.twig', [
                 'carpools' => $carpools,

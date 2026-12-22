@@ -30,15 +30,18 @@
 
 		{# Statistiques conducteur | Driver statistics #}
 		<div class="flex justify-around text-center text-sm">
+			{# La note est celle d'un conducteur : un passager n'en a pas. #}
+			{% if user.role == 'driver' %}
 			<div>
 				<div class="flex justify-center items-center gap-1">
 					<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-yellow-400" fill="currentColor" viewbox="0 0 20 20">
 						<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.946a1 1 0 00.95.69h4.146c.969 0 1.371 1.24.588 1.81l-3.36 2.443a1 1 0 00-.364 1.118l1.287 3.946c.3.921-.755 1.688-1.54 1.118l-3.36-2.443a1 1 0 00-1.175 0l-3.36 2.443c-.784.57-1.838-.197-1.539-1.118l1.286-3.946a1 1 0 00-.364-1.118L2.08 9.373c-.783-.57-.38-1.81.588-1.81h4.146a1 1 0 00.95-.69l1.286-3.946z"/>
 					</svg>
-					<p class="text-lg font-bold">{{ user.driver_rating ?? "5.0" }}</p>
+					<p class="text-lg font-bold">{{ user.driver_rating ?? "–" }}</p>
 				</div>
-				<p class="text-gray-500">Rating</p>
+				<p class="text-gray-500">{{ user.driver_rating is null ? 'Pas encore de note' : 'Rating' }}</p>
 			</div>
+			{% endif %}
 
 			<div>
 				<div class="flex justify-center items-center gap-1">

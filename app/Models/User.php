@@ -25,6 +25,34 @@ class User
     }
 
     /**
+     * Un compte par son id, sans le hash du mot de passe : aucune page n'en a
+     * besoin.
+     * EN: one account by id, without the password hash.
+     */
+    public function find(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT id, name, email, role, credits, driver_rating FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Recalcule la note d'un conducteur : la moyenne de ses avis approuvés.
+     * Sans avis, AVG donne NULL, et la page affiche « pas encore de note ».
+     * EN: recomputes a driver's rating from approved reviews (NULL if none).
+     */
+    public function refreshRating(int $driverId): void
+    {
+        $this->db->prepare("
+            UPDATE users
+               SET driver_rating = (SELECT AVG(rating) FROM ride_reviews
+                                     WHERE target_id = ? AND status = 'approved')
+             WHERE id = ?
+        ")->execute([$driverId, $driverId]);
+    }
+
+    /**
      * Lit le solde et verrouille le compte jusqu'à la fin de la transaction :
      * deux réservations du même passager sur deux trajets passent l'une après
      * l'autre et ne comptent pas deux fois les mêmes crédits.

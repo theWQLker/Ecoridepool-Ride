@@ -7,6 +7,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
 use App\Models\CreditMovement;
+use App\Models\Review;
+use App\Models\User;
 use App\Services\AccountService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
@@ -51,13 +53,7 @@ class ProfileController
         $userId = $_SESSION['user']['id'];
 
         /* 1) Infos utilisateur (MySQL) -------------------------------- */
-        $stmt = $this->db->prepare("
-            SELECT id, name, email, role, credits, driver_rating
-            FROM users
-            WHERE id = ?
-        ");
-        $stmt->execute([$userId]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        $user = (new User($this->db))->find((int) $userId);
 
         /* 2) Nb de trajets terminés en tant que passager -------------- */
         $rideCountStmt = $this->db->prepare("
@@ -80,30 +76,14 @@ class ProfileController
         $prefsUnavailable    = $this->prefs->isUnavailable();
 
         /* 4) Avis écrits par l’utilisateur ---------------------------- */
-        $stmt = $this->db->prepare("
-            SELECT rr.rating, rr.comment, u.name AS driver_name
-            FROM ride_reviews rr
-            JOIN users u ON rr.target_id = u.id
-            WHERE rr.reviewer_id = :id
-            ORDER BY rr.created_at DESC
-        ");
-        $stmt->execute(['id' => $userId]);
-        $reviewsWritten = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $reviews        = new Review($this->db);
+        $reviewsWritten = $reviews->findWrittenBy((int) $userId);
 
         /* 5) Si conducteur : avis reçus + véhicule -------------------- */
         $reviewsReceived = [];
         $vehicle         = null;
         if ($user['role'] === 'driver') {
-            // Avis reçus
-            $stmt = $this->db->prepare("
-                SELECT rr.rating, rr.comment, u.name AS reviewer_name
-                FROM ride_reviews rr
-                JOIN users u ON rr.reviewer_id = u.id
-                WHERE rr.target_id = :id
-                ORDER BY rr.created_at DESC
-            ");
-            $stmt->execute(['id' => $userId]);
-            $reviewsReceived = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $reviewsReceived = $reviews->findApprovedFor((int) $userId);
 
             // Infos véhicule
             $stmt = $this->db->prepare("
