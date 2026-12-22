@@ -54,6 +54,37 @@ class RideRequest
     }
 
     /**
+     * Réservations encore à terminer sur un trajet, verrouillées.
+     * Triées par passager : deux clôtures qui ont des passagers en commun les
+     * créditent dans le même ordre et ne se bloquent pas l'une l'autre.
+     * EN: bookings left to complete, locked, always in the same order.
+     */
+    public function lockAccepted(int $carpoolId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id, passenger_id, passenger_count, price_per_seat, commission
+              FROM ride_requests
+             WHERE carpool_id = ? AND status = 'accepted'
+             ORDER BY passenger_id
+               FOR UPDATE
+        ");
+        $stmt->execute([$carpoolId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Termine UNE réservation, par son id : ce qui est payé est exactement ce
+     * qui est terminé.
+     * EN: completes one booking by id, so what is paid is what is completed.
+     */
+    public function complete(int $id): void
+    {
+        $this->db->prepare("UPDATE ride_requests SET status = 'completed', completed_at = NOW() WHERE id = ?")
+            ->execute([$id]);
+    }
+
+    /**
      * Store a new ride request (passenger)
      * Enregistrer une demande de trajet (passager)
      */

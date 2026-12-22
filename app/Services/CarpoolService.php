@@ -99,4 +99,107 @@ class CarpoolService
             throw $e;
         }
     }
+
+    /**
+     * Le conducteur démarre son trajet (upcoming → in progress).
+     * EN: the driver starts their own carpool.
+     *
+     * @throws Refusal
+     */
+    public function start(int $carpoolId, int $driverId): void
+    {
+        if (!$this->carpools->changeStatus($carpoolId, $driverId, 'upcoming', 'in progress')) {
+            throw $this->explainRefusal($carpoolId, $driverId, 'démarrer');
+        }
+    }
+
+    /**
+     * Le conducteur clôture son trajet : chaque réservation se termine et se
+     * partage. 24 crédits payés = 22 au conducteur + 2 à la plateforme, puis en
+     * électrique 1 crédit passe de la plateforme au passager. La somme des
+     * mouvements d'une réservation terminée vaut donc toujours 0.
+     *
+     * EN: the driver closes their carpool. Each booking is split between driver
+     * and platform, then the eco bonus moves from platform to passenger.
+     *
+     * @throws Refusal
+     */
+    public function close(int $carpoolId, int $driverId): void
+    {
+        Transaction::run($this->db, function () use ($carpoolId, $driverId): void {
+            // Première écriture de la transaction : elle verrouille le trajet.
+            // Une deuxième clôture attend ici, puis ne trouve plus « in
+            // progress » et ne paie rien.
+            if (!$this->carpools->changeStatus($carpoolId, $driverId, 'in progress', 'completed')) {
+                throw $this->explainRefusal($carpoolId, $driverId, 'clôturer');
+            }
+
+            $energy = $this->carpools->findWithDetails($carpoolId)['energy_type'];
+            $bookings = $this->bookings->lockAccepted($carpoolId);
+
+            foreach ($bookings as $booking) {
+                $bookingId = (int) $booking['id'];
+                $this->bookings->complete($bookingId);
+                $this->movements->recordForPlatform('commission', (int) $booking['commission'], $bookingId);
+
+                $bonus = CreditRules::ecoBonus(self::paid($booking), $energy);
+                if ($bonus > 0) {
+                    $this->movements->record((int) $booking['passenger_id'], 'eco_bonus', $bonus, $bookingId);
+                    $this->movements->recordForPlatform('eco_bonus', -$bonus, $bookingId);
+                }
+            }
+
+            // Le conducteur en dernier, dans une boucle à part : une réservation
+            // verrouille le passager puis le conducteur, on garde cet ordre.
+            foreach ($bookings as $booking) {
+                $earning = self::paid($booking) - (int) $booking['commission'];
+                $this->movements->record($driverId, 'earning', $earning, (int) $booking['id']);
+            }
+        });
+    }
+
+    /**
+     * Ce que le passager a payé, au prix figé le jour de sa réservation.
+     */
+    private static function paid(array $booking): int
+    {
+        return $booking['passenger_count'] * $booking['price_per_seat'];
+    }
+
+    /**
+     * Pourquoi le trajet n'a pas changé de statut. Cette lecture vient après le
+     * refus et ne sert qu'au message : l'UPDATE a déjà décidé.
+     * EN: reads the carpool after the refusal, only to explain it.
+     */
+    private function explainRefusal(int $carpoolId, int $driverId, string $action): Refusal
+    {
+        $carpool = $this->carpools->findWithDetails($carpoolId);
+
+        if ($carpool === null) {
+            return new Refusal("Ce trajet n'existe pas.", 404);
+        }
+
+        // Avant tout message sur le statut : l'état du trajet d'un autre
+        // conducteur ne regarde pas celui qui demande.
+        if ((int) $carpool['driver_id'] !== $driverId) {
+            return new Refusal('Action refusée : ce trajet appartient à un autre conducteur.', 403);
+        }
+
+        if ($action === 'démarrer' && $carpool['status'] === 'upcoming') {
+            return new Refusal("Impossible de démarrer : aucun passager n'a réservé ce trajet.", 400);
+        }
+
+        $reason = match ($carpool['status']) {
+            'upcoming'    => "ce trajet n'a pas encore démarré.",
+            'in progress' => 'ce trajet est déjà en cours.',
+            'completed'   => 'ce trajet est déjà terminé.',
+            'disputed'    => "ce trajet fait l'objet d'un litige.",
+            'resolved'    => 'ce trajet est clos, son litige est résolu.',
+            'canceled'    => 'ce trajet est annulé.',
+        };
+
+        // 409 Conflict : la demande est correcte et vient du bon conducteur,
+        // c'est l'état du trajet qui s'y oppose.
+        return new Refusal("Impossible de {$action} : {$reason}", 409);
+    }
 }

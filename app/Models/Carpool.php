@@ -109,6 +109,34 @@ class Carpool
             ->execute([$seats, $id]);
     }
 
+    /**
+     * Fait passer un trajet d'un statut au suivant, pour son conducteur.
+     *
+     * Les conditions sont dans l'UPDATE, pas dans une lecture faite avant :
+     * entre les deux, une autre requête pourrait changer le statut. La réponse
+     * dit si c'est CETTE requête qui a changé le trajet : sur dix clôtures
+     * simultanées, une seule obtient true, et elle seule paie.
+     *
+     * EN: moves a carpool to its next status. The conditions live in the UPDATE
+     * itself; only the request that really changed the row gets true.
+     */
+    public function changeStatus(int $id, int $driverId, string $from, string $to): bool
+    {
+        // Un trajet sans passager ne démarre pas ; un trajet en cours en a
+        // toujours au moins un, la condition vaut donc pour les deux étapes.
+        $stmt = $this->db->prepare('
+            UPDATE carpools
+               SET status = :to
+             WHERE id = :id
+               AND driver_id = :driver_id
+               AND status = :from
+               AND occupied_seats > 0
+        ');
+        $stmt->execute(['to' => $to, 'id' => $id, 'driver_id' => $driverId, 'from' => $from]);
+
+        return $stmt->rowCount() === 1;
+    }
+
     /*--------------------------------------------------------------------
       decrementOccupiedSeats()
       FR : Libère des sièges puis vérifie si le covoiturage peut passer
