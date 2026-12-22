@@ -14,7 +14,20 @@ if [ -e "$FICHIER" ]; then
   exit 1
 fi
 
-# --single-transaction : une photo cohérente, sans bloquer l'application.
+# MySQL : --single-transaction donne une photo cohérente, sans bloquer
+#   l'application.
+# TiDB : cette option échoue (« SAVEPOINT sp does not exist », erreur 1305).
+#   Sans elle, les tables sont lues l'une après l'autre : personne ne doit
+#   utiliser le site pendant la sauvegarde, sinon elle peut être incohérente.
+VERSION=$(mysql --defaults-extra-file="$OPTIONS" -N "$DB_NAME" -e 'SELECT VERSION()')
+case "$VERSION" in
+  *TiDB*)
+    INSTANTANE=--skip-lock-tables
+    echo "TiDB : sauvegarde sans instantané, le site ne doit pas servir pendant ce temps." >&2 ;;
+  *)
+    INSTANTANE=--single-transaction ;;
+esac
+
 # --no-tablespaces, --column-statistics=0, --set-gtid-purged=OFF : ce que
 #   mysqldump 8 demande de plus, et que TiDB ou un compte limité refusent.
 # --skip-dump-date : deux sauvegardes des mêmes données sont identiques, on
@@ -22,7 +35,7 @@ fi
 # On écrit à côté, puis on renomme : une sauvegarde coupée ne garde jamais le
 # nom d'une bonne.
 mysqldump --defaults-extra-file="$OPTIONS" \
-  --single-transaction --no-tablespaces --column-statistics=0 \
+  "$INSTANTANE" --no-tablespaces --column-statistics=0 \
   --set-gtid-purged=OFF --skip-dump-date \
   "$DB_NAME" > "$FICHIER.partiel"
 
