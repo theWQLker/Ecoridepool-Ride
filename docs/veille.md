@@ -18,6 +18,133 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Certificat des bases de données non vérifié
+
+- **Date** : 2026-12-22
+- **Source** : CWE-295 (Improper Certificate Validation) —
+  https://cwe.mitre.org/data/definitions/295.html ; OWASP Top 10 2021 A02
+  (Cryptographic Failures) — https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+- **Impact EcoRide** : les connexions à TiDB et à Atlas étaient chiffrées, mais
+  le certificat du serveur n'était pas vérifié (`VERIFY_SERVER_CERT` à `false`,
+  `tlsInsecure` à `true`). Un serveur intercalé sur le réseau aurait été accepté
+  et aurait reçu les identifiants des deux bases. Vérifié en local : l'ancien
+  code se connecte à un MySQL au certificat auto-signé.
+- **Correction** : vérification activée des deux côtés, contre le bundle CA du
+  système (`app/Services/Database.php`, `app/Services/PrefsService.php`). Le
+  même MySQL est désormais refusé (`[2002] Cannot connect to MySQL using SSL`).
+  Reste à prouver, avant la fusion, que TiDB et Atlas sont acceptés.
+
+---
+
+## 2026-12-22 — Données serveur insérées par innerHTML
+
+- **Date** : 2026-12-22
+- **Source** : CWE-79 (Cross-site Scripting) —
+  https://cwe.mitre.org/data/definitions/79.html ; OWASP DOM based XSS
+  Prevention Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html
+- **Impact EcoRide** : `driver-history.js` et `ride-history.js` inséraient des
+  champs venus du serveur (lieux, message d'erreur) par `innerHTML`, sans
+  échappement : un lieu contenant du HTML aurait été exécuté. Risque nul en
+  pratique, car aucun gabarit ne chargeait ces scripts.
+- **Correction** : les deux scripts morts sont supprimés. Plus aucun `innerHTML`
+  dans `public/` ni `app/templates/`. L'affichage passe par Twig, dont
+  l'échappement automatique est actif (aucun `|raw`). Règle pour la suite :
+  `textContent` pour insérer du texte venu du serveur.
+
+---
+
+## 2026-12-21 — Contrôle d'accès absent sur /driver, /employee et /admin
+
+- **Date** : 2026-12-21
+- **Source** : OWASP Top 10 2021 A01 (Broken Access Control) —
+  https://owasp.org/Top10/A01_2021-Broken_Access_Control/ ; CWE-639
+  (Authorization Bypass Through User-Controlled Key) —
+  https://cwe.mitre.org/data/definitions/639.html
+- **Impact EcoRide** : vérifié dans le code et par curl en local, sans session :
+  `/employee` et `/employee/dispute/{id}` affichent les noms des passagers et
+  conducteurs ; `POST /employee/resolve/{id}` passe n'importe quel trajet en
+  `resolved` ; `POST`/`DELETE /employee/reviews/delete/{id}` supprime un avis ;
+  `POST /driver/carpools/{id}/start` démarre le trajet d'un autre ; un passager
+  connecté crée un trajet (`storeCarpool`). Cinq routes `complete-ride` /
+  `cancel-ride`, dont trois hors de tout groupe, n'avaient aucun appelant.
+  Le rôle copié en session n'était jamais relu : un compte suspendu gardait ses
+  droits. Constat de l'entrée du 20/12 rectifié : `completeCarpool` vérifiait
+  déjà le propriétaire dans sa requête.
+- **Correction** : `app/Middleware/RoleMiddleware.php` sur les trois groupes
+  (`/driver` conducteur, `/employee` employé seulement, `/admin` admin) : sans
+  session 302 `/login`, compte absent ou suspendu en base 302 et session
+  détruite, rôle hors liste 403 (commit e6981e2). `startCarpool` refuse le trajet
+  d'un autre conducteur (10c094c). Les cinq routes sans appelant sont retirées
+  (e688f63). Règles écrites le même jour (98c5879, 44b4b82) : relecture
+  `SELECT role, suspended FROM users WHERE id = ?`, rôle comparé en strict,
+  propriétaire comparé en entiers. Preuves : curl anonyme sur 16 routes → 302
+  ou 404 ; passager 403 sur les trois groupes ; admin 403 sur `/employee` ;
+  driver2 403 sur le trajet de driver3, que driver3 démarre ; conducteur
+  suspendu en cours de session renvoyé vers `/login`.
+  Hors tranche : depuis quel statut on démarre ou résout (feature/cycle-de-vie-trajet).
+
+## 2026-12-21 — CSRF : jetons réactivés sur toute l'application
+
+- **Date** : 2026-12-21
+- **Source** : OWASP Cross-Site Request Forgery Prevention Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html
+- **Impact EcoRide** : voir l'entrée du 2026-12-20 ; la Guard était commentée
+  dans `public/index.php`.
+- **Correction** : Guard `slim/csrf` active, jeton persistant par session ;
+  `partials/csrf.twig` dans les 13 formulaires POST des pages rendues ;
+  `layout.twig` ajoute le jeton en en-têtes à tout `fetch` non-GET vers notre
+  domaine (commit 924a2bc). Preuve : `POST /login`, `/register`,
+  `/review/submit` sans jeton ou avec un jeton faux → 400. Erreur évitée en
+  route : passer `$_SESSION` entier comme stockage de la Guard faisait planter
+  la déconnexion ; les jetons vivent dans `$_SESSION['csrf']`.
+
+## 2026-12-21 — Connexion : mot de passe et erreurs renvoyés ou journalisés
+
+- **Date** : 2026-12-21
+- **Source** : CWE-532 (Sensitive Information in Log File) —
+  https://cwe.mitre.org/data/definitions/532.html ; CWE-209 (Error Message
+  Containing Sensitive Information) — https://cwe.mitre.org/data/definitions/209.html
+- **Impact EcoRide** : `UserController::login` remettait `display_errors` à 1
+  (annulait le réglage de production de `index.php` sur le chemin de
+  connexion), journalisait le corps de la requête (mot de passe en clair dans
+  les journaux Render), renvoyait ce corps (`received_data`) dans la 400 et le
+  message PDO dans la 500 ; `login.js` affichait le mot de passe dans la console.
+- **Correction** : les quatre retirés côté serveur, le `console.log` côté client
+  (commit ff8eca9). Preuve : la 400 ne contient que le message d'erreur, un mot
+  de passe témoin envoyé à `/login` n'apparaît pas dans les journaux du
+  conteneur. Hors tranche : messages SQL bruts des autres contrôleurs
+  (`EmployeeController`, `RideController`, `DriverController`,
+  `CarpoolController`, inscription) → feature/validation.
+
+## 2026-12-21 — Session : cookie sans attributs, fixation, déconnexion en GET
+
+- **Date** : 2026-12-21
+- **Source** : OWASP Session Management Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html ;
+  CWE-384 (Session Fixation) — https://cwe.mitre.org/data/definitions/384.html
+- **Impact EcoRide** : cookie `PHPSESSID` sans `HttpOnly`, `Secure` ni
+  `SameSite` (vu en ligne le 21/12) ; même identifiant avant et après la
+  connexion ; `GET /logout` déconnectait depuis une simple image ;
+  `localStorage` gardait nom, email et rôle après la déconnexion.
+- **Correction** : `session_set_cookie_params` avant `session_start`
+  (HttpOnly, SameSite=Lax, Secure derrière HTTPS), mode strict,
+  `session_regenerate_id(true)` à la connexion, route GET retirée, cookie
+  effacé avec ses attributs, `localStorage` vidé (commit 69ec334). Preuve :
+  `Set-Cookie: …; secure; HttpOnly; SameSite=Lax` derrière HTTPS, identifiant
+  différent après connexion, `GET /logout` → 405.
+
+## 2026-12-21 — Versions d'Apache et de PHP annoncées dans les en-têtes
+
+- **Date** : 2026-12-21
+- **Source** : OWASP WSTG « Fingerprint Web Server » —
+  https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server
+- **Impact EcoRide** : en ligne, `Server: Apache/2.4.72 (Debian)` et
+  `X-Powered-By: PHP/8.2.37` désignent les failles connues à essayer.
+- **Correction** : `expose_php = Off`, `ServerTokens Prod`,
+  `ServerSignature Off` dans le Dockerfile (commit 3e0e83d). Preuve : l'image
+  locale ne renvoie plus que `Server: Apache`, sans `X-Powered-By`.
+
 ## 2026-12-21 — Inscription : message SQL brut renvoyé au visiteur
 
 - **Date** : 2026-12-21
@@ -69,7 +196,8 @@ Modèle à copier :
 - **Correction** :
   - appliquée (feature/register-fix) : suppression du `console.log` du formulaire
     dans `register.js`, avant de charger le script dans `register.twig` ;
-  - à faire (feature/securite-acces) : `UserController::login` et `login.js`.
+  - appliquée le 2026-12-21 (feature/securite-acces) : `UserController::login`
+    et `login.js`, voir l'entrée « Connexion : mot de passe et erreurs ».
 
 ## 2026-12-21 — Email des utilisateurs transmis à un service d'avatars tiers
 
@@ -165,6 +293,9 @@ Modèle à copier :
   session et renvoie 403 (ou redirige vers `/login`) si le rôle n'est pas `employee`
   ou `admin`, ajouté au groupe avec `->add(...)`. Même principe pour `/admin` et
   `/driver`. Test : requête curl sans session → 403 attendu.
+  Appliquée le 2026-12-21, voir l'entrée « Contrôle d'accès absent ». Décision
+  changée : `/employee` est réservé à l'employé, l'admin n'a pas la modération
+  dans ses droits.
 
 ## 2026-12-20 — Protection CSRF désactivée
 
@@ -178,6 +309,7 @@ Modèle à copier :
 - **Correction** (prévue) : réactiver le `Guard` dans `public/index.php`, injecter
   les jetons (`csrf_name` / `csrf_value`) dans chaque formulaire Twig et dans les
   appels `fetch` du dossier `public/js/`. Test : un POST sans jeton doit renvoyer 400.
+  Appliquée le 2026-12-21, voir l'entrée « CSRF : jetons réactivés ».
 
 ---
 

@@ -11,6 +11,7 @@ use App\Controllers\ReviewController;
 use App\Controllers\EmployeeController;
 use App\Controllers\ProfileController;
 use App\Controllers\HealthController;
+use App\Middleware\RoleMiddleware;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface     as Response;
@@ -42,7 +43,8 @@ return function (App $app) {
     // =========================
     $app->get('/login', fn($req, $res) => Twig::fromRequest($req)->render($res, 'login.twig'));
     $app->post('/login', [UserController::class, 'login']);
-    $app->get('/logout', [UserController::class, 'logout']);
+    // Pas de GET /logout : une action qui change l'état se fait en POST, avec
+    // jeton CSRF ; un simple lien ou une image ne doit pas déconnecter.
     $app->post('/logout', [UserController::class, 'logout']);
 
     // =========================
@@ -63,23 +65,27 @@ return function (App $app) {
     // =========================
     // DRIVER ROUTES
     // =========================
+    // Chaque groupe protégé reçoit la liste des rôles que la spécification
+    // lui donne, ni plus ni moins (/employee : employé seulement, l'admin n'a
+    // pas la modération dans ses droits).
+    // EN: each protected group gets exactly the roles the specification gives it.
     $app->group('/driver', function ($group) {
         $group->get('/dashboard', [RideController::class, 'getDriverRideHistory']);
         $group->get('/carpools/create', CarpoolController::class . ':createForm');
         $group->post('/carpools', CarpoolController::class . ':storeCarpool');
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
-        $group->put('/complete-ride/{id}', [RideController::class, 'completeRide']);
-        $group->put('/cancel-ride/{id}', [RideController::class, 'cancelRide']);
-    });
+    })->add(new RoleMiddleware($container, ['driver']));
 
     // =========================
     // PASSENGER ROUTES
     // =========================
     $app->get('/rides', [RideController::class, 'getPassengerRideHistory']);
-    $app->put('/complete-ride/{id}', [RideController::class, 'completeRide']);
-    $app->put('/cancel-ride/{id}', [RideController::class, 'cancelRide']);
-    $app->post('/cancel-ride/{id}', [RideController::class, 'cancelRide']);
+    // complete-ride et cancel-ride retirées (5 routes) : aucun template rendu ni
+    // aucun JS ne les appelait (seul carpool.twig, que rien n'affiche), et
+    // completeRide lit la table rides, absente des dumps. Une route supprimée
+    // ne peut plus être attaquée ; cancelRide sera rebranché par
+    // feature/cycle-de-vie-trajet avec la règle d'annulation.
 
     // =========================
     // CARPOOL BROWSING (PASSENGER)
@@ -105,7 +111,7 @@ return function (App $app) {
         $group->map(['POST', 'DELETE'], '/reviews/delete/{id}', [ReviewController::class, 'delete']);
         $group->post('/reviews/{id}/approve', EmployeeController::class . ':approveReview');
         $group->post('/reviews/{id}/reject', EmployeeController::class . ':rejectReview');
-    });
+    })->add(new RoleMiddleware($container, ['employee']));
 
     // =========================
     // ADMIN PANEL
@@ -117,7 +123,7 @@ return function (App $app) {
         $group->delete('/delete-ride/{id}', [AdminController::class, 'deleteRide']);
         $group->post('/user/{id}/suspend', AdminController::class . ':suspendUser');
         $group->get('/graph-data', AdminController::class . ':getGraphData');
-    });
+    })->add(new RoleMiddleware($container, ['admin']));
 
     // =========================
     // STATIC PAGES

@@ -11,7 +11,7 @@
 		{# url_for et non path_for : path_for venait de Slim 3 et n'existe plus
 		   dans Twig-View 3, son appel faisait échouer toute la page en 500. #}
 		<form
-			id="registerForm" class="mt-4 space-y-4" method="POST" action="{{ url_for('register') }}" autocomplete="off" enctype="application/x-www-form-urlencoded">
+			id="registerForm" class="mt-4 space-y-4" method="POST" action="{{ url_for('register') }}" autocomplete="off" enctype="application/x-www-form-urlencoded">{% include 'partials/csrf.twig' %}
 
 			{# Nom complet / Full name #}
 			<label class="block">

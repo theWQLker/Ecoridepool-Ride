@@ -11,6 +11,28 @@ ini_set('display_startup_errors', $isDev ? '1' : '0');
 // Toutes les erreurs restent journalisées, même quand on ne les affiche pas.
 error_reporting(E_ALL);
 
+// Cookie de session durci, réglé AVANT session_start (après, c'est trop tard).
+// HttpOnly : un script de la page ne peut pas lire le cookie, donc une faille
+//   XSS ne suffit plus à voler la session.
+// SameSite=Lax : le navigateur n'envoie pas le cookie sur un POST venu d'un
+//   autre site (deuxième barrière avec le jeton CSRF).
+// Secure : cookie envoyé seulement en HTTPS. Render termine le TLS devant
+//   Apache et le signale par X-Forwarded-Proto ; en local, http reste possible.
+$enHttps = ($_SERVER['HTTPS'] ?? '') === 'on'
+    || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+// Mode strict : PHP refuse un identifiant de session qu'il n'a pas créé lui-même.
+// EN: hardened session cookie, set before session_start: HttpOnly (no script
+//   access), SameSite=Lax (not sent on cross-site POST), Secure behind HTTPS,
+//   and strict mode (PHP rejects session ids it did not create).
+ini_set('session.use_strict_mode', '1');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'secure'   => $enHttps,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+
 // Start session once
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -78,8 +100,31 @@ $container->set('prefs', function () {
 $app = AppFactory::create();
 
 // ────────────────────────────────────────────────────────────
+// CSRF protection
+// ────────────────────────────────────────────────────────────
+// Toute requête POST, PUT, DELETE ou PATCH doit porter le jeton de la
+// session (champ caché d'un formulaire, ou en-têtes csrf_name / csrf_value
+// pour un fetch). Sinon la Guard répond 400, avant tout contrôleur.
+// Mode persistant : un seul jeton par session, pour que plusieurs fetch
+// dans une même page ne s'invalident pas les uns les autres.
+// Stockage null : la Guard range ses jetons dans $_SESSION['csrf'], à part.
+$stockageCsrf = null; // passé par référence, d'où une variable
+$csrf = new Guard($app->getResponseFactory(), 'csrf', $stockageCsrf, null, 200, 16, true);
+$container->set('csrf', $csrf);
+// Les vues lisent le jeton par l'extension, au moment du rendu.
+$container->get('view')->addExtension(new \App\Twig\CsrfExtension($csrf));
+
+// ────────────────────────────────────────────────────────────
 // Add middleware
 // ────────────────────────────────────────────────────────────
+// Slim exécute en premier le dernier middleware ajouté. La Guard est
+// ajoutée AVANT le parseur de corps pour s'exécuter APRÈS lui : elle doit
+// trouver le jeton dans un corps déjà décodé (formulaire ou JSON).
+// EN: every POST, PUT, DELETE or PATCH must carry the session's CSRF token
+//   (hidden form field, or csrf_name / csrf_value headers for fetch), or the
+//   Guard answers 400. Slim runs the last added middleware first, so the
+//   Guard is added before the body parser in order to run after it.
+$app->add($csrf);
 // Parse JSON, form data, etc.
 $app->addBodyParsingMiddleware();
 // Routing
@@ -88,12 +133,6 @@ $app->addRoutingMiddleware();
 $app->add(MethodOverrideMiddleware::class);
 // Twig view rendering
 $app->add(TwigMiddleware::create($app, $container->get('view')));
-
-// CSRF protection
-// /** @var ResponseFactoryInterface $responseFactory */
-// $responseFactory = $app->getResponseFactory();
-// $csrf = new Guard($responseFactory);
-// $app->add($csrf);
 
 // ────────────────────────────────────────────────────────────
 // Error handling

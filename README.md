@@ -64,7 +64,32 @@ mongorestore --db ecoride ecoride_mongo_backup/
 php -S localhost:8000 -t public
 ```
 
-Demo credentials are available on request.
+---
+
+## Demo Accounts
+
+The test dataset ships with known accounts, one set per role, so every user journey can be tried. All data is fictional.
+
+| Role | Login (email) | Password |
+|---|---|---|
+| Passenger | `user1@ecoride.com` … `user8@ecoride.com` | `password123` |
+| Driver | `driver1@ecoride.com` … `driver4@ecoride.com` | `driverpass` |
+| Employee | `employee1@ecoride.com` | provided to the jury in the project file |
+| Admin | `admin1@ecoride.com`, `admin2@ecoride.com` | provided to the jury in the project file |
+
+The employee and admin passwords of the online instance are not published: these roles moderate reviews, resolve disputes and suspend accounts, and the public demo must stay intact until the exam.
+
+### Seeding the accounts
+
+`scripts/seed_users.php` inserts 16 demo accounts (the ones above, plus `employee2@ecoride.com`) into an existing `users` table (passwords hashed with bcrypt). It connects with the same environment variables as the application: `DB_HOST`, `DB_PORT` (default 3306), `DB_NAME`, `DB_USER`, `DB_PASS`, and `DB_SSL` (TLS by default, as TiDB Cloud requires; set it to `0` for a local MySQL).
+
+```bash
+composer install
+# with the DB_* variables set in your shell
+php scripts/seed_users.php
+```
+
+Run it on an empty `users` table: emails are unique, so a second run stops at the first existing account.
 
 ---
 

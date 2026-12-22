@@ -54,7 +54,7 @@
 
 							{# Actions | Actions #}
 							<div class="flex justify-between items-center pt-2">
-								<form method="POST" action="/employee/resolve/{{ carpool.id }}">
+								<form method="POST" action="/employee/resolve/{{ carpool.id }}">{% include 'partials/csrf.twig' %}
 									<button class="bg-green-600 hover:bg-green-700 text-white text-xs px-4 py-1 rounded">
 										Mark Resolved
 									</button>
@@ -159,10 +159,10 @@
 										<div class="flex justify-end items-center text-xs text-gray-500 gap-2 pt-2">
 											<div class="whitespace-nowrap">On
 												{{ review.created_at|date("M j, \\a\\t H:i") }}</div>
-											<form method="POST" action="/employee/reviews/{{ review.id }}/approve">
+											<form method="POST" action="/employee/reviews/{{ review.id }}/approve">{% include 'partials/csrf.twig' %}
 												<button class="bg-green-600 text-white px-2 py-1 rounded text-xs">Approve</button>
 											</form>
-											<form method="POST" action="/employee/reviews/{{ review.id }}/reject">
+											<form method="POST" action="/employee/reviews/{{ review.id }}/reject">{% include 'partials/csrf.twig' %}
 												<button class="bg-red-600 text-white px-2 py-1 rounded text-xs">Reject</button>
 											</form>
 										</div>

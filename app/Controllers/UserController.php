@@ -98,19 +98,17 @@ class UserController
      */
     public function login(Request $request, Response $response): Response
     {
-        //  Enable error reporting for debugging
-        //  Active l'affichage des erreurs pour le débogage
-        ini_set('display_errors', 1);
-        error_reporting(E_ALL);
+        // Pas de ini_set('display_errors') ici : seul public/index.php décide
+        // de l'affichage des erreurs, selon APP_ENV. Le remettre à 1 ici
+        // affichait les traces en production sur le chemin de connexion.
 
         try {
             // Parse the request body
             // Analyse le corps de la requête
             $data = $request->getParsedBody();
 
-            // 🪵 Log the input data
-            // 🪵 Journalise les données reçues
-            error_log("Parsed Login Request Body: " . json_encode($data));
+            // Le corps de la requête n'est jamais journalisé : il contient le
+            // mot de passe en clair, et les journaux Render sont lisibles.
 
             // Check if body is empty or invalid
             // Vérifie si le corps est vide ou invalide
@@ -126,9 +124,10 @@ class UserController
             //  Vérifie que l'email et le mot de passe sont présents
             if (empty($data['email']) || empty($data['password'])) {
                 error_log("Missing Login Credentials");
+                // On ne renvoie pas les données reçues : le mot de passe
+                // finirait dans la console et les outils réseau du navigateur.
                 return $this->jsonResponse($response, [
-                    'error' => 'Missing email or password',
-                    'received_data' => $data
+                    'error' => 'Missing email or password'
                 ], 400);
             }
 
@@ -172,6 +171,12 @@ class UserController
                 session_start();
             }
 
+            // Nouvel identifiant de session au moment où les droits changent :
+            // un identifiant connu d'un attaquant avant la connexion (fixation
+            // de session) ne vaut plus rien après. true supprime l'ancien.
+            // EN: new session id at login, against session fixation.
+            session_regenerate_id(true);
+
             // Save user data to session
             // Enregistre les données utilisateur dans la session
             $_SESSION['user'] = [
@@ -197,8 +202,9 @@ class UserController
 
             return $this->jsonResponse($response, [
                 'error' => 'Database error',
-                'fr' => 'Erreur base de données',
-                'details' => $e->getMessage()
+                'fr' => 'Erreur base de données'
+                // Pas de getMessage() au client : il révèle tables et requêtes.
+                // Le détail est déjà dans le journal du serveur, ci-dessus.
             ], 500);
         }
     }
@@ -217,14 +223,19 @@ class UserController
 
         $_SESSION = [];
         session_destroy();
-        setcookie(session_name(), '', time() - 42000, '/');
+        // Le cookie est effacé avec les mêmes attributs que ceux de sa création,
+        // sinon le navigateur le considère comme un autre cookie et le garde.
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $params['path'],
+            'secure'   => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'],
+        ]);
 
-        // Detect method (GET = redirect, POST = API)
-        if ($request->getMethod() === 'GET') {
-            return $response->withHeader('Location', '/menu')->withStatus(302);
-        }
-
-        // POST – JSON response
+        // Déconnexion en POST seulement (la route GET est retirée) : une image
+        // ou un lien sur un autre site ne peut plus déconnecter l'utilisateur.
         return $this->jsonResponse($response, ['message' => 'Déconnexion réussie / Logout successful']);
     }
 

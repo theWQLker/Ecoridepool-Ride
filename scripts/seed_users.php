@@ -1,19 +1,26 @@
 <?php
 
-use PDO;
+/*
+ * Jeu d'essai : crée les 16 comptes de démonstration (README, « Comptes de
+ * démonstration »).
+ *
+ * Lancement, depuis la racine du dépôt, après `composer install` :
+ *     php scripts/seed_users.php
+ *
+ * La connexion vient des mêmes variables d'environnement que l'application
+ * (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, DB_SSL), lues par
+ * App\Services\Database : un seul endroit décide comment on se connecte,
+ * et aucun identifiant de base n'est écrit dans ce fichier.
+ *
+ * EN: seeds the 16 demo accounts. Run from the repository root after
+ * `composer install`. The connection uses the same environment variables as
+ * the application, through App\Services\Database: no credentials here.
+ */
 
-/* 1 — Connect to the database */
+require __DIR__ . '/../vendor/autoload.php';
 
-$pdo = new PDO(
-    'mysql:host=127.0.0.1;dbname=ecoridepool;charset=utf8mb4', // Change to your local DB settings
-    '',
-    '',
-    [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES   => false,
-    ]
-);
+/* 1 — Connexion, par le service de l'application (TLS pour TiDB, sauf DB_SSL=0) */
+$pdo = (new App\Services\Database())->pdo();
 
 /* 2 — Seed data
       [name, email, clearPwd, role, phone, license_number, driver_rating] */

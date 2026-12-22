@@ -84,9 +84,13 @@ class PrefsService
                     'serverSelectionTimeoutMS' => 3000,
                     'connectTimeoutMS'         => 3000,
                     'socketTimeoutMS'          => 3000,
-                ],
-                // tlsInsecure : conservé depuis l'ancienne config • kept from old config
-                ['tlsInsecure' => true]
+                ]
+                // FR : pas de tlsInsecure. Le pilote vérifie le certificat
+                //   d'Atlas contre les CA du système, sinon un serveur
+                //   intercalé recevrait les identifiants Mongo.
+                // EN : no tlsInsecure. The driver checks Atlas's certificate
+                //   against the system CAs; otherwise a man-in-the-middle
+                //   would receive the Mongo credentials.
             );
 
             $this->collection = $client
