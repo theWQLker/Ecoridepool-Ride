@@ -18,6 +18,25 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Interblocage : deux actions qui s'attendent
+
+- **Date** : 2026-12-22
+- **Source** : CWE-833 (Deadlock) —
+  https://cwe.mitre.org/data/definitions/833.html
+- **Impact EcoRide** : une action qui touche deux comptes verrouillait le passager
+  puis le conducteur. Réserver ou noter verrouille aussi le compte de l'autre, à
+  cause des clés étrangères, mais dans un autre ordre. Trouvé en écrivant la
+  validation par le passager, et reproduit en local avec l'ancien verrou de la
+  réservation (le passager seul) : un paiement, une réservation et un avis lancés
+  ensemble échouent en 500 dans 17 essais sur 18 sur MySQL, 10 sur 18 sur TiDB.
+  Rien n'est perdu, la transaction est annulée, mais l'utilisateur voit une
+  erreur.
+- **Correction** : `User::lockBalances` verrouille les comptes par numéro
+  croissant, partout où deux comptes sont touchés, réservation et avis compris
+  (0e8ae67, 96e4d60). Même essai : 60 sur 60 sans erreur, sur MySQL et sur TiDB.
+  Leçon : une clé étrangère pose aussi un verrou, même quand le code n'en
+  demande pas.
+
 ## 2026-12-22 — Litiges : des étapes faites dans le mauvais ordre
 
 - **Date** : 2026-12-22
@@ -32,6 +51,8 @@ Modèle à copier :
   l'`UPDATE` lui-même ; `CarpoolService::dispute` vérifie le statut du trajet et
   de la réservation sous verrou (d4c4b49). Mêmes essais : 409, rien ne change.
   Leçon : vérifier qui agit ne suffit pas, il faut aussi vérifier à quel moment.
+  Depuis, `resolve` et `dispute` sont remplacés par `decide` et `report`, avec les
+  mêmes contrôles.
 
 ## 2026-12-22 — Réservation : la même place vendue plusieurs fois
 
