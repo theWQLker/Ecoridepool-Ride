@@ -35,14 +35,27 @@ class Vehicle
     }
 
     /**
-     * Trouver un véhicule par l'identifiant du conducteur
-     * Find a vehicle by driver ID
+     * Tous les véhicules d'un conducteur : le sujet lui en permet plusieurs.
+     * EN: every vehicle of a driver.
      */
-    public function findByDriverId(int $driverId): ?array
+    public function findAllByDriver(int $driverId): array
     {
-        $stmt = $this->db->prepare("SELECT * FROM vehicles WHERE driver_id = :driver_id");
-        $stmt->execute(['driver_id' => $driverId]);
-        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        $stmt = $this->db->prepare('SELECT * FROM vehicles WHERE driver_id = ? ORDER BY id');
+        $stmt->execute([$driverId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Ce véhicule est-il à ce conducteur ?
+     * EN: does this vehicle belong to this driver?
+     */
+    public function belongsTo(int $id, int $driverId): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM vehicles WHERE id = ? AND driver_id = ?');
+        $stmt->execute([$id, $driverId]);
+
+        return $stmt->fetchColumn() !== false;
     }
 
     /**

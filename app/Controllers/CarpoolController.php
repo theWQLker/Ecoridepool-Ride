@@ -8,6 +8,7 @@ use Psr\Container\ContainerInterface;
 use PDO;
 use Slim\Views\Twig;
 use App\Models\Carpool;
+use App\Models\Vehicle;
 use App\Services\CarpoolService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
@@ -25,6 +26,7 @@ class CarpoolController
 
     /** Lecture des trajets • Carpool reads */
     private Carpool $carpools;
+    private Vehicle $vehicles;
 
     /** Règles et écritures • Rules and writes */
     private CarpoolService $service;
@@ -42,6 +44,7 @@ class CarpoolController
         $this->db    = $container->get('db');
         $this->prefs = $container->get('prefs');
         $this->carpools = new Carpool($this->db);
+        $this->vehicles = new Vehicle($this->db);
         $this->service  = new CarpoolService($this->db);
     }
 
@@ -151,64 +154,49 @@ class CarpoolController
         return $response->withHeader('Location', '/driver/dashboard')->withStatus(302);
     }
 
-    /* ------------------------------------------------------------------
-          createForm()
-          FR : Affiche le formulaire “Offrir un covoiturage” (liste véhicules)
-          EN : Show “Offer a carpool” form (driver vehicles list)
-       ------------------------------------------------------------------ */
-    public function createForm(Request $request, Response $response, array $args = [], ?string $erreur = null): Response
+    /**
+     * Formulaire de publication, avec les véhicules du conducteur.
+     * EN: "offer a carpool" form, listing the driver's vehicles.
+     */
+    public function createForm(Request $request, Response $response): Response
     {
-        $userId = $_SESSION['user']['id'] ?? null;
-        $stmt   = $this->db->prepare("SELECT * FROM vehicles WHERE driver_id = ?");
-        $stmt->execute([$userId]);
-        $vehicles = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        return $this->view->render($response, 'carpool-create.twig', [
-            'vehicles' => $vehicles,
-            'erreur'   => $erreur
-        ]);
+        return $this->renderForm($response);
     }
 
-    /* ------------------------------------------------------------------
-          storeCarpool()
-          FR : Enregistre un nouveau trajet (status = ‘upcoming’)
-          EN : Persist a new upcoming carpool
-       ------------------------------------------------------------------ */
+    /**
+     * Publie un trajet, ou réaffiche le formulaire avec la raison du refus.
+     * EN: publishes a carpool, or shows the form again with the reason.
+     */
     public function storeCarpool(Request $request, Response $response): Response
     {
-        $data   = $request->getParsedBody();
-        $userId = $_SESSION['user']['id'] ?? null;
+        $form = (array) $request->getParsedBody();
 
         try {
-            $stmt = $this->db->prepare("
-                   INSERT INTO carpools
-                       (driver_id, vehicle_id, pickup_location, dropoff_location,
-                        departure_time, total_seats, occupied_seats, status)
-                   VALUES (?, ?, ?, ?, ?, ?, 0, 'upcoming')
-               ");
-            $stmt->execute([
-                $userId,
-                $data['vehicle_id'] ?? null,
-                $data['pickup_location'] ?? null,
-                $data['dropoff_location'] ?? null,
-                $data['departure_time'] ?? null,
-                $data['total_seats'] ?? null
-            ]);
+            $this->service->publish((int) $_SESSION['user']['id'], $form);
+        } catch (Refusal $refusal) {
+            return $this->renderForm($response, $form, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
         } catch (\PDOException $e) {
-            // La base refuse un trajet sans lieu ni date, avec 0 place ou plus
-            // de 8, ou un véhicule inconnu. Le formulaire revient avec une
-            // explication au lieu d'une page d'erreur ; le détail SQL reste
-            // dans le journal.
+            // Date illisible ou nombre trop grand pour sa colonne : la base
+            // refuse. Le détail SQL reste dans le journal.
             error_log('storeCarpool : ' . $e->getMessage());
-            return $this->createForm(
-                $request,
-                $response,
-                [],
-                "Trajet non publié : vérifiez les lieux, la date, le véhicule et le nombre de places (1 à 8)."
-            )->withStatus(400);
+            return $this->renderForm($response, $form, 'Trajet non publié : vérifiez la date, la distance et la durée.')
+                ->withStatus(400);
         }
 
         return $response->withHeader('Location', '/carpools')->withStatus(302);
+    }
+
+    /**
+     * @param array $form Valeurs déjà saisies, pour ne pas les faire retaper.
+     */
+    private function renderForm(Response $response, array $form = [], ?string $error = null): Response
+    {
+        return $this->view->render($response, 'carpool-create.twig', [
+            'vehicles' => $this->vehicles->findAllByDriver((int) $_SESSION['user']['id']),
+            'form'     => $form,
+            'erreur'   => $error,
+        ]);
     }
 
     /**

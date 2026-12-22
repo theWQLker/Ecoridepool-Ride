@@ -6,6 +6,7 @@ use App\Models\Carpool;
 use App\Models\CreditMovement;
 use App\Models\RideRequest;
 use App\Models\User;
+use App\Models\Vehicle;
 use PDO;
 
 /**
@@ -23,6 +24,7 @@ class CarpoolService
     private Carpool $carpools;
     private RideRequest $bookings;
     private User $users;
+    private Vehicle $vehicles;
     private CreditMovement $movements;
 
     public function __construct(private PDO $db)
@@ -30,7 +32,80 @@ class CarpoolService
         $this->carpools = new Carpool($db);
         $this->bookings = new RideRequest($db);
         $this->users = new User($db);
+        $this->vehicles = new Vehicle($db);
         $this->movements = new CreditMovement($db);
+    }
+
+    /**
+     * Publie un trajet à venir. Le formulaire guide le conducteur, mais une
+     * requête directe passe à côté : chaque valeur est donc revérifiée ici.
+     *
+     * EN: publishes an upcoming carpool. Every value is checked again on the
+     * server, since a direct request bypasses the form.
+     *
+     * @param array $form Champs du formulaire, tels que reçus.
+     * @throws Refusal
+     */
+    public function publish(int $driverId, array $form): void
+    {
+        $pickup = trim((string) ($form['pickup_location'] ?? ''));
+        $dropoff = trim((string) ($form['dropoff_location'] ?? ''));
+        if ($pickup === '' || $dropoff === '') {
+            throw new Refusal("Indiquez le lieu de départ et le lieu d'arrivée.", 400);
+        }
+
+        $distance = self::positiveInt($form['distance_km'] ?? null);
+        $duration = self::positiveInt($form['duration_min'] ?? null);
+        if ($distance === null || $duration === null) {
+            throw new Refusal('Indiquez la distance en kilomètres et la durée en minutes.', 400);
+        }
+
+        // Aussi vérifié par la base, sauf si elle ignore ses CHECK (TiDB).
+        $seats = self::positiveInt($form['total_seats'] ?? null);
+        if ($seats === null || $seats > Carpool::MAX_SEATS) {
+            throw new Refusal('Le nombre de places va de 1 à ' . Carpool::MAX_SEATS . '.', 400);
+        }
+
+        // Prix laissé vide : le prix conseillé.
+        $max = CreditRules::suggestedPrice($distance);
+        $price = ($form['price_per_seat'] ?? '') === '' ? $max : self::positiveInt($form['price_per_seat']);
+        if ($price === null || !CreditRules::isPriceAllowed($price, $distance)) {
+            throw new Refusal(
+                "Prix refusé : pour {$distance} km, une place coûte de " . CreditRules::MIN_PRICE . " à {$max} crédits.",
+                400
+            );
+        }
+
+        // L'identifiant du véhicule vient du formulaire : sans ce contrôle, un
+        // conducteur publierait avec la voiture électrique d'un autre et ferait
+        // verser un bonus qui n'a pas lieu d'être.
+        $vehicleId = self::positiveInt($form['vehicle_id'] ?? null);
+        if ($vehicleId === null || !$this->vehicles->belongsTo($vehicleId, $driverId)) {
+            throw new Refusal('Choisissez un de vos véhicules.', 403);
+        }
+
+        $this->carpools->create([
+            'driver_id'        => $driverId,
+            'vehicle_id'       => $vehicleId,
+            'pickup_location'  => $pickup,
+            'dropoff_location' => $dropoff,
+            'departure_time'   => $form['departure_time'] ?? null,
+            'distance_km'      => $distance,
+            'duration_min'     => $duration,
+            'price_per_seat'   => $price,
+            'total_seats'      => $seats,
+        ]);
+    }
+
+    /**
+     * Un entier d'au moins 1, ou null. « 12abc », « 1.5 » et « -3 » sont
+     * refusés, alors que (int) les transformerait en nombres.
+     */
+    private static function positiveInt(mixed $value): ?int
+    {
+        $int = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        return $int === false ? null : $int;
     }
 
     /**

@@ -11,6 +11,9 @@ use PDO;
  */
 class Carpool
 {
+    /** Une voiture (permis B) a neuf places au plus, conducteur compris. */
+    public const MAX_SEATS = 8;
+
     /** @var PDO Connexion PDO • PDO connection */
     private PDO $db;
 
@@ -84,6 +87,20 @@ class Carpool
         $stmt->execute([$id]);
 
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * EN: stores a new upcoming carpool. Values are checked by the service.
+     */
+    public function create(array $data): void
+    {
+        $this->db->prepare("
+            INSERT INTO carpools
+                (driver_id, vehicle_id, pickup_location, dropoff_location, departure_time,
+                 distance_km, duration_min, price_per_seat, total_seats, occupied_seats, status)
+            VALUES (:driver_id, :vehicle_id, :pickup_location, :dropoff_location, :departure_time,
+                    :distance_km, :duration_min, :price_per_seat, :total_seats, 0, 'upcoming')
+        ")->execute($data);
     }
 
     /**
