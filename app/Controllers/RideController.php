@@ -353,8 +353,8 @@ class RideController
         $this->db->prepare("UPDATE ride_requests SET status='canceled' WHERE id=?")
             ->execute([$rideId]);
 
-        // 3. Rembourse (passenger_count * 5)
-        $refund = $ride['passenger_count'] * 5;
+        // 3. Rembourse ce qui a été payé : le prix figé dans la réservation
+        $refund = $ride['passenger_count'] * $ride['price_per_seat'];
         $this->db->prepare("UPDATE users SET credits = credits + ? WHERE id = ?")
             ->execute([$refund, $userId]);
 
