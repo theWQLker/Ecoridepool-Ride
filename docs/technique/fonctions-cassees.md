@@ -74,9 +74,40 @@ est protégée sans y penser. Les pages publiques (`/`, `/carpools`,
 `/carpools/{id}`, `/login`, `/register`) restent hors du groupe : un visiteur
 doit pouvoir chercher un trajet.
 
-**Conséquence assumée.** Un visiteur qui clique « réserver » sans session est
-maintenant renvoyé vers `/login` (le middleware), et non plus vers `/register`
-(le contrôleur). La page de connexion propose l'inscription.
+**Le visiteur et la réservation.** Un visiteur doit pouvoir se connecter ou
+créer un compte pour réserver : la page de connexion propose la
+création de compte, et le détail d'un trajet offre les deux liens (voir plus
+bas).
+
+**Le compte suspendu est vraiment déconnecté, partout, et sait pourquoi.**
+Le même middleware, en mode `RoleMiddleware::sessionValide()`, est posé sur
+toute l'application : un visiteur passe, mais une session dont le compte est
+suspendu est fermée sur n'importe quelle page, même publique (session détruite,
+cookie effacé avec ses attributs d'origine). Sans lui, l'accueil et la
+recherche affichaient encore le compte comme connecté. Le renvoi va vers
+`/login?compte=suspendu`, qui affiche la raison et la marche à suivre : écrire
+à `contact@ecoride.com` depuis l'adresse du compte. Un renvoi muet vers la
+connexion laissait croire à une panne. La lecture en base n'est faite qu'une
+fois par requête, même quand le middleware global et celui d'un groupe
+s'appliquent tous les deux.
+
+**La suspension n'est annoncée qu'après le bon mot de passe.** Avant, la
+connexion répondait « compte suspendu » à quiconque donnait l'email : la
+réponse révélait qu'un compte existait. Maintenant le mot de passe est vérifié
+d'abord ; seul le titulaire apprend qu'il est suspendu, avec le même message.
+L'exigence 13 parle de suspension : réversible, décidée par l'admin, ce n'est
+pas un bannissement. « Signaler » (exigence 11) concerne un trajet qui s'est mal
+passé, pas un compte.
+Le motif précis n'est pas stocké : il faudrait une colonne, donc un changement
+de schéma (voir section 6).
+
+**Le visiteur revient au trajet après la connexion.** Sur le détail d'un
+trajet, un visiteur voit « Se connecter » et « Créer un compte » au lieu d'un
+formulaire de réservation. Les deux liens portent `?redirect=/carpools/{id}`,
+conservé de l'inscription à la connexion ; une route protégée appelée sans
+session ajoute aussi la page d'origine. `login.js` n'accepte qu'un chemin de
+notre site (`/…`, jamais `//…` ni `https://…`) : sinon la page de connexion
+deviendrait un tremplin vers un site piégé (redirection ouverte).
 
 **La suspension envoie l'état voulu, pas « inverser ».** Le formulaire porte un
 champ caché `suspended` à 1 ou 0. Un double clic ou un onglet resté ouvert
@@ -151,6 +182,30 @@ page déjà affichée) :
 
 Après réactivation, le même compte se connecte et `/rides` répond 200.
 
+**Déconnexion réelle et message** (navigateur et `curl`) :
+
+| Vérification | Résultat |
+|---|---|
+| compte suspendu pendant sa session, puis `GET /carpools` (page publique) | 302 `/login?compte=suspendu`, `Set-Cookie: PHPSESSID=deleted` |
+| page de connexion après ce renvoi | raison et marche à suivre affichées ; en-tête « Login », plus connecté |
+| connexion d'un compte suspendu, mauvais mot de passe | 401 « Identifiants invalides » (rien sur la suspension) |
+| même compte, bon mot de passe | 403 avec la raison et la marche à suivre, affichée sous le formulaire |
+| admin, employé, conducteur sur leur espace ; conducteur sur `/admin` | 200 ; 200 ; 200 ; 403 |
+
+**Parcours visiteur de bout en bout** (navigateur, base neuve) :
+
+| Étape | Résultat |
+|---|---|
+| `/`, `/carpools`, `/carpools/8`, `/login`, `/register`, `/legal` | 200 |
+| `/profile`, `/rides`, `/review/1`, `/admin`, `/employee`, `/driver/dashboard` | 302 `/login?redirect=<page>` |
+| `POST /carpools/8/join` sans session | 302 `/login?redirect=/carpools/8` ; avec un Referer d'un autre site : `/login` seul |
+| accueil → recherche → détail du trajet 16 | « Se connecter » et « Créer un compte », pas de formulaire de réservation |
+| « Créer un compte » → inscription passager | 201, puis `/login?redirect=/carpools/16` |
+| connexion | retour sur `/carpools/16`, formulaire de réservation affiché |
+| réservation, confirmation acceptée | « Successfully joined. 5 credits deducted » ; en base : 15 crédits, 1 réservation, places 0 → 1 |
+| `?redirect=//evil.example/x`, `https://evil.example`, `/\evil.example` | connexion puis `/`, jamais l'autre site ; `?redirect=/rides` : `/rides` |
+| erreurs JavaScript pendant le parcours | aucune |
+
 ## 5. Le point de sécurité
 
 Une suspension qui ne s'applique qu'à certaines pages n'est pas une
@@ -169,9 +224,14 @@ la laisser en attente.
 
 - `updateUser` ne valide pas le rôle reçu, et la promotion en conducteur ne
   demande pas de véhicule : `feature/validation`.
-- Le refus de connexion d'un compte suspendu (403) répond avant la
-  vérification du mot de passe, ce qui révèle qu'un compte existe :
-  `feature/validation`.
+- La connexion distingue encore « compte inconnu » (404) et « mauvais mot de
+  passe » (401) : énumération de comptes, `feature/validation`.
+- Motif de suspension enregistré et montré au compte : une colonne de plus dans
+  `users`, donc `feature/bdd-schema`. Aujourd'hui le message renvoie vers le
+  contact.
+- `register.twig` : le motif de l'email est refusé par Chrome (expression
+  régulière invalide, erreur console), le champ reste contrôlé par
+  `type="email"` : `feature/validation`.
 - Un compte employé reçoit 20 crédits (valeur de `User::createUser`) et peut
   réserver : à trancher avec les règles métier (`feature/model-layer`).
 - `AdminController::deleteUser` écrit `canceled` dans `ride_requests`, hors de
