@@ -5,7 +5,9 @@ namespace App\Controllers;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use App\Models\User;
 use PDO;
+use PDOException;
 
 class AdminController
 {
@@ -177,6 +179,54 @@ class AdminController
         $update->execute([$suspendre ? 1 : 0, $userId]);
 
         $_SESSION['flash_admin'] = $suspendre ? 'Compte suspendu.' : 'Compte réactivé.';
+
+        return $response->withHeader('Location', '/admin')->withStatus(302);
+    }
+
+    /**
+     * Créer un compte employé.
+     *
+     * Le rôle est fixé ici, côté serveur, et jamais lu dans le formulaire :
+     * cette route ne peut créer qu'un employé, même si on modifie la requête.
+     * L'insertion passe par le modèle User, déjà utilisé par l'inscription.
+     *
+     * EN: creates an employee account. The role is set server-side, never
+     * taken from the form, so this route can only ever create an employee.
+     */
+    public function createEmployee(Request $request, Response $response): Response
+    {
+        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
+        $data = (array) $request->getParsedBody();
+        $name = trim((string) ($data['name'] ?? ''));
+        $email = trim((string) ($data['email'] ?? ''));
+        $password = (string) ($data['password'] ?? '');
+        $phone = trim((string) ($data['phone_number'] ?? ''));
+
+        // Contrôles minimaux pour ne pas créer un compte inutilisable ; la
+        // validation complète des entrées est l'objet d'une autre tranche.
+        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
+            $_SESSION['flash_admin'] = 'Compte employé non créé : nom, email valide et mot de passe de 8 caractères minimum requis.';
+            return $response->withHeader('Location', '/admin')->withStatus(302);
+        }
+
+        try {
+            (new User($this->db))->createUser([
+                'name' => $name,
+                'email' => $email,
+                // Haché avant d'entrer en base, comme à l'inscription.
+                'password' => password_hash($password, PASSWORD_BCRYPT),
+                'role' => 'employee',
+                'phone_number' => $phone !== '' ? $phone : null,
+            ]);
+            $_SESSION['flash_admin'] = 'Compte employé créé pour ' . $email . '.';
+        } catch (PDOException $e) {
+            // 23000 : violation de contrainte, ici l'email déjà pris (UNIQUE).
+            // Le détail SQL reste dans le journal, jamais à l'écran.
+            error_log('createEmployee : ' . $e->getMessage());
+            $_SESSION['flash_admin'] = $e->getCode() === '23000'
+                ? 'Compte employé non créé : cet email est déjà utilisé.'
+                : 'Compte employé non créé : erreur de base de données.';
+        }
 
         return $response->withHeader('Location', '/admin')->withStatus(302);
     }

@@ -158,6 +158,27 @@
 		</div>
 		{# /Users section #}
 
+		<!-- Création d'un compte employé -->
+		<div id="employeeSection" class="scroll-mt-20 bg-white rounded-lg shadow-md p-4 mb-8">
+			<h3 class="text-lg font-semibold mb-4">Créer un compte employé</h3>
+			{# Le rôle n'est pas un champ : le serveur crée toujours un employé. #}
+			<form method="POST" action="/admin/employees" class="grid gap-3 sm:grid-cols-2">{% include 'partials/csrf.twig' %}
+				<label class="text-sm">Nom
+					<input type="text" name="name" required class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<label class="text-sm">Email
+					<input type="email" name="email" required class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<label class="text-sm">Mot de passe (8 caractères minimum)
+					<input type="password" name="password" required minlength="8" autocomplete="new-password" class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<label class="text-sm">Téléphone (facultatif)
+					<input type="tel" name="phone_number" class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<button type="submit" class="sm:col-span-2 bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded text-sm">Créer le compte employé</button>
+			</form>
+		</div>
+
 		<!-- Statistics Section -->
 		<div id="statsSection" class="scroll-mt-20 bg-white rounded-lg shadow-md p-4 space-y-6 mb-10">
 			<div class="text-left mb-4">

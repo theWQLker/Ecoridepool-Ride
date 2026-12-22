@@ -129,6 +129,7 @@ return function (App $app) {
         // bouton ni script ne l'appelait, et le sujet ne donne pas à l'admin
         // la suppression de trajets. Une route absente ne peut pas planter.
         $group->post('/user/{id}/suspend', AdminController::class . ':suspendUser');
+        $group->post('/employees', [AdminController::class, 'createEmployee']);
         $group->get('/graph-data', AdminController::class . ':getGraphData');
     })->add(new RoleMiddleware($container, ['admin']));
 
