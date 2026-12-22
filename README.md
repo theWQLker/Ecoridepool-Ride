@@ -21,48 +21,56 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 ## Features
 
 - **Authentication** — registration, login, session management
-- **Trip management** — full CRUD for drivers (create, edit, cancel trips)
+- **Trip management** — drivers create trips, start them and mark them completed
 - **Booking system** — passengers search, filter, and join trips
 - **Role-based dashboards** — separate views for Admin, Driver, and Passenger
 - **Advanced search** — filter by price, duration, eco-friendliness
-- **Preference management** — MongoDB-backed user preferences and reviews
+- **Preference management** — MongoDB-backed user preferences
+- **Reviews and moderation** — passengers review drivers, employees approve or reject reviews (MySQL)
 
 ---
 
 ## Architecture
 
 ```
-ecoride-slim/
+Ecoridepool-Ride/
 ├── app/
-│   ├── Controllers/    # Business logic per role (Admin, Driver, Passenger)
+│   ├── Controllers/    # One controller per area (users, trips, bookings, reviews, admin, employee)
+│   ├── Models/         # Data access helpers
+│   ├── Services/       # Database (MySQL, lazy) and PrefsService (MongoDB)
 │   ├── templates/      # Twig views
-│   ├── routes.php      # Route definitions
-│   └── mongodb.php     # MongoDB connection
+│   └── routes.php      # Route definitions
 ├── public/
 │   ├── index.php       # Slim entry point
 │   └── js/             # Frontend scripts
-├── vendor/             # Composer dependencies
-├── ecoride_dump.sql    # MySQL schema + seed data
-└── ecoride_mongo_backup/
+├── data/data2/22253/   # MySQL dumps loaded by the local database on first start
+├── docker/mysql/       # Extra MySQL init script (commission column)
+├── compose.yaml        # Local environment: app, MySQL, MongoDB
+├── Dockerfile          # Image used both locally and on Render
+└── .env.example        # Local values to copy into .env
 ```
 
 ---
 
 ## Local Setup
 
+Requires Docker with Compose v2. No PHP, MySQL or MongoDB to install.
+
 ```bash
 git clone https://github.com/theWQLker/Ecoridepool-Ride
 cd Ecoridepool-Ride
-composer install
-
-# Import MySQL dump
-mysql -u user -p ecoride < ecoride_dump.sql
-
-# Import MongoDB backup
-mongorestore --db ecoride ecoride_mongo_backup/
-
-php -S localhost:8000 -t public
+cp .env.example .env
+docker compose up
 ```
+
+Then open http://localhost:8080. `http://localhost:8080/health` should answer `{"status":"ok","mysql":"ok","mongodb":"ok"}`.
+
+- The app container is built from the same `Dockerfile` as production (Apache + PHP 8.2), so local and production run the identical image.
+- `app/` and `public/` are mounted: code changes show without a rebuild. After a `composer.json` change, run `docker compose build`.
+- MySQL is seeded on first start from the dumps in `data/data2/22253/`. To reset the database: `docker compose down -v`, then `docker compose up`.
+- `.env` holds local-only values and is never committed.
+
+The seeded local database already contains the demo accounts listed below.
 
 ---
 
