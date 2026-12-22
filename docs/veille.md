@@ -74,7 +74,8 @@ Modèle à copier :
   - `database/checks.sql` refait ces contrôles par une lecture.
   - la réservation est depuis une transaction avec verrou : elle ne dépend plus
     de ce réglage (entrée ci-dessus) ;
-  - Reste à faire : vérifier que l'offre en ligne permet ce réglage.
+  - l'offre en ligne accepte ce réglage : activé le 22 décembre 2026, avant la
+    création des tables.
 
 ## 2026-12-22 — Paiement en double : vérification puis action
 
