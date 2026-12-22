@@ -38,7 +38,8 @@ class Carpool
 
     /**
      * Trajets d'un conducteur pour son tableau de bord : en cours d'abord, puis
-     * ceux qui ont des passagers, puis les autres à venir, puis les terminés.
+     * ceux qui ont des passagers, puis les autres à venir, puis les passés
+     * (terminés, en litige, résolus, annulés).
      * EN: a driver's trips, the ones needing attention first.
      */
     public function findByDriver(int $driverId): array
@@ -48,7 +49,6 @@ class Carpool
                    total_seats, occupied_seats, status
               FROM carpools
              WHERE driver_id = ?
-               AND status IN ('upcoming', 'in progress', 'completed')
              ORDER BY CASE
                         WHEN status = 'in progress'                     THEN 1
                         WHEN status = 'upcoming' AND occupied_seats > 0 THEN 2
@@ -204,6 +204,16 @@ class Carpool
     {
         $this->db->prepare('UPDATE carpools SET occupied_seats = occupied_seats - ? WHERE id = ?')
             ->execute([$seats, $id]);
+    }
+
+    /**
+     * Annule un trajet et libère toutes ses places. L'appelant tient le verrou.
+     * EN: cancels a carpool and frees every seat. The caller holds the lock.
+     */
+    public function cancel(int $id): void
+    {
+        $this->db->prepare("UPDATE carpools SET status = 'canceled', occupied_seats = 0 WHERE id = ?")
+            ->execute([$id]);
     }
 
     /**

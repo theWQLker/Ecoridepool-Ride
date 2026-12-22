@@ -137,8 +137,20 @@ class CarpoolController
     }
 
     /**
-     * Démarrer et clôturer répondent de la même façon : le tableau de bord si
-     * c'est fait, la page du trajet avec la raison si c'est refusé.
+     * Le conducteur annule son trajet et rembourse ses passagers.
+     * EN: the driver cancels their carpool, passengers are refunded.
+     */
+    public function cancelCarpool(Request $request, Response $response, array $args): Response
+    {
+        return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
+            $refunded = $this->service->cancel($carpoolId, $driverId);
+            $_SESSION['flash'] = "Trajet annulé, réservations remboursées : {$refunded}.";
+        });
+    }
+
+    /**
+     * Démarrer, clôturer et annuler répondent de la même façon : le tableau de
+     * bord si c'est fait, la page du trajet avec la raison si c'est refusé.
      *
      * @param callable(int, int): void $action
      */

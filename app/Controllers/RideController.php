@@ -110,9 +110,13 @@ class RideController
             /* 2. Avis approuvés reçus */
             $reviews = (new Review($this->db))->findApprovedFor((int) $driverId);
 
+            $flash = $_SESSION['flash'] ?? null;
+            unset($_SESSION['flash']);
+
             return $this->view->render($response, 'driver-dashboard.twig', [
                 'carpools' => $carpools,
-                'reviews'  => $reviews
+                'reviews'  => $reviews,
+                'flash'    => $flash
             ]);
         } catch (\PDOException $e) {
             return $this->jsonResponse(

@@ -103,6 +103,7 @@ return function (App $app) {
         $group->post('/carpools', CarpoolController::class . ':storeCarpool');
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
+        $group->post('/carpools/{id}/cancel', [CarpoolController::class, 'cancelCarpool']);
         $group->post('/vehicles', [DriverController::class, 'addVehicle']);
         $group->post('/vehicles/{id}/delete', [DriverController::class, 'deleteVehicle']);
     })->add(new RoleMiddleware($container, ['driver']));

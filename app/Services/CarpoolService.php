@@ -216,6 +216,49 @@ class CarpoolService
     }
 
     /**
+     * Le conducteur annule son trajet : chaque passager est remboursé en
+     * entier. Si un seul remboursement échoue, rien n'est annulé.
+     *
+     * EN: a driver cancels their upcoming carpool. Every passenger is fully
+     * refunded, all or nothing.
+     *
+     * @return int Nombre de réservations remboursées.
+     * @throws Refusal
+     */
+    public function cancel(int $carpoolId, int $driverId): int
+    {
+        return Transaction::run($this->db, function () use ($carpoolId, $driverId): int {
+            $this->lockOwnUpcoming($carpoolId, $driverId, "d'annuler");
+
+            // Triées par passager, comme à la clôture : l'ordre des verrous.
+            $bookings = $this->bookings->lockAccepted($carpoolId);
+            foreach ($bookings as $booking) {
+                $this->refund($booking);
+            }
+            $this->carpools->cancel($carpoolId);
+
+            return count($bookings);
+        });
+    }
+
+    /**
+     * Verrouille un trajet à venir de ce conducteur, ou refuse.
+     * EN: locks this driver's upcoming carpool, or refuses.
+     *
+     * @throws Refusal
+     */
+    private function lockOwnUpcoming(int $carpoolId, int $driverId, string $action): array
+    {
+        $carpool = $this->carpools->lock($carpoolId);
+
+        if ($carpool === null || (int) $carpool['driver_id'] !== $driverId || $carpool['status'] !== 'upcoming') {
+            throw $this->explainRefusal($carpoolId, $driverId, $action);
+        }
+
+        return $carpool;
+    }
+
+    /**
      * Verrouille le trajet puis la réservation de ce passager, dans cet ordre.
      * EN: locks the carpool, then this passenger's own booking.
      *
@@ -263,7 +306,7 @@ class CarpoolService
     public function start(int $carpoolId, int $driverId): void
     {
         if (!$this->carpools->changeStatus($carpoolId, $driverId, 'upcoming', 'in progress')) {
-            throw $this->explainRefusal($carpoolId, $driverId, 'démarrer');
+            throw $this->explainRefusal($carpoolId, $driverId, 'de démarrer');
         }
     }
 
@@ -285,7 +328,7 @@ class CarpoolService
             // Une deuxième clôture attend ici, puis ne trouve plus « in
             // progress » et ne paie rien.
             if (!$this->carpools->changeStatus($carpoolId, $driverId, 'in progress', 'completed')) {
-                throw $this->explainRefusal($carpoolId, $driverId, 'clôturer');
+                throw $this->explainRefusal($carpoolId, $driverId, 'de clôturer');
             }
 
             $energy = $this->carpools->findWithDetails($carpoolId)['energy_type'];
@@ -339,7 +382,7 @@ class CarpoolService
             return new Refusal('Action refusée : ce trajet appartient à un autre conducteur.', 403);
         }
 
-        if ($action === 'démarrer' && $carpool['status'] === 'upcoming') {
+        if ($action === 'de démarrer' && $carpool['status'] === 'upcoming') {
             return new Refusal("Impossible de démarrer : aucun passager n'a réservé ce trajet.", 400);
         }
 
@@ -354,6 +397,6 @@ class CarpoolService
 
         // 409 Conflict : la demande est correcte et vient du bon conducteur,
         // c'est l'état du trajet qui s'y oppose.
-        return new Refusal("Impossible de {$action} : {$reason}", 409);
+        return new Refusal("Impossible {$action} : {$reason}", 409);
     }
 }
