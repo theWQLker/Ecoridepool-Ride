@@ -59,34 +59,15 @@ class Vehicle
     }
 
     /**
-     * Supprimer un véhicule par son ID
-     * Delete a vehicle by ID
+     * Supprime un véhicule de ce conducteur. Le propriétaire est dans la
+     * requête : changer l'id dans l'URL ne supprime pas la voiture d'un autre.
+     * EN: deletes a driver's own vehicle; false if it is not theirs.
      */
-    public function delete(int $id): bool
+    public function delete(int $id, int $driverId): bool
     {
-        $stmt = $this->db->prepare("DELETE FROM vehicles WHERE id = :id");
-        return $stmt->execute(['id' => $id]);
-    }
+        $stmt = $this->db->prepare('DELETE FROM vehicles WHERE id = ? AND driver_id = ?');
+        $stmt->execute([$id, $driverId]);
 
-    /**
-     * Mettre à jour les informations d'un véhicule
-     * Update vehicle information
-     */
-    public function update(int $id, array $data): bool
-    {
-        $stmt = $this->db->prepare("
-            UPDATE vehicles 
-            SET make = :make, model = :model, year = :year, plate = :plate, seats = :seats, energy_type = :energy_type 
-            WHERE id = :id
-        ");
-        return $stmt->execute([
-            'make'        => $data['make'],
-            'model'       => $data['model'],
-            'year'        => $data['year'],
-            'plate'       => $data['plate'],
-            'seats'       => $data['seats'],
-            'energy_type' => $data['energy_type'],
-            'id'          => $id
-        ]);
+        return $stmt->rowCount() === 1;
     }
 }

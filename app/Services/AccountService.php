@@ -41,9 +41,14 @@ class AccountService
      *
      * @param array      $user    name, email, password (déjà haché), role, phone_number
      * @param array|null $vehicle make, model, year, plate, seats, energy_type
+     * @throws Refusal véhicule incorrect
      */
     public function register(array $user, ?array $vehicle = null): int
     {
+        if ($vehicle !== null) {
+            $vehicle = VehicleService::check($vehicle);
+        }
+
         return Transaction::run($this->db, function () use ($user, $vehicle): int {
             $userId = $this->users->createUser($user);
 

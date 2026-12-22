@@ -110,31 +110,48 @@
 			</section>
 		{% endif %}
 
-		{# Détails véhicule (affiché si existant) | Vehicle details (if provided) #}
-		{% if vehicle %}
-			<div class="mt-6">
-				<h3 class="text-lg font-semibold mb-2">Your Vehicle</h3>
-				<div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-700 border border-green-600 p-4 rounded bg-green-50">
-					<p>
-						<strong>Make:</strong>
-						{{ vehicle.make }}</p>
-					<p>
-						<strong>Model:</strong>
-						{{ vehicle.model }}</p>
-					<p>
-						<strong>Year:</strong>
-						{{ vehicle.year }}</p>
-					<p>
-						<strong>Plate:</strong>
-						{{ vehicle.plate }}</p>
-					<p>
-						<strong>Energy:</strong>
-						{{ vehicle.energy_type }}</p>
-					<p>
-						<strong>Seats:</strong>
-						{{ vehicle.seats }}</p>
-				</div>
-			</div>
+		{# Véhicules du conducteur : le sujet lui en permet plusieurs. #}
+		{% if user.role == 'driver' %}
+			<section class="mt-6 space-y-3 text-sm text-gray-700">
+				<h3 class="text-lg font-semibold">Mes véhicules</h3>
+				{% for vehicle in vehicles %}
+					<div class="flex justify-between items-center gap-3 border border-green-600 p-4 rounded bg-green-50">
+						<p>
+							<strong>{{ vehicle.make }} {{ vehicle.model }}</strong> ({{ vehicle.year }}), {{ vehicle.plate }}<br>
+							{{ vehicle.energy_type ?? 'énergie non indiquée' }}, {{ vehicle.seats }} places</p>
+						<form method="POST" action="/driver/vehicles/{{ vehicle.id }}/delete">{% include 'partials/csrf.twig' %}
+							<button type="submit" class="text-red-600 hover:underline">Supprimer</button>
+						</form>
+					</div>
+				{% else %}
+					<p>Aucun véhicule : ajoutez-en un pour publier un trajet.</p>
+				{% endfor %}
+
+				<details>
+					<summary class="cursor-pointer text-blue-600">Ajouter un véhicule</summary>
+					<form method="POST" action="/driver/vehicles" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
+						<label class="block">Marque
+							<input name="make" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Modèle
+							<input name="model" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Année
+							<input name="year" type="number" required min="1980" max="{{ 'now'|date('Y') + 1 }}" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Plaque
+							<input name="plate" required maxlength="15" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Places
+							<input name="seats" type="number" required min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Énergie
+							<select name="energy_type" required class="w-full border border-gray-300 p-2 rounded">
+								<option value="electric">Électrique</option>
+								<option value="hybrid">Hybride</option>
+								<option value="gasoline">Essence</option>
+								<option value="diesel">Diesel</option>
+							</select>
+						</label>
+						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Ajouter</button>
+					</form>
+				</details>
+			</section>
 		{% endif %}
 
 		{# Préférences trajet : résumé + formulaire éditable #}

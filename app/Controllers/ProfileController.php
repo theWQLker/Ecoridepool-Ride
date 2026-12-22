@@ -9,6 +9,7 @@ use Slim\Views\Twig;
 use App\Models\CreditMovement;
 use App\Models\Review;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Services\AccountService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
@@ -79,21 +80,13 @@ class ProfileController
         $reviews        = new Review($this->db);
         $reviewsWritten = $reviews->findWrittenBy((int) $userId);
 
-        /* 5) Si conducteur : avis reçus + véhicule -------------------- */
+        /* 5) Si conducteur : avis reçus + véhicules ------------------- */
         $reviewsReceived = [];
-        $vehicle         = null;
+        $vehicles        = [];
         if ($user['role'] === 'driver') {
             $reviewsReceived = $reviews->findApprovedFor((int) $userId);
 
-            // Infos véhicule
-            $stmt = $this->db->prepare("
-                SELECT make, model, year, plate, energy_type, seats
-                FROM vehicles
-                WHERE driver_id = ?
-                LIMIT 1
-            ");
-            $stmt->execute([$userId]);
-            $vehicle = $stmt->fetch(PDO::FETCH_ASSOC);
+            $vehicles = (new Vehicle($this->db))->findAllByDriver((int) $userId);
         }
 
         /* 6) Message laissé par update() -----------------------------
@@ -118,7 +111,7 @@ class ProfileController
             'rides_completed'   => $ridesCompleted,
             'reviews_written'   => $reviewsWritten,
             'reviews_received'  => $reviewsReceived,
-            'vehicle'           => $vehicle,
+            'vehicles'          => $vehicles,
             'has_credits'       => AccountService::travels($user['role']),
             'history'           => $history,
             'free_km_used'      => in_array('free_km', array_column($history, 'type'), true),

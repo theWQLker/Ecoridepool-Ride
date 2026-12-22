@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\Refusal;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -85,6 +86,8 @@ class UserController
             ], $vehicle);
 
             return $this->jsonResponse($response, ['message' => 'Utilisateur enregistré avec succès / User registered successfully'], 201);
+        } catch (Refusal $refusal) {
+            return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
         } catch (PDOException $e) {
             error_log("Erreur DB : " . $e->getMessage());
             return $this->jsonResponse(
