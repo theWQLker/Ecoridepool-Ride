@@ -57,10 +57,24 @@ return function (App $app) {
     $app->post('/register-driver', [DriverController::class, 'registerDriver']);
 
     // =========================
-    // PROFILE MANAGEMENT
+    // COMPTE CONNECTÉ ET ACTIF – profil, historique, réservation, avis
     // =========================
-    $app->get('/profile', [ProfileController::class, 'show']);
-    $app->post('/profile', [ProfileController::class, 'update']);
+    // Toutes ces routes agissent au nom d'un compte : elles exigent une
+    // session ET un compte non suspendu, relu en base à chaque requête. Un
+    // compte suspendu pendant sa session ne peut donc plus réserver, modifier
+    // son profil ni noter. Groupe sans préfixe : les URL ne changent pas.
+    // EN: every route acting on behalf of an account requires a session and a
+    // non-suspended account, re-read from the database on each request.
+    $app->group('', function ($group) {
+        $group->get('/profile', [ProfileController::class, 'show']);
+        $group->post('/profile', [ProfileController::class, 'update']);
+        // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
+        $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
+        $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
+        $group->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
+        $group->post('/review/submit', [ReviewController::class, 'submit']);
+        $group->post('/dispute/{id}', [ReviewController::class, 'dispute']);
+    })->add(RoleMiddleware::compteActif($container));
 
     // =========================
     // DRIVER ROUTES
@@ -80,7 +94,6 @@ return function (App $app) {
     // =========================
     // PASSENGER ROUTES
     // =========================
-    $app->get('/rides', [RideController::class, 'getPassengerRideHistory']);
     // complete-ride et cancel-ride retirées (5 routes) : aucun template rendu ni
     // aucun JS ne les appelait (seul carpool.twig, que rien n'affiche), et
     // completeRide lit la table rides, absente des dumps. Une route supprimée
@@ -92,14 +105,6 @@ return function (App $app) {
     // =========================
     $app->get('/carpools', CarpoolController::class . ':listAvailable');
     $app->get('/carpools/{id}', CarpoolController::class . ':viewDetail');
-    $app->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
-
-    // =========================
-    // REVIEW & DISPUTES
-    // =========================
-    $app->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
-    $app->post('/review/submit', [ReviewController::class, 'submit']);
-    $app->post('/dispute/{id}', [ReviewController::class, 'dispute']);
 
     // =========================
     // EMPLOYEE (MODERATION PANEL)
