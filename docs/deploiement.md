@@ -230,7 +230,10 @@ d'un utilisateur ayant des préférences (MongoDB).
 
 ## 9. Remplacer la base en ligne par le nouveau schéma
 
-La base en ligne date de 2025. Elle n'a pas la structure de
+**Fait le 22 décembre 2026**, le site utilise `ecoridepool_prod`. La procédure
+reste valable pour recharger des données fraîches.
+
+La base d'avant datait de 2025. Elle n'avait pas la structure de
 `database/schema.sql` : aucune contrainte `CHECK`, une ancienne table `rides`
 qui ne sert plus, une colonne `users.status` en double de `suspended`, une
 colonne `commission` qui accepte NULL, et la collation `utf8mb4_bin`.
@@ -248,7 +251,7 @@ Ils restent dans l'ancienne base et dans la sauvegarde.
 - Avoir sous la main les mots de passe admin et employé de l'instance en ligne.
 - Définir `en_ligne` et `sql` (section 8), avec `DB_NAME` = **l'ancienne** base.
 
-Les exemples supposent `ecoridepool` pour l'ancienne base et `ecoridepool_v2`
+Les exemples supposent `ecoridepool` pour l'ancienne base et `ecoridepool_prod`
 pour la nouvelle.
 
 ### 1. Sauvegarder
@@ -269,12 +272,12 @@ n'est pas enregistrée, l'activer après ne la fait pas revenir.
 ```bash
 sql -e "SET GLOBAL tidb_enable_check_constraint = ON"
 sql -e "SHOW GLOBAL VARIABLES LIKE 'tidb_enable_check_constraint'"   # attendu : ON
-sql -e "CREATE DATABASE ecoridepool_v2"
-export DB_NAME=ecoridepool_v2
+sql -e "CREATE DATABASE ecoridepool_prod"
+export DB_NAME=ecoridepool_prod
 ```
 
-À vérifier ce jour-là : la documentation de l'offre gratuite ne dit pas si ce
-`SET GLOBAL` est permis. S'il est refusé, les clés étrangères, les unicités, les
+L'offre gratuite accepte ce `SET GLOBAL` (vérifié le 22 décembre 2026). S'il
+était refusé un jour, les clés étrangères, les unicités, les
 listes de valeurs et les colonnes `UNSIGNED` protègent quand même. Le nombre de
 places, la note, le prix minimum et le signe des mouvements ne sont plus gardés
 que par le code. Il le fait depuis que la réservation est une transaction avec
@@ -288,7 +291,7 @@ verrou : essayé sur un TiDB local avec les `CHECK` ignorées
 en_ligne -c '. ./connexion.sh
   for f in schema seed; do mysql --defaults-extra-file="$OPTIONS" "$DB_NAME" < $f.sql; done'
 sql -e "SELECT COUNT(*) FROM information_schema.check_constraints
-        WHERE constraint_schema = 'ecoridepool_v2'"                  # attendu : 13
+        WHERE constraint_schema = 'ecoridepool_prod'"                  # attendu : 13
 ```
 
 ### 4. Changer les mots de passe admin et employé
@@ -297,7 +300,7 @@ sql -e "SELECT COUNT(*) FROM information_schema.check_constraints
 bascule. On reprend les hashes de l'ancienne base :
 
 ```bash
-sql -e "UPDATE ecoridepool_v2.users n
+sql -e "UPDATE ecoridepool_prod.users n
           JOIN ecoridepool.users o ON o.email COLLATE utf8mb4_unicode_ci = n.email
            SET n.password = o.password
          WHERE n.role IN ('admin', 'employee');
@@ -332,7 +335,7 @@ depuis la console Atlas.
 
 ### 7. Basculer
 
-Dans Render, onglet **Environment** : `DB_NAME` = `ecoridepool_v2`, puis **Save
+Dans Render, onglet **Environment** : `DB_NAME` = `ecoridepool_prod`, puis **Save
 Changes**. Render redéploie seul.
 
 - `/health` répond 200 avec `mysql` et `mongodb` à `ok` ;
@@ -371,8 +374,8 @@ démonstration, refaire les étapes 1 à 7 avec un nouveau nom de base.
 La procédure a été répétée en local sur un TiDB v8.5.3, avec les structures de
 2025 et le réglage `CHECK` à `OFF` au départ : étapes 1 à 5, puis l'ancien et le
 nouveau code sur chacune des deux bases (connexion, liste des trajets, profil).
-Elle n'a pas encore été jouée sur l'instance en ligne : le `SET GLOBAL`, le TLS
-vers TiDB Cloud et la bascule dans Render restent à vérifier là-bas.
+Elle a ensuite été jouée en ligne le 22 décembre 2026 : réglage accepté, TLS vers
+TiDB Cloud, `checks.sql` à 0 partout, puis bascule et déploiement du code.
 
 ## 10. Contraintes de l'hébergement et décisions prises
 

@@ -70,6 +70,17 @@ rattachent. C'est pour cela que RÉSERVATION est un objet, pas un simple lien.
 
 ## 4. MLD (modèle logique)
 
+Le MCD parle avec les mots du métier, les tables gardent les noms du code :
+
+| Objet du MCD | Table |
+|---|---|
+| COMPTE | `users` |
+| VÉHICULE | `vehicles` |
+| TRAJET | `carpools` |
+| RÉSERVATION | `ride_requests` |
+| AVIS | `ride_reviews` |
+| MOUVEMENT | `credit_movements` |
+
 Clé primaire en **gras**, clé étrangère précédée de `#`.
 
 - users (**id**, name, email *unique*, password, role, phone_number, license_number, suspended, driver_rating, credits, created_at)
@@ -85,12 +96,13 @@ avis au plus » devient une unicité sur `ride_request_id`.
 
 ### Les copies gardées, et leur contrôle
 
-Une base normalisée n'écrit chaque information qu'une fois. Quatre copies
+Une base normalisée n'écrit chaque information qu'une fois. Cinq copies
 restent, parce que l'application les lit :
 
 | Copie | Vraie source | Pourquoi elle reste |
 |---|---|---|
 | `users.credits` | somme des mouvements | lu à chaque réservation |
+| `users.driver_rating` | moyenne des avis approuvés | affichée sur chaque trajet, recalculée à chaque avis relu |
 | `carpools.occupied_seats` | somme des places réservées | la liste filtre dessus |
 | `ride_requests.driver_id`, départ, arrivée | le trajet | historique et tableaux de bord les lisent |
 | `ride_reviews.reviewer_id`, `target_id` | la réservation | la modération et le profil les lisent |
