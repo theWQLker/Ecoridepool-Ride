@@ -148,7 +148,8 @@ class CarpoolService
 
                 $balance = $this->users->lockBalance($passengerId);
 
-                if ($this->bookings->existsFor($passengerId, $carpoolId)) {
+                $previous = $this->bookings->findFor($passengerId, $carpoolId);
+                if ($previous !== null && $previous['status'] !== 'canceled') {
                     throw new Refusal('Vous avez déjà réservé ce trajet.');
                 }
 
@@ -164,7 +165,12 @@ class CarpoolService
                 }
 
                 $commission = CreditRules::commission($seats);
-                $bookingId = $this->bookings->book($carpool, $passengerId, $seats, $commission);
+                if ($previous === null) {
+                    $bookingId = $this->bookings->book($carpool, $passengerId, $seats, $commission);
+                } else {
+                    $bookingId = (int) $previous['id'];
+                    $this->bookings->rebook($bookingId, $carpool, $seats, $commission);
+                }
                 $this->carpools->takeSeats($carpoolId, $seats);
                 $this->movements->record($passengerId, 'booking', -$cost, $bookingId);
 

@@ -124,15 +124,43 @@ class RideRequest
     }
 
     /**
-     * Ce passager a-t-il déjà une réservation sur ce trajet ?
-     * EN: does this passenger already have a booking on this carpool?
+     * La réservation de ce passager sur ce trajet, annulée comprise, ou null.
+     * EN: this passenger's booking on this carpool, canceled or not, or null.
      */
-    public function existsFor(int $passengerId, int $carpoolId): bool
+    public function findFor(int $passengerId, int $carpoolId): ?array
     {
-        $stmt = $this->db->prepare('SELECT 1 FROM ride_requests WHERE passenger_id = ? AND carpool_id = ?');
+        $stmt = $this->db->prepare('SELECT id, status FROM ride_requests WHERE passenger_id = ? AND carpool_id = ?');
         $stmt->execute([$passengerId, $carpoolId]);
 
-        return $stmt->fetchColumn() !== false;
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Remet en service une réservation annulée, avec les conditions du jour. La
+     * base n'accepte qu'une ligne par passager et par trajet : on ne peut pas
+     * en ajouter une deuxième. L'ancien débit et son remboursement restent
+     * dans les mouvements de crédits.
+     * EN: reactivates a canceled booking with today's price. Only one row per
+     * passenger and carpool is allowed; past movements keep the history.
+     *
+     * @param array $carpool Ligne du trajet, lue sous verrou.
+     */
+    public function rebook(int $id, array $carpool, int $seats, int $commission): void
+    {
+        $this->db->prepare("
+            UPDATE ride_requests
+               SET pickup_location = ?, dropoff_location = ?, passenger_count = ?,
+                   price_per_seat = ?, commission = ?, status = 'accepted',
+                   created_at = CURRENT_TIMESTAMP
+             WHERE id = ?
+        ")->execute([
+            $carpool['pickup_location'],
+            $carpool['dropoff_location'],
+            $seats,
+            $carpool['price_per_seat'],
+            $commission,
+            $id,
+        ]);
     }
 
     /**
