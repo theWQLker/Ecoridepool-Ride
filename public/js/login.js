@@ -1,3 +1,20 @@
+// Page à retrouver après la connexion (?redirect=…, posé par le serveur quand
+// un visiteur veut réserver). Seulement un chemin de notre site : « //site »
+// ou « https://… » feraient de la connexion un tremplin vers un autre site
+// (redirection ouverte).
+// EN: return path after login; only a local path, never another site.
+function cheminDeRetour() {
+  const cible = new URLSearchParams(window.location.search).get("redirect");
+  return cible && /^\/(?![\/\\])/.test(cible) ? cible : null;
+}
+
+// Le lien d'inscription garde la page d'origine : après l'inscription puis la
+// connexion, le visiteur revient au trajet qu'il voulait réserver.
+const lienInscription = document.getElementById("register-link");
+if (lienInscription && cheminDeRetour()) {
+  lienInscription.href = "/register?redirect=" + encodeURIComponent(cheminDeRetour());
+}
+
 document
   .getElementById("login-form")
   .addEventListener("submit", async function (event) {
@@ -31,8 +48,10 @@ document
 
       alert(" Login Successful! Redirecting...");
 
-      // Redirect Based on Role
-      if (data.user.role === "driver") {
+      // Retour à la page d'origine s'il y en a une, sinon selon le rôle.
+      if (cheminDeRetour()) {
+        window.location.href = cheminDeRetour();
+      } else if (data.user.role === "driver") {
         window.location.href = "/driver/dashboard";
       } else if (data.user.role === "admin") {
         window.location.href = "/admin";
