@@ -18,6 +18,21 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Litiges : des étapes faites dans le mauvais ordre
+
+- **Date** : 2026-12-22
+- **Source** : CWE-841 (Improper Enforcement of Behavioral Workflow) —
+  https://cwe.mitre.org/data/definitions/841.html
+- **Impact EcoRide** : `EmployeeController::resolve` changeait le statut sans
+  regarder celui de départ. Reproduit en local, sur MySQL et TiDB : un employé
+  résout un trajet en cours, le conducteur ne peut plus le clôturer (409) et les
+  crédits du passager restent bloqués. `ReviewController::dispute` rouvrait aussi
+  un litige déjà résolu. Il faut un compte, mais une requête directe suffit.
+- **Correction** : `CarpoolService::resolve` n'accepte que `disputed`, dans
+  l'`UPDATE` lui-même ; `CarpoolService::dispute` vérifie le statut du trajet et
+  de la réservation sous verrou (d4c4b49). Mêmes essais : 409, rien ne change.
+  Leçon : vérifier qui agit ne suffit pas, il faut aussi vérifier à quel moment.
+
 ## 2026-12-22 — Réservation : la même place vendue plusieurs fois
 
 - **Date** : 2026-12-22
