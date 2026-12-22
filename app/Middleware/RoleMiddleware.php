@@ -18,8 +18,9 @@ use Slim\Psr7\Response as SlimResponse;
  * Pourquoi un middleware plutôt qu'un if dans chaque méthode : une route
  * ajoutée plus tard dans le groupe est protégée sans qu'on ait à y penser.
  *
- * Trajet : pas de session → 302 /login ; compte absent ou suspendu en base
- * → session détruite, 302 /login ; rôle hors liste → 403 ; sinon on passe.
+ * Trajet : pas de session → 302 /login?redirect=… ; compte supprimé →
+ * session fermée, 302 /login ; compte suspendu → session fermée,
+ * 302 /login?compte=suspendu ; rôle hors liste → 403 ; sinon on passe.
  *
  * Sans liste de rôles (null), il ne vérifie que « connecté et compte actif » :
  * c'est le contrôle des routes ouvertes à tout compte (profil, réservation,
@@ -42,7 +43,8 @@ class RoleMiddleware implements MiddlewareInterface
      */
     public function __construct(
         private ContainerInterface $container,
-        private ?array $rolesAutorises = null
+        private ?array $rolesAutorises = null,
+        private bool $sessionObligatoire = true
     ) {
     }
 
@@ -56,24 +58,50 @@ class RoleMiddleware implements MiddlewareInterface
         return new self($container, null);
     }
 
+    /**
+     * Middleware de toute l'application : un visiteur passe, mais une session
+     * dont le compte est suspendu ou supprimé est fermée sur n'importe quelle
+     * page, même publique. Sans lui, un compte suspendu restait affiché
+     * « connecté » sur l'accueil et la recherche jusqu'à sa prochaine action.
+     * EN: app-wide; visitors pass, but a suspended or deleted account's
+     * session is closed on any page, public ones included.
+     */
+    public static function sessionValide(ContainerInterface $container): self
+    {
+        return new self($container, null, false);
+    }
+
     public function process(Request $request, Handler $handler): Response
     {
         $idEnSession = $_SESSION['user']['id'] ?? null;
 
-        // Pas connecté : on renvoie vers la connexion plutôt qu'une page vide.
         if ($idEnSession === null) {
-            return $this->rediriger('/login');
+            // Visiteur sur une page publique : rien à vérifier.
+            if (!$this->sessionObligatoire) {
+                return $handler->handle($request);
+            }
+            // Pas connecté : vers la connexion, en gardant la page d'origine
+            // pour y revenir ensuite (par exemple le trajet à réserver).
+            return $this->rediriger('/login' . $this->parametreRetour($request));
         }
 
         // Le rôle copié en session à la connexion peut être périmé (compte
         // suspendu ou rétrogradé depuis) : on le relit en base à chaque requête.
         $compte = $this->relireCompte((int) $idEnSession);
 
-        if ($compte === null || !empty($compte['suspended'])) {
-            // Compte supprimé ou suspendu : la session ouverte ne vaut plus rien.
-            $_SESSION = [];
-            session_destroy();
+        if ($compte === null) {
+            // Compte supprimé : la session ouverte ne vaut plus rien.
+            $this->fermerSession();
             return $this->rediriger('/login');
+        }
+
+        if (!empty($compte['suspended'])) {
+            // Compte suspendu : déconnexion réelle (session et cookie), puis la
+            // page de connexion explique pourquoi et quoi faire. Un simple
+            // renvoi sans explication laisserait croire à une panne.
+            // EN: real logout, then the login page explains why and what to do.
+            $this->fermerSession();
+            return $this->rediriger('/login?compte=suspendu');
         }
 
         // La session suit la base : menus et contrôleurs voient le vrai rôle.
@@ -87,10 +115,61 @@ class RoleMiddleware implements MiddlewareInterface
     }
 
     /**
+     * Page à retrouver après la connexion : l'adresse demandée pour un GET,
+     * la page d'où vient le formulaire pour un POST (le POST lui-même ne
+     * peut pas être rejoué par un lien). Seulement un chemin de notre site.
+     */
+    private function parametreRetour(Request $request): string
+    {
+        if ($request->getMethod() === 'GET') {
+            $chemin = $request->getUri()->getPath();
+            $requete = $request->getUri()->getQuery();
+            $cible = $requete === '' ? $chemin : $chemin . '?' . $requete;
+        } else {
+            $referer = parse_url($request->getHeaderLine('Referer'));
+            // Un Referer d'un autre site n'est pas une page à proposer.
+            if (($referer['host'] ?? null) !== $request->getUri()->getHost()) {
+                return '';
+            }
+            $cible = ($referer['path'] ?? '/') . (isset($referer['query']) ? '?' . $referer['query'] : '');
+        }
+
+        return '?redirect=' . rawurlencode($cible);
+    }
+
+    /**
+     * Ferme la session comme le fait la déconnexion : données, session côté
+     * serveur, et cookie effacé avec ses attributs d'origine.
+     */
+    private function fermerSession(): void
+    {
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $params['path'],
+            'secure'   => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'],
+        ]);
+    }
+
+    /**
      * Relit le rôle et l'état de suspension du compte en base.
      */
     private function relireCompte(int $userId): ?array
     {
+        // Le middleware global et celui du groupe tournent sur la même
+        // requête : une seule lecture suffit. Statique = durée d'une requête
+        // PHP, rien n'est gardé d'une requête à l'autre.
+        static $dejaLus = [];
+        if (array_key_exists($userId, $dejaLus)) {
+            return $dejaLus[$userId];
+        }
+
         /** @var PDO $db */
         $db = $this->container->get('db');
 
@@ -105,7 +184,7 @@ class RoleMiddleware implements MiddlewareInterface
 
         // fetch() renvoie false quand aucune ligne ne correspond : on le
         // traduit en null, que process() comprend comme « compte disparu ».
-        return $compte === false ? null : $compte;
+        return $dejaLus[$userId] = ($compte === false ? null : $compte);
     }
 
     /**
