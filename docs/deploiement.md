@@ -300,11 +300,12 @@ sql -e "UPDATE ecoridepool_v2.users n
           JOIN ecoridepool.users o ON o.email COLLATE utf8mb4_unicode_ci = n.email
            SET n.password = o.password
          WHERE n.role IN ('admin', 'employee');
-        SELECT ROW_COUNT()"                                          # attendu : 4
+        SELECT ROW_COUNT()"                                          # attendu : 3
 ```
 
-Si un compte n'a jamais eu de mot de passe propre à l'instance en ligne, il faut
-lui en donner un. Cette commande lit le mot de passe au clavier et affiche son
+Trois et non quatre : `employee2@ecoride.com` n'existe pas dans l'ancienne base.
+Sans rien faire, il garderait le mot de passe public de `seed.sql`. Il faut donc
+lui en donner un avant la bascule. Cette commande lit le mot de passe au clavier et affiche son
 hash, à mettre dans un `UPDATE` :
 
 ```bash
