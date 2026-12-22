@@ -42,6 +42,55 @@ class RideRequest
     }
 
     /**
+     * Réservations d'un passager avec leur trajet, et si l'avis est déjà donné.
+     * EN: a passenger's bookings with their trip and whether it was reviewed.
+     */
+    public function historyOf(int $passengerId): array
+    {
+        $stmt = $this->db->prepare('
+            SELECT r.*, c.departure_time, c.pickup_location, c.dropoff_location,
+                   c.status AS carpool_status,
+                   EXISTS (SELECT 1 FROM ride_reviews a WHERE a.ride_request_id = r.id) AS review_exists
+              FROM ride_requests r
+              JOIN carpools c ON c.id = r.carpool_id
+             WHERE r.passenger_id = ?
+             ORDER BY c.departure_time DESC
+        ');
+        $stmt->execute([$passengerId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Nombre de trajets terminés d'un passager. EN: completed trips count.
+     */
+    public function countCompleted(int $passengerId): int
+    {
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM ride_requests WHERE passenger_id = ? AND status = 'completed'");
+        $stmt->execute([$passengerId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Une réservation terminée de ce passager, avec le nom du conducteur ; null
+     * si elle n'est pas à ce passager ou pas terminée.
+     * EN: a passenger's own completed booking, or null.
+     */
+    public function findCompleted(int $id, int $passengerId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT r.*, u.name AS driver_name
+              FROM ride_requests r
+              JOIN users u ON u.id = r.driver_id
+             WHERE r.id = ? AND r.passenger_id = ? AND r.status = 'completed'
+        ");
+        $stmt->execute([$id, $passengerId]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
      * Ce passager a-t-il déjà une réservation sur ce trajet ?
      * EN: does this passenger already have a booking on this carpool?
      */

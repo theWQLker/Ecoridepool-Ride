@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\RideRequest;
 use App\Services\Refusal;
 use App\Services\ReviewService;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -74,16 +75,7 @@ class ReviewController
         $userId = $_SESSION['user']['id'] ?? null;
         $rideRequestId = (int) $args['id'];
 
-        // Fetch the ride request and its driver
-        $stmt = $this->db->prepare("
-            SELECT rr.*, u.name AS driver_name
-            FROM ride_requests rr
-            JOIN carpools c ON rr.carpool_id = c.id
-            JOIN users u ON c.driver_id = u.id
-            WHERE rr.id = :id AND rr.passenger_id = :passenger_id AND rr.status = 'completed'
-        ");
-        $stmt->execute(['id' => $rideRequestId, 'passenger_id' => $userId]);
-        $ride = $stmt->fetch(PDO::FETCH_ASSOC);
+        $ride = (new RideRequest($this->db))->findCompleted($rideRequestId, (int) $userId);
 
         if (!$ride) {
             $response->getBody()->write("Unauthorized or invalid ride.");
@@ -94,24 +86,6 @@ class ReviewController
             'ride' => $ride,
             'ride_request_id' => $ride['id']
         ]);
-    }
-
-    /**
-     * Approve a review (Employee)
-     * Approuver un avis (Employé)
-     */
-    public function approve(Request $request, Response $response, array $args): Response
-    {
-        $reviewId = $args['id'] ?? null;
-
-        if (!$reviewId) {
-            return $response->withStatus(400);
-        }
-
-        $stmt = $this->db->prepare("UPDATE ride_reviews SET status = 'approved' WHERE id = ?");
-        $stmt->execute([$reviewId]);
-
-        return $response->withHeader('Location', '/employee/reviews')->withStatus(302);
     }
 
     public function dispute(Request $request, Response $response, array $args): Response

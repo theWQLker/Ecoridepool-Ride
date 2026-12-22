@@ -8,6 +8,7 @@ use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
 use App\Models\CreditMovement;
 use App\Models\Review;
+use App\Models\RideRequest;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AccountService;
@@ -57,14 +58,7 @@ class ProfileController
         $user = (new User($this->db))->find((int) $userId);
 
         /* 2) Nb de trajets terminés en tant que passager -------------- */
-        $rideCountStmt = $this->db->prepare("
-            SELECT COUNT(*)
-            FROM ride_requests
-            WHERE passenger_id = :id
-              AND status = 'completed'
-        ");
-        $rideCountStmt->execute(['id' => $userId]);
-        $ridesCompleted = (int)$rideCountStmt->fetchColumn();
+        $ridesCompleted = (new RideRequest($this->db))->countCompleted((int) $userId);
 
         /* 3) Préférences stockées dans Mongo (lazy, dégradation douce) -
            FR : Si Atlas est injoignable, getPreferences() renvoie null et

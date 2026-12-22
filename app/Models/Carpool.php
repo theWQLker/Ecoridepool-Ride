@@ -23,6 +23,46 @@ class Carpool
     }
 
     /**
+     * Nombre de trajets publiés par jour, pour le graphique de l'admin.
+     * EN: trips published per day.
+     */
+    public function countPerDay(): array
+    {
+        return $this->db->query('
+            SELECT DATE(created_at) AS date, COUNT(*) AS count
+              FROM carpools
+             GROUP BY DATE(created_at)
+             ORDER BY date
+        ')->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Trajets d'un conducteur pour son tableau de bord : en cours d'abord, puis
+     * ceux qui ont des passagers, puis les autres à venir, puis les terminés.
+     * EN: a driver's trips, the ones needing attention first.
+     */
+    public function findByDriver(int $driverId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id, pickup_location, dropoff_location, departure_time,
+                   total_seats, occupied_seats, status
+              FROM carpools
+             WHERE driver_id = ?
+               AND status IN ('upcoming', 'in progress', 'completed')
+             ORDER BY CASE
+                        WHEN status = 'in progress'                     THEN 1
+                        WHEN status = 'upcoming' AND occupied_seats > 0 THEN 2
+                        WHEN status = 'upcoming'                        THEN 3
+                        ELSE 4
+                      END,
+                      departure_time
+        ");
+        $stmt->execute([$driverId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Trajets à venir où il reste une place, selon les filtres de la recherche.
      * EN: upcoming carpools with a free seat, matching the search filters.
      *
