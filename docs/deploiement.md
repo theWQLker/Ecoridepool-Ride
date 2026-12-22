@@ -275,11 +275,12 @@ export DB_NAME=ecoridepool_v2
 
 À vérifier ce jour-là : la documentation de l'offre gratuite ne dit pas si ce
 `SET GLOBAL` est permis. S'il est refusé, les clés étrangères, les unicités, les
-listes de valeurs et les colonnes `UNSIGNED` protègent quand même. Mais le
-nombre de places, la note, le prix minimum et le signe des mouvements ne sont
-plus gardés que par le code, et deux réservations simultanées peuvent dépasser
-le nombre de places. Dans ce cas, attendre que la réservation passe en
-transaction avant de basculer.
+listes de valeurs et les colonnes `UNSIGNED` protègent quand même. Le nombre de
+places, la note, le prix minimum et le signe des mouvements ne sont plus gardés
+que par le code. Il le fait depuis que la réservation est une transaction avec
+verrou : essayé sur un TiDB local avec les `CHECK` ignorées
+([model-layer.md](technique/model-layer.md), sections 4 et 5). On peut donc basculer,
+à condition de déployer aussi le nouveau code (étape 8).
 
 ### 3. Créer les tables et charger les données
 
@@ -345,6 +346,11 @@ Changes**. Render redéploie seul.
 **La base d'abord, le code ensuite** (fusion sur `main`). L'ancien code
 fonctionne sur la nouvelle base, sauf la suppression d'un compte par l'admin. En
 séparant les deux, on sait lequel est en cause si quelque chose casse.
+
+L'inverse ne marche pas : le nouveau code écrit dans `credit_movements`, absente
+de l'ancienne base. Sans elle, l'inscription, la réservation et la clôture
+échouent. Enchaîner les deux étapes sans attendre : l'ancien code change les
+soldes sans écrire de mouvement. Relancer ensuite `checks.sql` (étape 5).
 
 ### Retour arrière
 

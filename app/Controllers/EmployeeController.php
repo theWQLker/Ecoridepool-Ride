@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Models\Review;
+use App\Services\ReviewService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -11,11 +13,13 @@ class EmployeeController
 {
     protected $view;
     protected $db;
+    private ReviewService $reviews;
 
     public function __construct(ContainerInterface $container)
     {
         $this->db = $container->get('db');
         $this->view = $container->get('view');
+        $this->reviews = new ReviewService($this->db);
     }
 
     /**
@@ -67,21 +71,7 @@ class EmployeeController
              *    - le conducteur concerné
              *    - la localisation départ / arrivée
              */
-            $stmtReviews = $this->db->query("
-                SELECT rr.*,
-                       u.name AS author_name,
-                       r.pickup_location,
-                       r.dropoff_location,
-                       d.name AS driver_name
-                FROM ride_reviews rr
-                JOIN users u ON rr.reviewer_id = u.id
-                JOIN ride_requests r ON rr.ride_request_id = r.id
-                JOIN carpools c ON r.carpool_id = c.id
-                JOIN users d ON c.driver_id = d.id
-                WHERE rr.status = 'pending'
-                ORDER BY rr.created_at DESC
-            ");
-            $reviews = $stmtReviews->fetchAll(PDO::FETCH_ASSOC);
+            $reviews = (new Review($this->db))->findPending();
 
             // Render the dashboard view
             // Rendu final de la page tableau de bord
@@ -147,10 +137,7 @@ class EmployeeController
      */
     public function approveReview(Request $request, Response $response, array $args): Response
     {
-        $reviewId = $args['id'];
-
-        $stmt = $this->db->prepare("UPDATE ride_reviews SET status = 'approved' WHERE id = ?");
-        $stmt->execute([$reviewId]);
+        $this->reviews->approve((int) $args['id']);
 
         return $response->withHeader('Location', '/employee')->withStatus(302);
     }
@@ -161,10 +148,7 @@ class EmployeeController
      */
     public function rejectReview(Request $request, Response $response, array $args): Response
     {
-        $reviewId = $args['id'];
-
-        $stmt = $this->db->prepare("UPDATE ride_reviews SET status = 'rejected' WHERE id = ?");
-        $stmt->execute([$reviewId]);
+        $this->reviews->reject((int) $args['id']);
 
         return $response->withHeader('Location', '/employee')->withStatus(302);
     }

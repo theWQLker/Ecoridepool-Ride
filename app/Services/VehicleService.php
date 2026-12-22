@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Carpool;
+use App\Models\Vehicle;
+use PDO;
+
+/**
+ * Les véhicules d'un conducteur : en ajouter un, en retirer un.
+ *
+ * Pas de modification : le bonus dépend de l'énergie, et changer « essence » en
+ * « électrique » après une réservation donnerait des crédits à tort. Une
+ * erreur se corrige en supprimant le véhicule, tant qu'il n'a pas roulé.
+ *
+ * EN: a driver's vehicles, add and remove. No edit: the eco bonus depends on
+ * the energy type.
+ */
+class VehicleService
+{
+    private const ENERGIES = ['electric', 'hybrid', 'gasoline', 'diesel'];
+
+    private Vehicle $vehicles;
+
+    public function __construct(private PDO $db)
+    {
+        $this->vehicles = new Vehicle($db);
+    }
+
+    /**
+     * EN: adds a vehicle to a driver.
+     *
+     * @throws Refusal
+     */
+    public function add(int $driverId, array $form): void
+    {
+        $vehicle = self::check($form);
+
+        if ($vehicle['energy_type'] === null) {
+            throw new Refusal('Véhicule refusé : choisissez une énergie.', 400);
+        }
+
+        try {
+            $this->vehicles->create(['driver_id' => $driverId] + $vehicle);
+        } catch (\PDOException $e) {
+            // 1062 : la plaque est unique dans la base.
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                throw new Refusal('Véhicule refusé : cette plaque est déjà enregistrée.');
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * EN: removes a driver's own vehicle, unless a trip uses it.
+     *
+     * @throws Refusal
+     */
+    public function remove(int $id, int $driverId): void
+    {
+        try {
+            if (!$this->vehicles->delete($id, $driverId)) {
+                throw new Refusal('Véhicule introuvable.', 404);
+            }
+        } catch (\PDOException $e) {
+            // 1451 : un trajet utilise ce véhicule. La clé étrangère décide,
+            // donc un trajet publié au même moment compte aussi.
+            if (($e->errorInfo[1] ?? null) === 1451) {
+                throw new Refusal('Ce véhicule a servi à un trajet : il ne peut pas être supprimé.');
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Contrôle un véhicule reçu d'un formulaire, à l'inscription comme au
+     * profil. Le code vérifie aussi ce que les CHECK de la base refusent, car
+     * TiDB peut les ignorer.
+     * EN: validates submitted vehicle data (sign-up and profile).
+     *
+     * @throws Refusal
+     */
+    public static function check(array $form): array
+    {
+        $text = fn (string $field): string => is_scalar($form[$field] ?? null) ? trim((string) $form[$field]) : '';
+        $integer = fn (string $field, int $min, int $max) => filter_var(
+            $form[$field] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => $min, 'max_range' => $max]]
+        );
+
+        $vehicle = [
+            'make' => $text('make'),
+            'model' => $text('model'),
+            // L'année prochaine est admise : les modèles sortent en avance.
+            'year' => $integer('year', 1980, (int) date('Y') + 1),
+            'plate' => strtoupper($text('plate')),
+            'seats' => $integer('seats', 1, Carpool::MAX_SEATS),
+            'energy_type' => $text('energy_type') ?: null,
+        ];
+
+        if ($vehicle['make'] === '' || $vehicle['model'] === '' || $vehicle['plate'] === '') {
+            throw new Refusal('Véhicule refusé : marque, modèle et plaque sont obligatoires.', 400);
+        }
+        // Longueurs des colonnes : au-delà, la base répondrait par une erreur.
+        if (mb_strlen($vehicle['make']) > 255 || mb_strlen($vehicle['model']) > 255 || mb_strlen($vehicle['plate']) > 20) {
+            throw new Refusal('Véhicule refusé : texte trop long.', 400);
+        }
+        if ($vehicle['year'] === false) {
+            throw new Refusal('Véhicule refusé : année incorrecte.', 400);
+        }
+        if ($vehicle['seats'] === false) {
+            throw new Refusal('Véhicule refusé : de 1 à ' . Carpool::MAX_SEATS . ' places.', 400);
+        }
+        if ($vehicle['energy_type'] !== null && !in_array($vehicle['energy_type'], self::ENERGIES, true)) {
+            throw new Refusal('Véhicule refusé : énergie inconnue.', 400);
+        }
+
+        return $vehicle;
+    }
+}

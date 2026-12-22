@@ -30,15 +30,18 @@
 
 		{# Statistiques conducteur | Driver statistics #}
 		<div class="flex justify-around text-center text-sm">
+			{# La note est celle d'un conducteur : un passager n'en a pas. #}
+			{% if user.role == 'driver' %}
 			<div>
 				<div class="flex justify-center items-center gap-1">
 					<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-yellow-400" fill="currentColor" viewbox="0 0 20 20">
 						<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.946a1 1 0 00.95.69h4.146c.969 0 1.371 1.24.588 1.81l-3.36 2.443a1 1 0 00-.364 1.118l1.287 3.946c.3.921-.755 1.688-1.54 1.118l-3.36-2.443a1 1 0 00-1.175 0l-3.36 2.443c-.784.57-1.838-.197-1.539-1.118l1.286-3.946a1 1 0 00-.364-1.118L2.08 9.373c-.783-.57-.38-1.81.588-1.81h4.146a1 1 0 00.95-.69l1.286-3.946z"/>
 					</svg>
-					<p class="text-lg font-bold">{{ user.driver_rating ?? "5.0" }}</p>
+					<p class="text-lg font-bold">{{ user.driver_rating ?? "–" }}</p>
 				</div>
-				<p class="text-gray-500">Rating</p>
+				<p class="text-gray-500">{{ user.driver_rating is null ? 'Pas encore de note' : 'Rating' }}</p>
 			</div>
+			{% endif %}
 
 			<div>
 				<div class="flex justify-center items-center gap-1">
@@ -51,31 +54,104 @@
 			</div>
 		</div>
 
-		{# Détails véhicule (affiché si existant) | Vehicle details (if provided) #}
-		{% if vehicle %}
-			<div class="mt-6">
-				<h3 class="text-lg font-semibold mb-2">Your Vehicle</h3>
-				<div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-700 border border-green-600 p-4 rounded bg-green-50">
-					<p>
-						<strong>Make:</strong>
-						{{ vehicle.make }}</p>
-					<p>
-						<strong>Model:</strong>
-						{{ vehicle.model }}</p>
-					<p>
-						<strong>Year:</strong>
-						{{ vehicle.year }}</p>
-					<p>
-						<strong>Plate:</strong>
-						{{ vehicle.plate }}</p>
-					<p>
-						<strong>Energy:</strong>
-						{{ vehicle.energy_type }}</p>
-					<p>
-						<strong>Seats:</strong>
-						{{ vehicle.seats }}</p>
-				</div>
-			</div>
+		{# Crédits : solde, offre, recharge simulée, historique | Credits #}
+		{% if has_credits %}
+			<section id="credits" class="space-y-3">
+				<h3 class="text-lg font-semibold">Mes crédits</h3>
+				<p class="text-sm">Solde : <strong>{{ user.credits }}</strong> crédits. Un crédit vaut {{ constant('App\\Services\\CreditRules::KM_PER_CREDIT') }} km partagés.</p>
+
+				{% if not free_km_used %}
+					<form method="POST" action="/profile/free-km">{% include 'partials/csrf.twig' %}
+						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700 text-sm">
+							Activer mes {{ (constant('App\\Services\\CreditRules::FREE_KM_CREDITS') * constant('App\\Services\\CreditRules::KM_PER_CREDIT'))|number_format(0, ',', ' ') }} km offerts
+						</button>
+					</form>
+				{% endif %}
+
+				{# Aucun champ de carte : rien n'est payé, et c'est écrit. #}
+				<form method="POST" action="/profile/top-up" class="text-sm space-y-2">{% include 'partials/csrf.twig' %}
+					<p>Recharger (paiement simulé, rien n'est débité) :</p>
+					<div class="flex gap-2">
+						{% for amount in constant('App\\Services\\CreditRules::TOP_UP_AMOUNTS') %}
+							<button type="submit" name="amount" value="{{ amount }}" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 rounded">+{{ amount }}</button>
+						{% endfor %}
+					</div>
+				</form>
+
+				{% set movement_labels = {
+					'signup': 'Inscription',
+					'free_km': 'Kilomètres offerts',
+					'topup': 'Recharge simulée',
+					'booking': 'Réservation',
+					'earning': 'Gain conducteur',
+					'eco_bonus': 'Bonus éco',
+					'refund': 'Remboursement'
+				} %}
+				<table class="w-full text-sm">
+					<caption class="text-left font-medium mb-1">Historique</caption>
+					<thead>
+						<tr class="text-left">
+							<th scope="col">Date</th>
+							<th scope="col">Mouvement</th>
+							<th scope="col" class="text-right">Crédits</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for movement in history %}
+							<tr class="border-t">
+								<td>{{ movement.created_at|date('d/m/Y') }}</td>
+								<td>{{ movement_labels[movement.type] }}{% if movement.pickup_location %}
+									({{ movement.pickup_location }} → {{ movement.dropoff_location }}){% endif %}</td>
+								<td class="text-right">{{ movement.amount > 0 ? '+' }}{{ movement.amount }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</section>
+		{% endif %}
+
+		{# Véhicules du conducteur : le sujet lui en permet plusieurs. #}
+		{% if user.role == 'driver' %}
+			<section class="mt-6 space-y-3 text-sm text-gray-700">
+				<h3 class="text-lg font-semibold">Mes véhicules</h3>
+				{% for vehicle in vehicles %}
+					<div class="flex justify-between items-center gap-3 border border-green-600 p-4 rounded bg-green-50">
+						<p>
+							<strong>{{ vehicle.make }} {{ vehicle.model }}</strong> ({{ vehicle.year }}), {{ vehicle.plate }}<br>
+							{{ vehicle.energy_type ?? 'énergie non indiquée' }}, {{ vehicle.seats }} places</p>
+						<form method="POST" action="/driver/vehicles/{{ vehicle.id }}/delete">{% include 'partials/csrf.twig' %}
+							<button type="submit" class="text-red-600 hover:underline">Supprimer</button>
+						</form>
+					</div>
+				{% else %}
+					<p>Aucun véhicule : ajoutez-en un pour publier un trajet.</p>
+				{% endfor %}
+
+				<details>
+					<summary class="cursor-pointer text-blue-600">Ajouter un véhicule</summary>
+					<form method="POST" action="/driver/vehicles" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
+						<label class="block">Marque
+							<input name="make" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Modèle
+							<input name="model" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Année
+							<input name="year" type="number" required min="1980" max="{{ 'now'|date('Y') + 1 }}" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Plaque
+							<input name="plate" required maxlength="15" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Places
+							<input name="seats" type="number" required min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" class="w-full border border-gray-300 p-2 rounded"></label>
+						<label class="block">Énergie
+							<select name="energy_type" required class="w-full border border-gray-300 p-2 rounded">
+								<option value="electric">Électrique</option>
+								<option value="hybrid">Hybride</option>
+								<option value="gasoline">Essence</option>
+								<option value="diesel">Diesel</option>
+							</select>
+						</label>
+						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Ajouter</button>
+					</form>
+				</details>
+			</section>
 		{% endif %}
 
 		{# Préférences trajet : résumé + formulaire éditable #}

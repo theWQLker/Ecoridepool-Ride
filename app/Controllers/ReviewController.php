@@ -2,6 +2,9 @@
 
 namespace App\Controllers;
 
+use App\Models\RideRequest;
+use App\Services\Refusal;
+use App\Services\ReviewService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -11,11 +14,13 @@ class ReviewController
 {
     protected $db;
     protected $view;
+    private ReviewService $reviews;
 
     public function __construct(ContainerInterface $container)
     {
         $this->db = $container->get('db');
         $this->view = $container->get('view');
+        $this->reviews = new ReviewService($this->db);
     }
 
     /**
@@ -24,51 +29,20 @@ class ReviewController
      */
     public function submit(Request $request, Response $response): Response
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        $userId = $_SESSION['user']['id'] ?? null;
-
         $data = (array) $request->getParsedBody();
+        // Pas de conducteur dans le formulaire : il est lu dans la réservation.
+        $bookingId = (int) ($data['ride_request_id'] ?? 0);
+        $rating = filter_var($data['rating'] ?? null, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
 
-        $rideRequestId = $data['ride_request_id'] ?? null;
-        $targetId = $data['target_id'] ?? null;
-        $rating = $data['rating'] ?? null;
-        $comment = $data['comment'] ?? '';
-
-        if (!$rideRequestId || !$targetId || !$rating || !$userId) {
-            return $response->withStatus(400);
-        }
-
-        // Prevent duplicate review
-        $check = $this->db->prepare("SELECT id FROM ride_reviews WHERE ride_request_id = ?");
-        $check->execute([$rideRequestId]);
-        if ($check->fetch()) {
-            return $response->withHeader('Location', '/rides')->withStatus(302);
-        }
-
-        $stmt = $this->db->prepare("INSERT INTO ride_reviews 
-        (ride_request_id, reviewer_id, target_id, rating, comment, created_at)
-        VALUES (:ride_request_id, :reviewer_id, :target_id, :rating, :comment, NOW())");
         try {
-            $stmt->execute([
-                ':ride_request_id' => $rideRequestId,
-                ':reviewer_id' => $userId,
-                ':target_id' => $targetId,
-                ':rating' => $rating,
-                ':comment' => $comment
-            ]);
-        } catch (\PDOException $e) {
-            error_log('submit review : ' . $e->getMessage());
-
-            // 1062 : un avis existe déjà pour cette réservation (double envoi
-            // du formulaire). Même réponse que le contrôle ci-dessus.
-            if (($e->errorInfo[1] ?? null) === 1062) {
-                return $response->withHeader('Location', '/rides')->withStatus(302);
+            $this->reviews->submit($bookingId, (int) $_SESSION['user']['id'], $rating, trim((string) ($data['comment'] ?? '')));
+        } catch (Refusal $refusal) {
+            // Avis déjà donné (double envoi) : retour à l'historique, comme
+            // après un envoi réussi.
+            if ($refusal->getCode() !== 409) {
+                $response->getBody()->write($refusal->getMessage());
+                return $response->withStatus($refusal->getCode());
             }
-
-            // Note hors de 1 à 5, ou réservation inconnue : la base refuse, la
-            // demande est mauvaise, le serveur n'est pas en panne.
-            $response->getBody()->write("Avis refusé : la note doit être comprise entre 1 et 5, pour un trajet que vous avez fait.");
-            return $response->withStatus(400);
         }
 
         return $response->withHeader('Location', '/rides')->withStatus(302);
@@ -101,16 +75,7 @@ class ReviewController
         $userId = $_SESSION['user']['id'] ?? null;
         $rideRequestId = (int) $args['id'];
 
-        // Fetch the ride request and its driver
-        $stmt = $this->db->prepare("
-            SELECT rr.*, u.name AS driver_name
-            FROM ride_requests rr
-            JOIN carpools c ON rr.carpool_id = c.id
-            JOIN users u ON c.driver_id = u.id
-            WHERE rr.id = :id AND rr.passenger_id = :passenger_id AND rr.status = 'completed'
-        ");
-        $stmt->execute(['id' => $rideRequestId, 'passenger_id' => $userId]);
-        $ride = $stmt->fetch(PDO::FETCH_ASSOC);
+        $ride = (new RideRequest($this->db))->findCompleted($rideRequestId, (int) $userId);
 
         if (!$ride) {
             $response->getBody()->write("Unauthorized or invalid ride.");
@@ -119,27 +84,8 @@ class ReviewController
 
         return $this->view->render($response, 'review.twig', [
             'ride' => $ride,
-            'ride_request_id' => $ride['id'],
-            'driver_id' => $ride['driver_id'] ?? $ride['target_id'] ?? null
+            'ride_request_id' => $ride['id']
         ]);
-    }
-
-    /**
-     * Approve a review (Employee)
-     * Approuver un avis (Employé)
-     */
-    public function approve(Request $request, Response $response, array $args): Response
-    {
-        $reviewId = $args['id'] ?? null;
-
-        if (!$reviewId) {
-            return $response->withStatus(400);
-        }
-
-        $stmt = $this->db->prepare("UPDATE ride_reviews SET status = 'approved' WHERE id = ?");
-        $stmt->execute([$reviewId]);
-
-        return $response->withHeader('Location', '/employee/reviews')->withStatus(302);
     }
 
     public function dispute(Request $request, Response $response, array $args): Response
@@ -179,14 +125,7 @@ class ReviewController
      */
     public function delete(Request $request, Response $response, array $args): Response
     {
-        $reviewId = $args['id'] ?? null;
-
-        if (!$reviewId) {
-            return $response->withStatus(400);
-        }
-
-        $stmt = $this->db->prepare("DELETE FROM ride_reviews WHERE id = ?");
-        $stmt->execute([$reviewId]);
+        $this->reviews->delete((int) $args['id']);
 
         return $response->withHeader('Location', '/employee')->withStatus(302);
     }

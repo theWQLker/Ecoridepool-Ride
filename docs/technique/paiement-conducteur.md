@@ -4,8 +4,11 @@ Branche `feature/paiement-conducteur`. Objectif : un trajet clôturé paie son
 conducteur une seule fois, même si la demande est rejouée ou envoyée plusieurs
 fois en même temps.
 
-Code : `app/Controllers/CarpoolController.php` (`startCarpool`,
-`completeCarpool`, `refuserTransition`).
+Code : écrit dans `CarpoolController`, déplacé depuis dans
+`app/Services/CarpoolService.php` (`start`, `close`, `explainRefusal`). Le
+principe n'a pas changé ; le montant, lui, suit maintenant le prix figé de chaque
+réservation et non plus 5 crédits par place : voir
+[model-layer.md](model-layer.md).
 
 ## 1. Ce que ça fait
 
@@ -132,11 +135,10 @@ mode pessimiste, qui est le mode par défaut des clusters neufs.
 
 ## 6. Ce qui reste ouvert
 
-- Un trajet terminé se réserve encore par une requête directe : le passager est
-  débité et sa réservation n'est jamais clôturée (`feature/cycle-de-vie-trajet`).
+- Corrigé depuis (`feature/model-layer`) : un trajet terminé ne se réserve plus,
+  et le prix n'est plus écrit en dur.
 - Litige et résolution ne contrôlent pas leur statut de départ
   (`feature/cycle-de-vie-trajet`).
-- Le prix de 5 crédits par place reste écrit en dur (`feature/model-layer`).
 - La 500 de la clôture renvoie le message SQL (`feature/validation`).
 - Le message de refus s'affiche en vert, deux fois, sous un bouton « Join »
   inutile au conducteur : c'est la page existante (`feature/ui-refonte`).

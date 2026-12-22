@@ -22,7 +22,9 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 
 - **Authentication** — registration, login, session management
 - **Trip management** — drivers create trips, start them and mark them completed
-- **Booking system** — passengers search, filter, and join trips
+- **Booking system** — passengers search, filter, and join trips; booking runs in one locked transaction
+- **Credits** — 20 at sign-up, free kilometres, simulated top-up, history of every movement, eco bonus on electric trips
+- **Vehicles** — drivers add several vehicles and delete unused ones
 - **Role-based dashboards** — separate views for Admin, Driver, and Passenger
 - **Search** — filter by departure, destination, free seats, energy type, and eco-friendly cars (electric or hybrid)
 - **Preference management** — MongoDB-backed user preferences
@@ -36,8 +38,8 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 Ecoridepool-Ride/
 ├── app/
 │   ├── Controllers/    # One controller per area (users, trips, bookings, reviews, admin, employee)
-│   ├── Models/         # Data access helpers
-│   ├── Services/       # Database (MySQL, lazy) and PrefsService (MongoDB)
+│   ├── Models/         # SQL queries, one class per table
+│   ├── Services/       # Business rules (credits, bookings, accounts, reviews, vehicles) and database connections
 │   ├── templates/      # Twig views
 │   └── routes.php      # Route definitions
 ├── public/
@@ -111,7 +113,7 @@ docker compose run --rm db-tools backup.sh
 docker compose run --rm db-tools restore.sh <file> --ecraser
 ```
 
-The consistency checks are meant for freshly loaded data. The application does not write `credit_movements` yet, so balances and movements differ as soon as you book a trip or create an account.
+The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md) (in French).
 
 ---
 

@@ -18,28 +18,41 @@
 			method="post" action="/driver/carpools" class="space-y-4">{% include 'partials/csrf.twig' %}
 			{# FR : Formulaire POST pour créer un trajet. | EN : POST form to create a carpool ride. #}
 			<input
-			name="pickup_location" placeholder="Departure / Départ" class="w-full p-2 border rounded" required>
+			name="pickup_location" value="{{ form.pickup_location ?? '' }}" placeholder="Departure / Départ" class="w-full p-2 border rounded" required>
 			{# FR : Champ départ. | EN : Pickup field. #}
 
 			<input
-			name="dropoff_location" placeholder="Arrival / Destination" class="w-full p-2 border rounded" required>
+			name="dropoff_location" value="{{ form.dropoff_location ?? '' }}" placeholder="Arrival / Destination" class="w-full p-2 border rounded" required>
 			{# FR : Champ arrivée. | EN : Drop-off field. #}
 
 			<input
-			name="departure_time" type="datetime-local" class="w-full p-2 border rounded" required>
+			name="departure_time" value="{{ form.departure_time ?? '' }}" type="datetime-local" class="w-full p-2 border rounded" required>
 			{# FR : Date/heure de départ. | EN : Departure date-time. #}
 
 			<input
-			name="total_seats" type="number" min="1" placeholder="Number of seats / Nombre de places" class="w-full p-2 border rounded" required>
+			id="distance_km" name="distance_km" type="number" min="1" value="{{ form.distance_km ?? '' }}" placeholder="Distance (km)" aria-label="Distance (km)" class="w-full p-2 border rounded" required>
+
+			<input
+			name="duration_min" type="number" min="1" value="{{ form.duration_min ?? '' }}" placeholder="Durée (minutes)" aria-label="Durée (minutes)" class="w-full p-2 border rounded" required>
+
+			{# Les nombres viennent de CreditRules. Le script ne fait qu'afficher le
+			   prix conseillé ; le serveur refait le calcul et décide.
+			   EN: hint only, the server recomputes and decides. #}
+			<input
+			id="price_per_seat" name="price_per_seat" type="number" min="{{ constant('App\\Services\\CreditRules::MIN_PRICE') }}" data-km-per-credit="{{ constant('App\\Services\\CreditRules::KM_PER_CREDIT') }}" value="{{ form.price_per_seat ?? '' }}" placeholder="Prix par place (crédits)" aria-label="Prix par place (crédits)" aria-describedby="price_hint" class="w-full p-2 border rounded">
+			<p id="price_hint" class="text-sm text-gray-600">Vide : prix conseillé. Minimum {{ constant('App\\Services\\CreditRules::MIN_PRICE') }} crédits, dont {{ constant('App\\Services\\CreditRules::COMMISSION_PER_SEAT') }} pour la plateforme.</p>
+
+			<input
+			name="total_seats" type="number" min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" value="{{ form.total_seats ?? '' }}" placeholder="Number of seats / Nombre de places" class="w-full p-2 border rounded" required>
 			{# FR : Nombre de places disponibles. | EN : Available seat count. #}
 
 			<select
 				name="vehicle_id" required class="w-full p-2 border rounded">
 				{# FR : Sélection du véhicule. | EN : Vehicle selection. #}
-				<option disabled selected>Select your vehicle / Choisissez votre véhicule</option>
+				<option value="" disabled {% if not (form.vehicle_id ?? null) %}selected{% endif %}>Select your vehicle / Choisissez votre véhicule</option>
 				{% for v in vehicles %}
 					{# FR : Boucle sur la liste des véhicules. | EN : Loop through vehicles list. #}
-					<option value="{{ v.id }}">{{ v.make }}
+					<option value="{{ v.id }}" {% if (form.vehicle_id ?? null) == v.id %}selected{% endif %}>{{ v.make }}
 						{{ v.model }}
 						-
 						{{ v.energy_type }}</option>
@@ -52,6 +65,18 @@
 			{# FR : Bouton d’envoi. | EN : Submit button. #}
 		</form>
 	</div>
+
+	<script>
+		const distance = document.getElementById('distance_km');
+const price = document.getElementById('price_per_seat');
+const hint = document.getElementById('price_hint');
+
+distance.addEventListener('input', () => {
+const max = Math.max(Number(price.min), Math.ceil(distance.value / price.dataset.kmPerCredit));
+price.max = max;
+hint.textContent = `Prix conseillé et maximum pour cette distance : ${max} crédits.`;
+});
+	</script>
 {% endblock %}
 {# FR : Fin du bloc 'content'. | EN : End of the 'content' block. #}
 

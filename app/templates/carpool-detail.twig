@@ -37,7 +37,7 @@
 				{{ carpool.driver_name }}</p>
 			{# FR : Nom du conducteur | EN : Driver name #}
 
-			{% if carpool.driver_rating is defined %}
+			{% if carpool.driver_rating is not null %}
 				<p class="text-sm text-gray-600">Rating:
 					{{ carpool.driver_rating }}/5</p>
 				{# FR : Note du conducteur | EN : Driver rating #}
@@ -88,6 +88,21 @@
 			<hr class="my-4">
 
 			<p class="text-sm text-gray-700">
+				<strong>Prix par place :</strong>
+				{{ carpool.price_per_seat }} crédits, dont {{ constant('App\\Services\\CreditRules::COMMISSION_PER_SEAT') }} pour la plateforme
+			</p>
+			{% if carpool.distance_km is not null %}
+				<p class="text-sm text-gray-700">
+					<strong>Distance :</strong>
+					{{ carpool.distance_km }} km</p>
+			{% endif %}
+			{% if carpool.duration_min is not null %}
+				<p class="text-sm text-gray-700">
+					<strong>Durée :</strong>
+					{{ carpool.duration_min // 60 }} h {{ '%02d'|format(carpool.duration_min % 60) }}</p>
+			{% endif %}
+
+			<p class="text-sm text-gray-700">
 				<strong>Available Seats:</strong>
 				{{ carpool.total_seats - carpool.occupied_seats }}
 			</p>
@@ -106,7 +121,7 @@
 
 					<button type="submit" onclick="return confirmJoin()" class="ml-2 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded">
 						Join for
-						<span id="costPreview" class="text-black font-semibold">5</span>
+						<span id="costPreview" class="text-black font-semibold">{{ carpool.price_per_seat }}</span>
 						credits
 					</button>
 					{# FR : Bouton de confirmation avec aperçu du coût | EN : Confirm button with cost preview #}
@@ -122,7 +137,7 @@
 					   crédits qu'il n'a pas) mais les deux entrées du parcours.
 					   redirect ramène ici après la connexion ou l'inscription. #}
 					<div id="joinVisitor" class="space-y-2 text-sm">
-						<p>Pour réserver ce trajet, connectez-vous ou créez un compte (20 crédits offerts).</p>
+						<p>Pour réserver ce trajet, connectez-vous ou créez un compte ({{ constant('App\\Services\\CreditRules::SIGNUP_CREDITS') }} crédits offerts).</p>
 						<div class="flex justify-center gap-2">
 							<a href="/login?redirect={{ ('/carpools/' ~ carpool.id)|url_encode }}" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded">Se connecter</a>
 							<a href="/register?redirect={{ ('/carpools/' ~ carpool.id)|url_encode }}" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded">Créer un compte</a>
@@ -144,18 +159,20 @@
 
 	{# FR : Script local pour calculer le coût et confirmer l’inscription | EN : Local script to compute cost & confirm booking #}
 	<script>
-		const seatInput = document.getElementById('passengerCount');
+		// Prix lu en base, pour l'aperçu seulement : le serveur refait le calcul.
+const pricePerSeat = {{ carpool.price_per_seat }};
+const seatInput = document.getElementById('passengerCount');
 const costPreview = document.getElementById('costPreview');
 
 function updateCost() {
 const count = parseInt(seatInput.value) || 1;
-const cost = count * 5; // FR : 5 crédits par place | EN : 5 credits per seat
+const cost = count * pricePerSeat;
 costPreview.textContent = cost;
 }
 
 function confirmJoin() {
 const count = parseInt(seatInput.value);
-const total = count * 5;
+const total = count * pricePerSeat;
 return confirm (`This ride will cost you ${total} credits. Do you want to continue?`);
 }
 

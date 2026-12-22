@@ -11,12 +11,187 @@ use PDO;
  */
 class Carpool
 {
+    /** Une voiture (permis B) a neuf places au plus, conducteur compris. */
+    public const MAX_SEATS = 8;
+
     /** @var PDO Connexion PDO • PDO connection */
     private PDO $db;
 
     public function __construct(PDO $db)
     {
         $this->db = $db;
+    }
+
+    /**
+     * Nombre de trajets publiés par jour, pour le graphique de l'admin.
+     * EN: trips published per day.
+     */
+    public function countPerDay(): array
+    {
+        return $this->db->query('
+            SELECT DATE(created_at) AS date, COUNT(*) AS count
+              FROM carpools
+             GROUP BY DATE(created_at)
+             ORDER BY date
+        ')->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Trajets d'un conducteur pour son tableau de bord : en cours d'abord, puis
+     * ceux qui ont des passagers, puis les autres à venir, puis les terminés.
+     * EN: a driver's trips, the ones needing attention first.
+     */
+    public function findByDriver(int $driverId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT id, pickup_location, dropoff_location, departure_time,
+                   total_seats, occupied_seats, status
+              FROM carpools
+             WHERE driver_id = ?
+               AND status IN ('upcoming', 'in progress', 'completed')
+             ORDER BY CASE
+                        WHEN status = 'in progress'                     THEN 1
+                        WHEN status = 'upcoming' AND occupied_seats > 0 THEN 2
+                        WHEN status = 'upcoming'                        THEN 3
+                        ELSE 4
+                      END,
+                      departure_time
+        ");
+        $stmt->execute([$driverId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Trajets à venir où il reste une place, selon les filtres de la recherche.
+     * EN: upcoming carpools with a free seat, matching the search filters.
+     *
+     * @param array $filters pickup, dropoff, minSeats, energy, eco (tous facultatifs)
+     */
+    public function search(array $filters): array
+    {
+        $sql = "
+            SELECT c.*, u.name AS driver_name, v.energy_type
+            FROM carpools c
+            JOIN users    u ON c.driver_id  = u.id
+            JOIN vehicles v ON c.vehicle_id = v.id
+            WHERE c.status = 'upcoming'
+              AND c.occupied_seats < c.total_seats
+        ";
+        $values = [];
+
+        // Le texte SQL ne reçoit que des « ? » : les valeurs tapées par le
+        // visiteur partent à part et ne peuvent pas devenir du SQL.
+        if (!empty($filters['pickup'])) {
+            $sql .= ' AND c.pickup_location LIKE ?';
+            $values[] = '%' . $filters['pickup'] . '%';
+        }
+        if (!empty($filters['dropoff'])) {
+            $sql .= ' AND c.dropoff_location LIKE ?';
+            $values[] = '%' . $filters['dropoff'] . '%';
+        }
+        if (!empty($filters['minSeats'])) {
+            // Addition et non soustraction : une colonne UNSIGNED ne peut pas
+            // donner un résultat négatif.
+            $sql .= ' AND c.occupied_seats + ? <= c.total_seats';
+            $values[] = (int) $filters['minSeats'];
+        }
+        if (!empty($filters['energy'])) {
+            $sql .= ' AND v.energy_type = ?';
+            $values[] = $filters['energy'];
+        }
+        if (($filters['eco'] ?? null) === '1') {
+            $sql .= " AND v.energy_type IN ('electric', 'hybrid')";
+        }
+
+        $stmt = $this->db->prepare($sql . ' ORDER BY c.departure_time ASC');
+        $stmt->execute($values);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Un trajet avec son conducteur et son véhicule, pour la page de détail.
+     * EN: one carpool with its driver and vehicle, for the detail page.
+     */
+    public function findWithDetails(int $id): ?array
+    {
+        $stmt = $this->db->prepare('
+            SELECT c.*, u.name AS driver_name, u.driver_rating,
+                   v.make, v.model, v.energy_type
+            FROM carpools c
+            JOIN users    u ON c.driver_id  = u.id
+            JOIN vehicles v ON c.vehicle_id = v.id
+            WHERE c.id = ?
+        ');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * EN: stores a new upcoming carpool. Values are checked by the service.
+     */
+    public function create(array $data): void
+    {
+        $this->db->prepare("
+            INSERT INTO carpools
+                (driver_id, vehicle_id, pickup_location, dropoff_location, departure_time,
+                 distance_km, duration_min, price_per_seat, total_seats, occupied_seats, status)
+            VALUES (:driver_id, :vehicle_id, :pickup_location, :dropoff_location, :departure_time,
+                    :distance_km, :duration_min, :price_per_seat, :total_seats, 0, 'upcoming')
+        ")->execute($data);
+    }
+
+    /**
+     * Lit un trajet et le verrouille jusqu'à la fin de la transaction : une
+     * autre réservation du même trajet attend ici, puis lit des places à jour.
+     * EN: reads and locks the row until the transaction ends.
+     */
+    public function lock(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM carpools WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Ajoute des places réservées. L'appelant tient le verrou et a vérifié.
+     * EN: adds booked seats. The caller holds the lock and has checked them.
+     */
+    public function takeSeats(int $id, int $seats): void
+    {
+        $this->db->prepare('UPDATE carpools SET occupied_seats = occupied_seats + ? WHERE id = ?')
+            ->execute([$seats, $id]);
+    }
+
+    /**
+     * Fait passer un trajet d'un statut au suivant, pour son conducteur.
+     *
+     * Les conditions sont dans l'UPDATE, pas dans une lecture faite avant :
+     * entre les deux, une autre requête pourrait changer le statut. La réponse
+     * dit si c'est CETTE requête qui a changé le trajet : sur dix clôtures
+     * simultanées, une seule obtient true, et elle seule paie.
+     *
+     * EN: moves a carpool to its next status. The conditions live in the UPDATE
+     * itself; only the request that really changed the row gets true.
+     */
+    public function changeStatus(int $id, int $driverId, string $from, string $to): bool
+    {
+        // Un trajet sans passager ne démarre pas ; un trajet en cours en a
+        // toujours au moins un, la condition vaut donc pour les deux étapes.
+        $stmt = $this->db->prepare('
+            UPDATE carpools
+               SET status = :to
+             WHERE id = :id
+               AND driver_id = :driver_id
+               AND status = :from
+               AND occupied_seats > 0
+        ');
+        $stmt->execute(['to' => $to, 'id' => $id, 'driver_id' => $driverId, 'from' => $from]);
+
+        return $stmt->rowCount() === 1;
     }
 
     /*--------------------------------------------------------------------

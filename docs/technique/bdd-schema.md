@@ -195,7 +195,7 @@ erDiagram
 | **Refuser la suppression d'un compte qui a un historique** | Effacer un conducteur effaçait ses trajets et les réservations de ses passagers, sans les rembourser. L'admin le suspend à la place. |
 | **Une ligne par mouvement de crédits** | Le solde dit combien, l'historique dit pourquoi. Un compte est juste si son solde est égal à la somme de ses mouvements. |
 | **Prix figé dans la réservation** | Le conducteur peut changer son prix. Le remboursement doit rendre ce qui a été payé. |
-| **Une seule réservation par passager et par trajet** | Un double clic ne doit pas faire payer deux fois. |
+| **Une seule réservation par passager et par trajet** | Deux demandes envoyées en même temps ne doivent pas faire payer deux fois. |
 | **Listes fermées pour les statuts et l'énergie** | `canceled` et `cancelled` cohabitaient, et le filtre « essence » ne trouvait pas toutes les voitures. |
 | **Plateforme sans compte (`user_id` NULL)** | Elle n'a ni email ni mot de passe. Un faux compte apparaîtrait dans la liste de l'admin. |
 
@@ -203,10 +203,9 @@ Les autres choix sont expliqués en commentaire dans `schema.sql`.
 
 ## 7. Le point de sécurité
 
-Une règle dans la base tient même si le code se trompe. Le contrôleur vérifie
-qu'il reste une place, puis écrit : entre les deux, un autre passager peut
-réserver. La base refuse alors la deuxième écriture et l'application répond par
-un message.
+Une règle dans la base tient même si le code se trompe. La réservation
+verrouille le trajet avant de compter les places ; si ce contrôle manquait un
+jour, la base refuserait encore la place en trop.
 
 TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
 [deploiement.md](../deploiement.md), section 9, en tient compte.
@@ -223,8 +222,6 @@ TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
 
 ## 9. Limites
 
-- L'application n'écrit pas encore l'historique des crédits et débite toujours
-  5 crédits par place, quel que soit le prix en base.
-- La réservation n'est pas encore une transaction : un arrêt du serveur au
-  milieu peut laisser une réservation non payée.
+- L'historique des crédits, le prix par trajet et la réservation en transaction
+  sont arrivés après cette fiche : voir [model-layer.md](model-layer.md).
 - L'anonymisation d'un compte (RGPD) n'est pas codée.

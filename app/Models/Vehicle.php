@@ -35,45 +35,39 @@ class Vehicle
     }
 
     /**
-     * Trouver un véhicule par l'identifiant du conducteur
-     * Find a vehicle by driver ID
+     * Tous les véhicules d'un conducteur : le sujet lui en permet plusieurs.
+     * EN: every vehicle of a driver.
      */
-    public function findByDriverId(int $driverId): ?array
+    public function findAllByDriver(int $driverId): array
     {
-        $stmt = $this->db->prepare("SELECT * FROM vehicles WHERE driver_id = :driver_id");
-        $stmt->execute(['driver_id' => $driverId]);
-        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        $stmt = $this->db->prepare('SELECT * FROM vehicles WHERE driver_id = ? ORDER BY id');
+        $stmt->execute([$driverId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**
-     * Supprimer un véhicule par son ID
-     * Delete a vehicle by ID
+     * Ce véhicule est-il à ce conducteur ?
+     * EN: does this vehicle belong to this driver?
      */
-    public function delete(int $id): bool
+    public function belongsTo(int $id, int $driverId): bool
     {
-        $stmt = $this->db->prepare("DELETE FROM vehicles WHERE id = :id");
-        return $stmt->execute(['id' => $id]);
+        $stmt = $this->db->prepare('SELECT 1 FROM vehicles WHERE id = ? AND driver_id = ?');
+        $stmt->execute([$id, $driverId]);
+
+        return $stmt->fetchColumn() !== false;
     }
 
     /**
-     * Mettre à jour les informations d'un véhicule
-     * Update vehicle information
+     * Supprime un véhicule de ce conducteur. Le propriétaire est dans la
+     * requête : changer l'id dans l'URL ne supprime pas la voiture d'un autre.
+     * EN: deletes a driver's own vehicle; false if it is not theirs.
      */
-    public function update(int $id, array $data): bool
+    public function delete(int $id, int $driverId): bool
     {
-        $stmt = $this->db->prepare("
-            UPDATE vehicles 
-            SET make = :make, model = :model, year = :year, plate = :plate, seats = :seats, energy_type = :energy_type 
-            WHERE id = :id
-        ");
-        return $stmt->execute([
-            'make'        => $data['make'],
-            'model'       => $data['model'],
-            'year'        => $data['year'],
-            'plate'       => $data['plate'],
-            'seats'       => $data['seats'],
-            'energy_type' => $data['energy_type'],
-            'id'          => $id
-        ]);
+        $stmt = $this->db->prepare('DELETE FROM vehicles WHERE id = ? AND driver_id = ?');
+        $stmt->execute([$id, $driverId]);
+
+        return $stmt->rowCount() === 1;
     }
 }

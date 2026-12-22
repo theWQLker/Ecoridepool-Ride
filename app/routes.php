@@ -79,6 +79,8 @@ return function (App $app) {
     $app->group('', function ($group) {
         $group->get('/profile', [ProfileController::class, 'show']);
         $group->post('/profile', [ProfileController::class, 'update']);
+        $group->post('/profile/free-km', [ProfileController::class, 'activateFreeKm']);
+        $group->post('/profile/top-up', [ProfileController::class, 'topUp']);
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
         $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
@@ -100,6 +102,8 @@ return function (App $app) {
         $group->post('/carpools', CarpoolController::class . ':storeCarpool');
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
+        $group->post('/vehicles', [DriverController::class, 'addVehicle']);
+        $group->post('/vehicles/{id}/delete', [DriverController::class, 'deleteVehicle']);
     })->add(new RoleMiddleware($container, ['driver']));
 
     // =========================

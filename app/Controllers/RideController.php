@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\Ride;
 use App\Models\RideRequest;
 use App\Models\Carpool;
+use App\Models\Review;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -51,22 +52,7 @@ class RideController
     {
         $userId = $_SESSION['user']['id'];
 
-        // Requête : récupère les demandes + infos covoiturage + flag review
-        $stmt = $this->db->prepare("
-            SELECT rr.*, c.departure_time, c.pickup_location, c.dropoff_location,
-                   c.status AS carpool_status,
-                   EXISTS (
-                       SELECT 1 FROM ride_reviews r
-                       WHERE r.ride_request_id = rr.id
-                         AND r.reviewer_id     = :user_id
-                   ) AS review_exists
-            FROM ride_requests rr
-            JOIN carpools c ON rr.carpool_id = c.id
-            WHERE rr.passenger_id = :user_id
-            ORDER BY c.departure_time DESC
-        ");
-        $stmt->execute(['user_id' => $userId]);
-        $rides = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $rides = $this->requestModel->historyOf((int) $userId);
 
         // Initialise groupes par statut
         $grouped = [
@@ -99,36 +85,11 @@ class RideController
         $driverId = $_SESSION['user']['id'];
 
         try {
-            /* 1. Covoiturages créés (tri pers. : en cours, avec passagers, etc.) */
-            $carpoolsStmt = $this->db->prepare("
-                SELECT id, pickup_location, dropoff_location, departure_time,
-                       total_seats, occupied_seats, status
-                FROM carpools
-                WHERE driver_id = :driver_id
-                  AND status IN ('upcoming','in progress','completed')
-                ORDER BY
-                  CASE
-                    WHEN status = 'in progress'                         THEN 1
-                    WHEN status = 'upcoming' AND occupied_seats > 0     THEN 2
-                    WHEN status = 'upcoming' AND occupied_seats = 0     THEN 3
-                    WHEN status = 'completed'                           THEN 4
-                    ELSE 5
-                  END,
-                  departure_time
-            ");
-            $carpoolsStmt->execute(['driver_id' => $driverId]);
-            $carpools = $carpoolsStmt->fetchAll(PDO::FETCH_ASSOC);
+            /* 1. Covoiturages créés */
+            $carpools = $this->carpoolModel->findByDriver((int) $driverId);
 
             /* 2. Avis approuvés reçus */
-            $reviewsStmt = $this->db->prepare("
-                SELECT rr.rating, rr.comment, rr.created_at, u.name AS reviewer_name
-                FROM ride_reviews rr
-                JOIN users u ON rr.reviewer_id = u.id
-                WHERE rr.target_id = :driver_id AND rr.status = 'approved'
-                ORDER BY rr.created_at DESC
-            ");
-            $reviewsStmt->execute(['driver_id' => $driverId]);
-            $reviews = $reviewsStmt->fetchAll(PDO::FETCH_ASSOC);
+            $reviews = (new Review($this->db))->findApprovedFor((int) $driverId);
 
             return $this->view->render($response, 'driver-dashboard.twig', [
                 'carpools' => $carpools,
@@ -353,8 +314,8 @@ class RideController
         $this->db->prepare("UPDATE ride_requests SET status='canceled' WHERE id=?")
             ->execute([$rideId]);
 
-        // 3. Rembourse (passenger_count * 5)
-        $refund = $ride['passenger_count'] * 5;
+        // 3. Rembourse ce qui a été payé : le prix figé dans la réservation
+        $refund = $ride['passenger_count'] * $ride['price_per_seat'];
         $this->db->prepare("UPDATE users SET credits = credits + ? WHERE id = ?")
             ->execute([$refund, $userId]);
 

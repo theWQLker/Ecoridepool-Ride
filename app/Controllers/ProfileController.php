@@ -6,7 +6,14 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
+use App\Models\CreditMovement;
+use App\Models\Review;
+use App\Models\RideRequest;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\AccountService;
 use App\Services\PrefsService;
+use App\Services\Refusal;
 use PDO;
 
 class ProfileController
@@ -48,23 +55,10 @@ class ProfileController
         $userId = $_SESSION['user']['id'];
 
         /* 1) Infos utilisateur (MySQL) -------------------------------- */
-        $stmt = $this->db->prepare("
-            SELECT id, name, email, role, credits, driver_rating
-            FROM users
-            WHERE id = ?
-        ");
-        $stmt->execute([$userId]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        $user = (new User($this->db))->find((int) $userId);
 
         /* 2) Nb de trajets terminés en tant que passager -------------- */
-        $rideCountStmt = $this->db->prepare("
-            SELECT COUNT(*)
-            FROM ride_requests
-            WHERE passenger_id = :id
-              AND status = 'completed'
-        ");
-        $rideCountStmt->execute(['id' => $userId]);
-        $ridesCompleted = (int)$rideCountStmt->fetchColumn();
+        $ridesCompleted = (new RideRequest($this->db))->countCompleted((int) $userId);
 
         /* 3) Préférences stockées dans Mongo (lazy, dégradation douce) -
            FR : Si Atlas est injoignable, getPreferences() renvoie null et
@@ -77,40 +71,16 @@ class ProfileController
         $prefsUnavailable    = $this->prefs->isUnavailable();
 
         /* 4) Avis écrits par l’utilisateur ---------------------------- */
-        $stmt = $this->db->prepare("
-            SELECT rr.rating, rr.comment, u.name AS driver_name
-            FROM ride_reviews rr
-            JOIN users u ON rr.target_id = u.id
-            WHERE rr.reviewer_id = :id
-            ORDER BY rr.created_at DESC
-        ");
-        $stmt->execute(['id' => $userId]);
-        $reviewsWritten = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $reviews        = new Review($this->db);
+        $reviewsWritten = $reviews->findWrittenBy((int) $userId);
 
-        /* 5) Si conducteur : avis reçus + véhicule -------------------- */
+        /* 5) Si conducteur : avis reçus + véhicules ------------------- */
         $reviewsReceived = [];
-        $vehicle         = null;
+        $vehicles        = [];
         if ($user['role'] === 'driver') {
-            // Avis reçus
-            $stmt = $this->db->prepare("
-                SELECT rr.rating, rr.comment, u.name AS reviewer_name
-                FROM ride_reviews rr
-                JOIN users u ON rr.reviewer_id = u.id
-                WHERE rr.target_id = :id
-                ORDER BY rr.created_at DESC
-            ");
-            $stmt->execute(['id' => $userId]);
-            $reviewsReceived = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $reviewsReceived = $reviews->findApprovedFor((int) $userId);
 
-            // Infos véhicule
-            $stmt = $this->db->prepare("
-                SELECT make, model, year, plate, energy_type, seats
-                FROM vehicles
-                WHERE driver_id = ?
-                LIMIT 1
-            ");
-            $stmt->execute([$userId]);
-            $vehicle = $stmt->fetch(PDO::FETCH_ASSOC);
+            $vehicles = (new Vehicle($this->db))->findAllByDriver((int) $userId);
         }
 
         /* 6) Message laissé par update() -----------------------------
@@ -121,6 +91,11 @@ class ProfileController
         $flash = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
 
+        /* Crédits : seulement pour un compte qui voyage. */
+        $history = AccountService::travels($user['role'])
+            ? (new CreditMovement($this->db))->historyOf((int) $userId)
+            : [];
+
         /* 7) Rendu de la vue profil ----------------------------------- */
         return $this->view->render($response, 'profile.twig', [
             'flash'             => $flash,
@@ -130,7 +105,10 @@ class ProfileController
             'rides_completed'   => $ridesCompleted,
             'reviews_written'   => $reviewsWritten,
             'reviews_received'  => $reviewsReceived,
-            'vehicle'           => $vehicle,
+            'vehicles'          => $vehicles,
+            'has_credits'       => AccountService::travels($user['role']),
+            'history'           => $history,
+            'free_km_used'      => in_array('free_km', array_column($history, 'type'), true),
         ]);
     }
 
@@ -171,5 +149,54 @@ class ProfileController
 
         return $response->withHeader('Location', '/profile')
             ->withStatus(302);
+    }
+
+    /**
+     * Bouton « Activer mes 1 600 km offerts ».
+     * EN: activates the free kilometres.
+     */
+    public function activateFreeKm(Request $request, Response $response): Response
+    {
+        return $this->creditAction($response, function (AccountService $accounts, int $userId, string $role): string {
+            $accounts->activateFreeKm($userId, $role);
+            return 'Vos kilomètres offerts sont activés.';
+        });
+    }
+
+    /**
+     * Recharge simulée.
+     * EN: simulated top-up.
+     */
+    public function topUp(Request $request, Response $response): Response
+    {
+        $data = (array) $request->getParsedBody();
+        // Une valeur qui n'est pas un entier donne 0, que la règle refuse.
+        $amount = (int) filter_var($data['amount'] ?? 0, FILTER_VALIDATE_INT);
+
+        return $this->creditAction($response, function (AccountService $accounts, int $userId, string $role) use ($amount): string {
+            $accounts->topUp($userId, $role, $amount);
+            return "Recharge simulée : {$amount} crédits ajoutés.";
+        });
+    }
+
+    /**
+     * Fait l'action pour le compte connecté, puis revient au profil avec le
+     * résultat. Une redirection : recharger la page ne renvoie pas la demande.
+     *
+     * @param callable(AccountService, int, string): string $action
+     */
+    private function creditAction(Response $response, callable $action): Response
+    {
+        // Le compte vient de la session, jamais du formulaire : personne ne
+        // peut agir sur le solde d'un autre.
+        $account = $_SESSION['user'];
+
+        try {
+            $_SESSION['flash'] = $action(new AccountService($this->db), (int) $account['id'], $account['role']);
+        } catch (Refusal $refusal) {
+            $_SESSION['flash'] = $refusal->getMessage();
+        }
+
+        return $response->withHeader('Location', '/profile')->withStatus(302);
     }
 }

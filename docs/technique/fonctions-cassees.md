@@ -247,8 +247,9 @@ la laisser en attente.
 - `register.twig` : le motif de l'email est refusé par Chrome (expression
   régulière invalide, erreur console), le champ reste contrôlé par
   `type="email"` : `feature/validation`.
-- Un compte employé reçoit 20 crédits (valeur de `User::createUser`) et peut
-  réserver : à trancher avec les règles métier (`feature/model-layer`).
+- Corrigé depuis (`feature/model-layer`) : un compte employé recevait 20 crédits
+  et pouvait réserver. Il n'a plus de crédits et la réservation est réservée aux
+  passagers.
 - `AdminController::deleteUser` écrit `canceled` dans `ride_requests`, hors de
   son `ENUM` ; aucun bouton ne l'appelle : `feature/cycle-de-vie-trajet` ou
   `feature/nettoyage`.

@@ -211,9 +211,9 @@ INSERT INTO credit_movements (user_id, ride_request_id, type, amount, created_at
 SELECT NULL, id, 'commission', commission, completed_at
   FROM ride_requests WHERE status IN ('completed', 'disputed');
 
--- Bonus éco : 1 crédit rendu chaque fois que le total payé en voiture
--- électrique franchit 20. Léa (7) : 24 puis 48, donc 1 puis 1. Hugo (8) : 24,
--- donc 1. Chloé (13), 14 crédits, et Yanis (14), 7 crédits : pas encore.
+-- Bonus éco : 1 crédit rendu par tranche entière de 20 crédits payés pour une
+-- réservation en voiture électrique. Léa (7) : deux réservations à 24, donc 1
+-- et 1. Hugo (8) : 24, donc 1. Chloé (13), 14, et Yanis (14), 7 : rien.
 INSERT INTO credit_movements (user_id, ride_request_id, type, amount, created_at) VALUES
   (7,    1, 'eco_bonus',  1, TIMESTAMP(@jour - INTERVAL 20 DAY, '13:15:00')),
   (NULL, 1, 'eco_bonus', -1, TIMESTAMP(@jour - INTERVAL 20 DAY, '13:15:00')),

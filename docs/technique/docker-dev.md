@@ -135,6 +135,6 @@ actuel sont dans [`bdd-schema.md`](bdd-schema.md), section 8.
 
 - MongoDB démarre vide : les préférences sont « non renseignées » jusqu'à ce
   que l'utilisateur les saisisse.
-- La règle « 2 crédits par place » est écrite dans le code, et vérifiée par
-  `database/checks.sql`. Elle passera dans une classe de service avec la couche
-  modèle.
+- La règle « 2 crédits par place » est maintenant dans une seule classe,
+  `CreditRules` : voir [model-layer.md](model-layer.md). `database/checks.sql`
+  la vérifie.

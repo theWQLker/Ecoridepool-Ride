@@ -2,6 +2,9 @@
 
 namespace App\Controllers;
 
+use App\Services\AccountService;
+use App\Services\Refusal;
+use App\Services\VehicleService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -42,36 +45,60 @@ class DriverController
         }
 
         try {
-            $hashedPassword = password_hash($data['password'], PASSWORD_BCRYPT);
-
-            // Insertion dans la table users / Insert into users
-            $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role, phone_number) 
-                                        VALUES (:name, :email, :password, 'driver', :phone_number)");
-            $stmt->execute([
+            (new AccountService($this->db))->register([
                 'name' => $data['name'],
                 'email' => $data['email'],
-                'password' => $hashedPassword,
+                'password' => password_hash($data['password'], PASSWORD_BCRYPT),
+                'role' => 'driver',
                 'phone_number' => $data['phone_number']
-            ]);
-
-            $driverId = $this->db->lastInsertId();
-
-            // Insertion des détails du véhicule / Insert vehicle info
-            $stmt = $this->db->prepare("INSERT INTO vehicles (driver_id, make, model, year, plate, seats) 
-                                        VALUES (:driver_id, :make, :model, :year, :plate, :seats)");
-            $stmt->execute([
-                'driver_id' => $driverId,
+            ], [
                 'make' => $data['make'],
                 'model' => $data['model'],
                 'year' => $data['year'],
                 'plate' => $data['plate'],
-                'seats' => $data['seats']
+                'seats' => $data['seats'],
+                // Cette route ne demande pas l'énergie : inconnue, donc sans bonus.
+                'energy_type' => $data['energy_type'] ?? null
             ]);
 
             return $this->jsonResponse($response, ['message' => 'Conducteur enregistré avec succès / Driver registered successfully'], 201);
+        } catch (Refusal $refusal) {
+            return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
         } catch (PDOException $e) {
             return $this->jsonResponse($response, ['error' => 'Erreur BDD / DB Error: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Ajoute un véhicule au conducteur connecté.
+     * EN: adds a vehicle to the logged-in driver.
+     */
+    public function addVehicle(Request $request, Response $response): Response
+    {
+        try {
+            (new VehicleService($this->db))->add((int) $_SESSION['user']['id'], (array) $request->getParsedBody());
+            $_SESSION['flash'] = 'Véhicule ajouté.';
+        } catch (Refusal $refusal) {
+            $_SESSION['flash'] = $refusal->getMessage();
+        }
+
+        return $response->withHeader('Location', '/profile')->withStatus(302);
+    }
+
+    /**
+     * Supprime un véhicule du conducteur connecté.
+     * EN: deletes one of the logged-in driver's vehicles.
+     */
+    public function deleteVehicle(Request $request, Response $response, array $args): Response
+    {
+        try {
+            (new VehicleService($this->db))->remove((int) $args['id'], (int) $_SESSION['user']['id']);
+            $_SESSION['flash'] = 'Véhicule supprimé.';
+        } catch (Refusal $refusal) {
+            $_SESSION['flash'] = $refusal->getMessage();
+        }
+
+        return $response->withHeader('Location', '/profile')->withStatus(302);
     }
 
     /**

@@ -18,6 +18,41 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Réservation : la même place vendue plusieurs fois
+
+- **Date** : 2026-12-22
+- **Source** : CWE-367 (Time-of-check Time-of-use Race Condition) —
+  https://cwe.mitre.org/data/definitions/367.html ; documentation MySQL 8.0,
+  lectures verrouillantes —
+  https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html
+- **Impact EcoRide** : `CarpoolController::joinCarpool` lisait les places et le
+  solde, puis écrivait dans trois tables sans transaction. Vérifié sur un TiDB
+  local qui ignore les `CHECK` : 10 passagers demandent la dernière place en même
+  temps, elle est vendue plusieurs fois dans 5 essais sur 5. Un arrêt au milieu
+  laissait aussi une réservation non payée, et un trajet terminé se réservait
+  encore par une requête directe.
+- **Correction** : `CarpoolService::book` verrouille le trajet puis le passager
+  (`SELECT … FOR UPDATE`), contrôle ensuite, et écrit tout dans une transaction
+  (3f9fed1). Même essai, sur MySQL et sur TiDB : une seule réservation, 5 fois
+  sur 5. Processus tué entre deux écritures : rien n'est resté en base. Leçon :
+  l'ordre des verrous compte aussi. Une clôture et une réservation croisées se
+  bloquaient l'une l'autre (erreur 1213), corrigé dans 1d565f7.
+
+## 2026-12-22 — Avis : le conducteur noté venait du formulaire
+
+- **Date** : 2026-12-22
+- **Source** : OWASP Top 10 2021 A01 (Broken Access Control) —
+  https://owasp.org/Top10/A01_2021-Broken_Access_Control/ ; CWE-639
+  (Authorization Bypass Through User-Controlled Key) —
+  https://cwe.mitre.org/data/definitions/639.html
+- **Impact EcoRide** : `POST /review/submit` enregistrait la réservation et le
+  conducteur (`target_id`, champ caché) tels que reçus. Un compte connecté
+  pouvait noter un conducteur avec qui il n'avait jamais voyagé, ou utiliser la
+  réservation d'un autre passager.
+- **Correction** : le conducteur est lu dans la réservation, qui doit être à ce
+  passager et terminée (`Review::create`, bbb5e21). Test : réservation d'un autre
+  → 403, `target_id` modifié → ignoré.
+
 ## 2026-12-22 — Contraintes CHECK ignorées sans erreur par TiDB
 
 - **Date** : 2026-12-22
@@ -37,8 +72,9 @@ Modèle à copier :
   - la procédure de remplacement (`docs/deploiement.md`, section 9) active le
     réglage avant de créer les tables, puis compte les contraintes enregistrées ;
   - `database/checks.sql` refait ces contrôles par une lecture.
-  - Reste à faire : vérifier que l'offre en ligne permet ce réglage, et passer la
-    réservation en transaction pour ne plus dépendre de lui.
+  - la réservation est depuis une transaction avec verrou : elle ne dépend plus
+    de ce réglage (entrée ci-dessus) ;
+  - Reste à faire : vérifier que l'offre en ligne permet ce réglage.
 
 ## 2026-12-22 — Paiement en double : vérification puis action
 
@@ -58,8 +94,7 @@ Modèle à copier :
   montant ne porte que sur les réservations que cette clôture termine (d36cfbe).
   Même essai après correction : 1 paiement par essai, 30 sur 30, les autres
   requêtes reçoivent 409. Leçon : une transaction ne protège pas un contrôle
-  fait avant elle. Reste la réservation, qui a le même défaut
-  (feature/model-layer).
+  fait avant elle. La réservation avait le même défaut, corrigé depuis.
 
 ---
 ## 2026-12-22 — Utilisateur copié dans localStorage à la connexion
@@ -263,9 +298,9 @@ Modèle à copier :
   `role=driver` sans véhicule répond 400, mais la ligne `users` (rôle driver) est
   déjà écrite, sans véhicule. Le même email ne peut plus s'inscrire (doublon), et un
   conducteur sans véhicule existe en base.
-- **Correction** (à faire, tranches feature/validation et feature/model-layer) :
-  valider tous les champs avant toute écriture, et faire les deux insertions dans
-  une transaction PDO (`beginTransaction` / `commit` / `rollBack`).
+- **Correction** : les champs du véhicule sont contrôlés avant toute écriture, et
+  `AccountService::register` écrit le compte, le véhicule et les crédits dans une
+  seule transaction (b5c1979). Test : plaque déjà prise → 400, aucun compte créé.
 
 ## 2026-12-21 — Mot de passe en clair dans les journaux
 

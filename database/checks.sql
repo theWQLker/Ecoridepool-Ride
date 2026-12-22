@@ -70,6 +70,13 @@ SELECT 'avis dont l''auteur ou la cible ne vient pas de la réservation', COUNT(
   FROM ride_reviews a JOIN ride_requests r ON r.id = a.ride_request_id
  WHERE a.reviewer_id <> r.passenger_id OR a.target_id <> r.driver_id
 UNION ALL
+SELECT 'note du conducteur différente de la moyenne des avis approuvés', COUNT(*)
+  FROM (SELECT u.id
+          FROM users u
+          LEFT JOIN ride_reviews a ON a.target_id = u.id AND a.status = 'approved'
+         GROUP BY u.id, u.driver_rating
+        HAVING COALESCE(u.driver_rating, 0) <> COALESCE(ROUND(AVG(a.rating), 2), 0)) t
+UNION ALL
 SELECT 'réservation terminée sans date, ou date sans fin de trajet', COUNT(*)
   FROM ride_requests
  WHERE (status IN ('completed', 'disputed')) <> (completed_at IS NOT NULL);
