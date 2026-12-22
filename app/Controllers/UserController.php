@@ -3,7 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\User;
-use App\Models\Vehicle;
+use App\Services\AccountService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -23,13 +23,13 @@ class UserController
 
     private PDO $db;
     private User $userModel;
-    private Vehicle $vehicleModel;
+    private AccountService $accounts;
 
     public function __construct(ContainerInterface $container)
     {
         $this->db = $container->get('db');
         $this->userModel = new User($this->db);
-        $this->vehicleModel = new Vehicle($this->db);
+        $this->accounts = new AccountService($this->db);
     }
 
     /**
@@ -55,16 +55,9 @@ class UserController
                 return $this->jsonResponse($response, ['error' => 'Rôle non valide / Invalid role'], 400);
             }
 
-            $this->userModel->createUser([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => $hashedPassword,
-                'role' => $role,
-                'phone_number' => $data['phone_number'] ?? null
-            ]);
-
-            $userId = $this->db->lastInsertId();
-
+            // Contrôle fait avant toute écriture : un conducteur refusé ici ne
+            // laisse pas un compte à moitié créé.
+            $vehicle = null;
             if ($role === "driver") {
                 if (
                     empty($data['make']) || empty($data['model']) || empty($data['year']) ||
@@ -73,16 +66,23 @@ class UserController
                     return $this->jsonResponse($response, ['error' => 'Détails du véhicule manquants / Missing vehicle details'], 400);
                 }
 
-                $this->vehicleModel->create([
-                    'driver_id'    => $userId,
+                $vehicle = [
                     'make'         => $data['make'],
                     'model'        => $data['model'],
                     'year'         => $data['year'],
                     'plate'        => $data['plate'],
                     'seats'        => $data['seats'],
                     'energy_type'  => $data['energy_type']
-                ]);
+                ];
             }
+
+            $this->accounts->register([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $hashedPassword,
+                'role' => $role,
+                'phone_number' => $data['phone_number'] ?? null
+            ], $vehicle);
 
             return $this->jsonResponse($response, ['message' => 'Utilisateur enregistré avec succès / User registered successfully'], 201);
         } catch (PDOException $e) {

@@ -5,7 +5,7 @@ namespace App\Controllers;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use App\Models\User;
+use App\Services\AccountService;
 use PDO;
 use PDOException;
 
@@ -214,7 +214,8 @@ class AdminController
      *
      * Le rôle est fixé ici, côté serveur, et jamais lu dans le formulaire :
      * cette route ne peut créer qu'un employé, même si on modifie la requête.
-     * L'insertion passe par le modèle User, déjà utilisé par l'inscription.
+     * Même service que l'inscription, mais sans crédits : un employé ne voyage
+     * pas.
      *
      * EN: creates an employee account. The role is set server-side, never
      * taken from the form, so this route can only ever create an employee.
@@ -236,7 +237,7 @@ class AdminController
         }
 
         try {
-            (new User($this->db))->createUser([
+            (new AccountService($this->db))->register([
                 'name' => $name,
                 'email' => $email,
                 // Haché avant d'entrer en base, comme à l'inscription.

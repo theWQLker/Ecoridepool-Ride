@@ -25,22 +25,27 @@ class User
     }
 
     /**
-     * Create a new user with default 20 credits
-     * Créer un nouvel utilisateur avec 20 crédits par défaut
+     * Créer un compte, avec un solde de 0. Les crédits d'inscription arrivent
+     * ensuite par un mouvement (AccountService::register) : écrits ici, ils
+     * n'auraient aucune ligne d'historique.
+     *
+     * EN: creates an account with no credits and returns its id. Sign-up
+     * credits come from a recorded movement, not from this insert.
      */
-    public function createUser(array $data): bool
-{
-    $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role, phone_number, credits) 
-                                 VALUES (:name, :email, :password, :role, :phone_number, :credits)");
-    return $stmt->execute([
-        'name' => $data['name'],
-        'email' => $data['email'],
-        'password' => $data['password'],
-        'role' => $data['role'],
-        'phone_number' => $data['phone_number'] ?? null,
-        'credits' => 20 
-    ]);
-}
+    public function createUser(array $data): int
+    {
+        $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role, phone_number, credits)
+                                     VALUES (:name, :email, :password, :role, :phone_number, 0)");
+        $stmt->execute([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+            'role' => $data['role'],
+            'phone_number' => $data['phone_number'] ?? null,
+        ]);
+
+        return (int) $this->db->lastInsertId();
+    }
 
     /**
      * Update user profile (email, name, password...)
