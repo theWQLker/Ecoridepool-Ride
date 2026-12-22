@@ -16,10 +16,11 @@ Un contrôleur lit la requête, appelle un service, répond. Les règles sont da
 | Classe | Rôle |
 |---|---|
 | `CreditRules` | Les nombres et les calculs : prix, commission, bonus. Aucun accès à la base. |
-| `CarpoolService` | Publier, modifier, réserver, annuler, démarrer, clôturer, signaler, résoudre. |
+| `CarpoolService` | Publier, modifier, réserver, annuler, démarrer, arriver, valider, signaler, décider. |
 | `AccountService` | Inscription, kilomètres offerts, recharge simulée. |
 | `VehicleService` | Ajouter ou supprimer un véhicule. |
 | `ReviewService` | Avis et note du conducteur. |
+| `TripMailer` | Mails aux passagers, après la transaction. |
 | `CreditMovement` | Seul endroit qui change un solde : il écrit toujours le mouvement avec. |
 | `Transaction` | Ouvre, valide, ou annule tout en cas d'erreur. |
 | `Refusal` | Un refus normal (« places restantes : 1 ») avec son code HTTP. |
@@ -41,7 +42,7 @@ Les règles :
 flowchart TD
   A["POST /carpools/12/join"] --> B["Jeton CSRF, compte actif, rôle passager"]
   B --> C["CarpoolService::book ouvre la transaction"]
-  C --> D["Verrou sur le trajet, puis sur le passager"]
+  C --> D["Verrou sur le trajet, puis sur les deux comptes"]
   D --> E{"À venir ? Places ? Solde ? Pas déjà réservé ?"}
   E -->|"non"| F["Annulation : rien n'est écrit, message et code 4xx"]
   E -->|"oui"| G["Réservation au prix lu en base"]
@@ -51,11 +52,12 @@ flowchart TD
 ```
 
 Les contrôles viennent **après** les verrous. Un deuxième passager attend, puis
-lit le nombre de places à jour. Les verrous sont toujours pris dans le même ordre
-(trajet, passager, conducteur) : sinon deux actions pourraient s'attendre sans
-fin.
+lit le nombre de places à jour. Les verrous sont toujours pris dans le même ordre :
+le trajet, la réservation, puis les comptes par numéro croissant. Sinon deux
+actions pourraient s'attendre l'une l'autre. Le conducteur est verrouillé aussi, car la
+réservation écrit son numéro.
 
-À la clôture, une place à 24 crédits se partage ainsi : 22 au conducteur, 2 à la
+Quand le passager valide, une place à 24 crédits se partage ainsi : 22 au conducteur, 2 à la
 plateforme. En électrique, la plateforme rend 1 crédit au passager.
 
 ## 4. Jeu d'essai de la réservation
@@ -85,8 +87,9 @@ L'ancien code, sur le même TiDB, vendait la dernière place plusieurs fois dans
 
 ## 5. Autres vérifications
 
-- Clôture : payée au prix figé même si le prix du trajet change ensuite ; 8
-  clôtures simultanées ne paient qu'une fois.
+- Paiement : au prix figé même si le prix du trajet change ensuite. Il se fait
+  maintenant à la validation du passager, voir
+  [validation-passager.md](validation-passager.md).
 - Kilomètres offerts : 10 activations simultanées, 80 crédits une seule fois.
 - Publication : prix hors limites → 400, véhicule d'un autre conducteur → 403.
 - Avis : la note suit les avis approuvés, et eux seuls.
@@ -99,7 +102,7 @@ L'ancien code, sur le même TiDB, vendait la dernière place plusieurs fois dans
 - La recharge est une simulation : aucun paiement, aucune donnée bancaire.
 - Un véhicule ne se modifie pas : changer son énergie après une réservation
   donnerait un bonus à tort. On le supprime tant qu'il n'a pas servi.
-- Un litige ne bouge aucun crédit. L'annulation est arrivée après cette fiche :
-  voir [cycle-de-vie-trajet.md](cycle-de-vie-trajet.md).
+- L'annulation est arrivée après cette fiche : voir
+  [cycle-de-vie-trajet.md](cycle-de-vie-trajet.md).
 - Les essais simultanés ont été faits à la main, pas encore par des tests
   automatiques.
