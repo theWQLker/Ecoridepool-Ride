@@ -37,7 +37,21 @@ dans les consoles TiDB Cloud (bouton **Connect** du cluster) et Atlas
 | `MONGO_URI` | oui | `mongodb+srv://<user>:<mdp>@<cluster>.mongodb.net/` | Chaîne de connexion Atlas |
 | `DB_SSL` | non | `0` | Ne la définir **que** pour un MySQL local sans TLS. En ligne : ne pas la définir (TLS actif) |
 | `DB_SSL_CA` | non | `/chemin/ca.pem` | Fichier d'autorité de certification. Par défaut : celui du système, suffisant pour TiDB Cloud |
+| `MAIL_HOST` | non | `sandbox.smtp.mailtrap.io` | Serveur d'envoi des mails. Vide ou absente : aucun mail n'est envoyé, tout le reste marche |
+| `MAIL_PORT` | non | `2525` | 2525 par défaut |
+| `MAIL_USER`, `MAIL_PASS` | avec `MAIL_HOST` | *(secret)* | Identifiants donnés par le fournisseur |
+| `MAIL_FROM` | avec `MAIL_HOST` | `ne-pas-repondre@<domaine>` | Adresse d'expédition, acceptée par le fournisseur |
+| `MAIL_TLS` | non | `0` | Seulement pour Mailpit en local. En ligne : ne pas la définir (TLS obligatoire) |
 | `PORT` | non | `10000` | Fournie par Render. Ne pas la saisir à la main |
+
+**Mails : utiliser le port 2525.** L'offre gratuite de Render bloque les ports 25,
+465 et 587 ([documentation](https://render.com/docs/free)). Le fournisseur doit
+donc accepter le 2525 avec STARTTLS.
+
+**Pour la démonstration, choisir une boîte de capture** (Mailtrap Sandbox, par
+exemple) : elle garde les mails sans les livrer. Les comptes de test ont des
+adresses en `@ecoride.com`, un domaine qui existe et qui ne nous appartient pas.
+Avec un vrai envoi, des inconnus recevraient ces messages.
 
 Côté Atlas, onglet **Network Access** : autoriser `0.0.0.0/0`. Les adresses
 sortantes de l'offre gratuite de Render ne sont pas fixes, on ne peut donc pas
@@ -99,7 +113,7 @@ Contrôles :
 
 Si `/health` renvoie 503, la ligne `"mysql":"error"` ou `"mongodb":"error"` dit
 quelle base ne répond pas. Le détail de l'erreur est dans la sortie du conteneur
-(jamais dans la réponse HTTP, voir section 10).
+(jamais dans la réponse HTTP, voir section 11).
 
 ## 5. Créer le service sur Render (une seule fois)
 
@@ -351,7 +365,7 @@ fonctionne sur la nouvelle base, sauf la suppression d'un compte par l'admin. En
 séparant les deux, on sait lequel est en cause si quelque chose casse.
 
 L'inverse ne marche pas : le nouveau code écrit dans `credit_movements`, absente
-de l'ancienne base. Sans elle, l'inscription, la réservation et la clôture
+de l'ancienne base. Sans elle, l'inscription, la réservation et le paiement
 échouent. Enchaîner les deux étapes sans attendre : l'ancien code change les
 soldes sans écrire de mouvement. Relancer ensuite `checks.sql` (étape 5).
 
@@ -378,11 +392,60 @@ nouveau code sur chacune des deux bases (connexion, liste des trajets, profil).
 Elle a ensuite été jouée en ligne le 22 décembre 2026 : réglage accepté, TLS vers
 TiDB Cloud, `checks.sql` à 0 partout, puis bascule et déploiement du code.
 
-## 10. Contraintes de l'hébergement et décisions prises
+## 10. Mettre à jour la base pour la validation par le passager
+
+À faire une fois, sur la base déjà en ligne. Les comptes, les trajets et les
+crédits sont gardés. Une base neuve n'en a pas besoin. Ce que fait le script :
+[validation-passager.md](technique/validation-passager.md), section 5.
+
+**La base d'abord, le code ensuite.** L'ancien code marche sur la nouvelle
+structure. L'inverse non : l'espace employé répondrait 500 et signaler un
+problème échouerait.
+
+Prendre un moment sans visite. Définir `en_ligne` et `sql` (section 8) avec
+`DB_NAME=ecoridepool_prod`, depuis un dépôt à jour.
+
+```bash
+# Le même script, lancé deux fois dans la procédure
+migrer() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < migration-validation-passager.sql'; }
+controler() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < checks.sql'; }
+```
+
+1. **Sauvegarder** : `en_ligne backup.sh`. Attendu : `Sauvegarde écrite : … (6 tables)`.
+   Sans ce fichier, on s'arrête là.
+2. **Migrer** : `migrer`. Attendu : le nombre d'anciens litiges fermés, et 0
+   signalement en attente.
+3. **Contrôler** : `controler`. Attendu : 0 partout dans les deux premiers
+   tableaux, et `reste` à 0 dans le troisième.
+4. **Déployer le code** : fusion sur `main`, attendre le statut **Live**, puis
+   `/health` à 200.
+5. **Relancer** `migrer`, puis `controler`. Un litige ouvert par l'ancien code
+   entre les étapes 2 et 4 est fermé ici.
+6. **Essayer** : `/employee` avec un compte employé, `/rides` avec un passager.
+7. **Mails** : saisir les variables `MAIL_…` (section 2). Cette étape peut
+   attendre, le site marche sans.
+
+**Si la migration s'arrête au milieu**, lire l'erreur, corriger la cause et
+relancer `migrer`. Un `ALTER TABLE` ne s'annule pas, mais le script reprend où il
+en était.
+
+**Retour arrière.** Avant l'étape 4, rien à faire : l'ancien code continue. Après,
+revenir à l'ancien code n'est sûr que si personne n'a encore indiqué une arrivée
+ni signalé un problème. Il ne connaît pas les réservations en attente de
+validation, et ne les paierait jamais. Sinon, restaurer aussi la sauvegarde de
+l'étape 1 : ce qui a été fait depuis est perdu.
+
+Essayé en local sur TiDB v8.5.3 avec les `CHECK` activées : étapes 1 à 3 et 5
+avec ces commandes, sans TLS. Pas encore fait en ligne.
+
+## 11. Contraintes de l'hébergement et décisions prises
 
 | Contrainte de Render (offre gratuite) | Décision |
 |---|---|
 | Un seul processus par service | Une image unique Apache + PHP (`php:8.2-apache`), sans nginx ni php-fpm séparés. |
+| Ports 25, 465 et 587 bloqués en sortie | Mails envoyés par le port 2525, avec une attente de 3 s au plus par réponse. |
 | Port imposé par la variable `PORT` | Apache lit `${PORT}` dans sa configuration ; aucun port 80 en dur. |
 | Système de fichiers **éphémère** : tout fichier écrit est perdu au redéploiement ou au redémarrage | Aucun fichier téléversé sur disque. L'application n'a pas de flux d'upload : rien à désactiver. Les photos sont des assets versionnés dans `public/images/` (ou des initiales générées). |
 | Même contrainte, pour les sessions | Sessions PHP en fichiers sur cette tranche : un redémarrage déconnecte les utilisateurs. Accepté temporairement ; le passage des sessions en base est prévu dans la tranche sécurité. |
