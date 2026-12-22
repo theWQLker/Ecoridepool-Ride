@@ -193,10 +193,19 @@
 			<canvas id="carpoolsChart" class="w-full h-64"></canvas>
 			<canvas id="creditsChart" class="w-full h-64"></canvas>
 
-			<div class="text-center text-sm text-gray-700">
-				Total Credits Earned:
-				<span class="font-bold">{{ total_credits }}</span>
-			</div>
+			{# Le total du sujet est le net : commissions moins bonus rendus. #}
+			<dl class="max-w-md mx-auto grid grid-cols-2 gap-y-1 text-sm text-gray-700">
+				<dt>Commissions reçues</dt>
+				<dd class="text-right">{{ totals.commissions }}</dd>
+				<dt>Bonus éco rendus</dt>
+				<dd class="text-right">{{ totals.bonus > 0 ? '−' }}{{ totals.bonus }}</dd>
+				<dt class="font-bold">Total gagné par la plateforme</dt>
+				<dd class="text-right font-bold">{{ totals.net }}</dd>
+				<dt class="mt-2">Crédits offerts aux utilisateurs</dt>
+				<dd class="text-right mt-2">{{ totals.offered }}</dd>
+				<dt>Crédits rechargés (simulation)</dt>
+				<dd class="text-right">{{ totals.topped_up }}</dd>
+			</dl>
 
 			<!-- Back-to-top floating button -->
 			<div class="fixed bottom-4 right-4">

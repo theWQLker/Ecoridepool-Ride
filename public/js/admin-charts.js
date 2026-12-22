@@ -50,10 +50,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
       // Map each date to its value (or 0)
       const netMap = Object.fromEntries(
-        data.driverNetPerDay.map((d) => [d.date, d.driver_net])
+        data.driverNetPerDay.map((d) => [d.date, d.total])
       );
       const commMap = Object.fromEntries(
-        data.commissionPerDay.map((d) => [d.date, d.commission_earned])
+        data.commissionPerDay.map((d) => [d.date, d.total])
       );
 
       // Map each date to its numeric value (or 0)

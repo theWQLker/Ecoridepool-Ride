@@ -5,6 +5,8 @@ namespace App\Controllers;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use App\Models\Carpool;
+use App\Models\CreditMovement;
 use App\Services\AccountService;
 use PDO;
 use PDOException;
@@ -57,14 +59,6 @@ class AdminController
     ");
         $rideRequests = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Fetch total platform credits (2 credits per completed ride)
-        $totalQuery = $this->db->query("
-        SELECT COUNT(*) * 2 AS total_credits
-        FROM ride_requests
-        WHERE status = 'completed'
-    ");
-        $total = $totalQuery->fetch(PDO::FETCH_ASSOC);
-
         // Message laissé par l'action précédente (suspension, création de
         // compte), affiché une seule fois : on le retire de la session.
         $flash = $_SESSION['flash_admin'] ?? null;
@@ -75,7 +69,7 @@ class AdminController
             'flash' => $flash,
             'users' => $users,
             'rides' => $rideRequests,
-            'total_credits' => $total['total_credits'] ?? 0
+            'totals' => (new CreditMovement($this->db))->platformTotals()
         ]);
     }
 
@@ -259,90 +253,19 @@ class AdminController
     }
 
     /**
-     * Return graph data for admin dashboard charts
-     * Retourne les données pour les graphiques du tableau de bord admin
-     */
-    /**
-     * Return graph data for admin dashboard charts
-     * Retourne les données pour les graphiques du tableau de bord admin
+     * Données des graphiques du tableau de bord : trajets publiés, gains des
+     * conducteurs et commissions, par jour.
+     * EN: daily series for the admin charts.
      */
     public function getGraphData(Request $request, Response $response, array $args): Response
     {
-        // Vérification d'accès : seul l'admin peut voir ces données
-        if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
-            return $this->jsonResponse($response, ['error' => 'Non autorisé / Unauthorized'], 403);
-        }
-
-        // 1) Carpools per day (inchangé)
-        $carpoolsQuery = $this->db->query("
-        SELECT DATE(created_at) AS date,
-               COUNT(*)           AS count
-          FROM carpools
-         GROUP BY DATE(created_at)
-         ORDER BY date ASC
-    ");
-        $carpoolsPerDay = $carpoolsQuery->fetchAll(PDO::FETCH_ASSOC);
-
-        // 2) Credits earned per day (inchangé)
-        $creditsQuery = $this->db->query("
-        SELECT DATE(created_at)     AS date,
-               COUNT(*) * 2         AS credits_earned
-          FROM ride_requests
-         WHERE status = 'completed'
-         GROUP BY DATE(created_at)
-         ORDER BY date ASC
-    ");
-        $creditsPerDay = $creditsQuery->fetchAll(PDO::FETCH_ASSOC);
-
-        // 3) Total credits (inchangé)
-        $totalQuery = $this->db->query("
-        SELECT COUNT(*) * 2 AS total_credits
-          FROM ride_requests
-         WHERE status = 'completed'
-    ");
-        $total = $totalQuery->fetch(PDO::FETCH_ASSOC);
-
-        // —————————————————————————————
-        // NOUVEAUX AJOUTS :
-        // 4) Driver net payouts per day
-        //    (= (5×sièges) – commission) groupé par date de complétion
-        $driverNetQuery = $this->db->query("
-        SELECT DATE(created_at)                                AS date,
-               SUM(passenger_count * 5) - SUM(commission)      AS driver_net
-          FROM ride_requests
-         WHERE status = 'completed'
-         GROUP BY DATE(created_at)
-         ORDER BY date ASC
-    ");
-        $driverNetPerDay = $driverNetQuery->fetchAll(PDO::FETCH_ASSOC);
-
-        // 5) Commission per day
-        $commissionQuery = $this->db->query("
-        SELECT DATE(created_at)        AS date,
-               SUM(commission)         AS commission_earned
-          FROM ride_requests
-         WHERE status = 'completed'
-         GROUP BY DATE(created_at)
-         ORDER BY date ASC
-    ");
-        $commissionPerDay = $commissionQuery->fetchAll(PDO::FETCH_ASSOC);
-
-        // 6) Total commissions
-        $totalCommQuery = $this->db->query("
-        SELECT SUM(commission) AS total_commissions
-          FROM ride_requests
-         WHERE status = 'completed'
-    ");
-        $totalComm = $totalCommQuery->fetch(PDO::FETCH_ASSOC);
+        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
+        $movements = new CreditMovement($this->db);
 
         return $this->jsonResponse($response, [
-            'carpoolsPerDay'     => $carpoolsPerDay,
-            'creditsPerDay'      => $creditsPerDay,
-            'total_credits'      => (int)($total['total_credits'] ?? 0),
-            // les deux nouvelles séries
-            'driverNetPerDay'    => $driverNetPerDay,
-            'commissionPerDay'   => $commissionPerDay,
-            'total_commissions'  => (int)($totalComm['total_commissions'] ?? 0),
+            'carpoolsPerDay'   => (new Carpool($this->db))->countPerDay(),
+            'driverNetPerDay'  => $movements->totalPerDay('earning'),
+            'commissionPerDay' => $movements->totalPerDay('commission'),
         ]);
     }
 

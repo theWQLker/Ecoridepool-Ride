@@ -79,6 +79,53 @@ class CreditMovement
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Totaux de la plateforme, lus dans les mouvements : ce qui a été payé, pas
+     * un calcul refait à partir du nombre de trajets.
+     *
+     * Les crédits offerts et rechargés sont à part : ils sont chez les
+     * utilisateurs, la plateforme ne les a pas gagnés.
+     *
+     * EN: platform totals. Gifts and top-ups are not platform income.
+     *
+     * @return array{commissions: int, bonus: int, net: int, offered: int, topped_up: int}
+     */
+    public function platformTotals(): array
+    {
+        $row = $this->db->query("
+            SELECT SUM(CASE WHEN type = 'commission' THEN amount ELSE 0 END)                     AS commissions,
+                   SUM(CASE WHEN type = 'eco_bonus' AND user_id IS NULL THEN -amount ELSE 0 END) AS bonus,
+                   SUM(CASE WHEN user_id IS NULL THEN amount ELSE 0 END)                         AS net,
+                   SUM(CASE WHEN type IN ('signup', 'free_km') THEN amount ELSE 0 END)           AS offered,
+                   SUM(CASE WHEN type = 'topup' THEN amount ELSE 0 END)                          AS topped_up
+              FROM credit_movements
+        ")->fetch(PDO::FETCH_ASSOC);
+
+        // Sur une base vide, SUM donne NULL : intval le ramène à 0.
+        return array_map('intval', $row);
+    }
+
+    /**
+     * Total par jour d'un type de mouvement. Le jour est celui du paiement,
+     * à la fin du trajet, et non celui de la réservation.
+     * EN: daily total of one movement type, by payment day.
+     *
+     * @return array<array{date: string, total: int}>
+     */
+    public function totalPerDay(string $type): array
+    {
+        $stmt = $this->db->prepare('
+            SELECT DATE(created_at) AS date, SUM(amount) AS total
+              FROM credit_movements
+             WHERE type = ?
+             GROUP BY DATE(created_at)
+             ORDER BY date
+        ');
+        $stmt->execute([$type]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     private function insert(?int $userId, string $type, int $amount, ?int $rideRequestId): void
     {
         $this->db->prepare('
