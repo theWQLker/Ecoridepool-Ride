@@ -136,6 +136,7 @@ return function (App $app) {
     // STATIC PAGES
     // =========================
     $app->get('/menu', fn($req, $res) => $container->get('view')->render($res, 'menu.twig', ['user' => $_SESSION['user'] ?? null]));
-    $app->get('/maps/route', [RideController::class, 'getRouteData']);
+    // /maps/route retirée : getRouteData n'a jamais existé (500) et aucune
+    // page n'y menait. Le tracé d'itinéraire ne fait pas partie du sujet.
     $app->get('/legal', fn($req, $res) => $container->get('view')->render($res, 'legal.twig'));
 };
