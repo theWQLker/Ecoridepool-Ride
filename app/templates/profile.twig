@@ -15,7 +15,8 @@
 			   aria-hidden car le nom complet est lu juste en dessous. #}
 			<div aria-hidden="true" class="w-24 h-24 rounded-full mx-auto shadow-md border bg-green-600 text-white text-4xl font-semibold flex items-center justify-center select-none">{{ (user.name|default('?'))|first|upper }}</div>
 			<h2 class="text-xl font-semibold">{{ user.name ?? "Guest User" }}</h2>
-			<p class="text-gray-600 text-sm">{{ user.role | capitalize }}</p>
+			{% set role_labels = {'user': 'Passager', 'driver': 'Conducteur et passager', 'employee': 'Employé', 'admin': 'Administrateur'} %}
+			<p class="text-gray-600 text-sm">{{ role_labels[user.role] }}</p>
 
 			{# Solde crédits | Credit balance #}
 			<div class="flex justify-center items-center gap-1 text-sm text-gray-700">
@@ -50,7 +51,8 @@
 					</svg>
 					<p class="text-lg font-bold">{{ rides_completed ?? "0" }}</p>
 				</div>
-				<p class="text-gray-500">Rides Completed</p>
+				{# Seulement les trajets faits comme passager : un conducteur a les deux. #}
+				<p class="text-gray-500">Trajets faits comme passager</p>
 			</div>
 		</div>
 
@@ -263,9 +265,10 @@
 		{# Liens rapides + déconnexion / Quick links + logout #}
 		<div class="mt-8 space-y-3 text-sm">
 			<a href="/legal" class="block text-green-700 font-medium hover:underline">Support</a>
-			<a href="{% if user.role == 'driver' %}/driver/dashboard{% else %}/rides{% endif %}" class="block text-green-700 font-medium hover:underline">
-				Ride History
-			</a>
+			{% if user.role == 'driver' %}
+				<a href="/driver/dashboard" class="block text-green-700 font-medium hover:underline">Mes trajets de conducteur</a>
+			{% endif %}
+			<a href="/rides" class="block text-green-700 font-medium hover:underline">Mes réservations</a>
 			<button onclick="logout()" class="w-full mt-2 bg-red-600 text-white py-2 rounded hover:bg-red-500">
 				Logout
 			</button>

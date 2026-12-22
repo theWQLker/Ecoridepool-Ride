@@ -86,7 +86,8 @@
 		<main class="flex-grow w-full px-2 sm:px-4 md:px-6 mb-24"> {% block content %}{% endblock %}
 			</main>
 
-			{# URL “My Trips” déterminée selon rôle utilisateur /  
+			{# URL “My Trips” déterminée selon rôle utilisateur. Un conducteur passe
+			       ensuite à ses réservations par trip-tabs.twig /
 			       Compute “My Trips” URL by user role #}
 			{% set myTripsUrl = '/login' %}
 			{% if user is defined %}

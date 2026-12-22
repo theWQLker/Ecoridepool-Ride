@@ -15,11 +15,17 @@
 				</a>
 			</li>
 
+			{# Un conducteur a deux listes : ses trajets et ses réservations. #}
+			{% if user.role == 'driver' %}
+				<li>
+					<a href="/driver/dashboard" class="block text-lg font-medium text-green-700 hover:underline">
+						Mes trajets de conducteur
+					</a>
+				</li>
+			{% endif %}
 			<li>
-				{# Les deux historiques existent sous ces adresses : /driver/dashboard
-				   pour le conducteur, /rides pour le passager (comme « My Trips »). #}
-				<a href="{{ user.role == 'driver' ? '/driver/dashboard' : '/rides' }}" class="block text-lg font-medium text-green-700 hover:underline">
-					Ride History
+				<a href="/rides" class="block text-lg font-medium text-green-700 hover:underline">
+					Mes réservations
 				</a>
 			</li>
 
