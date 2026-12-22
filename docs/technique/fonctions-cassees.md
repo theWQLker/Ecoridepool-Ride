@@ -105,9 +105,14 @@ de schéma (voir section 6).
 trajet, un visiteur voit « Se connecter » et « Créer un compte » au lieu d'un
 formulaire de réservation. Les deux liens portent `?redirect=/carpools/{id}`,
 conservé de l'inscription à la connexion ; une route protégée appelée sans
-session ajoute aussi la page d'origine. `login.js` n'accepte qu'un chemin de
-notre site (`/…`, jamais `//…` ni `https://…`) : sinon la page de connexion
-deviendrait un tremplin vers un site piégé (redirection ouverte).
+session ajoute aussi la page d'origine. `login.js` n'accepte qu'une page de notre
+site : sinon la page de connexion deviendrait un tremplin vers un site piégé
+(redirection ouverte). Le contrôle ne se fait pas sur le texte : le navigateur
+retire tabulations et retours à la ligne avant de lire une adresse, et
+`/<tabulation>/evil.com` (ou `/%09/evil.com`) devient `//evil.com`. Une
+première version testait le texte avec une expression régulière et laissait
+passer ce cas ; elle est remplacée par `new URL(cible, origine)` puis une
+comparaison de l'origine.
 
 **La suspension envoie l'état voulu, pas « inverser ».** Le formulaire porte un
 champ caché `suspended` à 1 ou 0. Un double clic ou un onglet resté ouvert
@@ -203,7 +208,8 @@ Après réactivation, le même compte se connecte et `/rides` répond 200.
 | « Créer un compte » → inscription passager | 201, puis `/login?redirect=/carpools/16` |
 | connexion | retour sur `/carpools/16`, formulaire de réservation affiché |
 | réservation, confirmation acceptée | « Successfully joined. 5 credits deducted » ; en base : 15 crédits, 1 réservation, places 0 → 1 |
-| `?redirect=//evil.example/x`, `https://evil.example`, `/\evil.example` | connexion puis `/`, jamais l'autre site ; `?redirect=/rides` : `/rides` |
+| `?redirect=` valant `//evil.com`, `/\evil.com`, `/%09/evil.com`, `/<tabulation>/evil.com`, `https://evil.com`, `javascript:alert(1)` | connexion puis `/`, jamais l'autre site ; `?redirect=/carpools/11` : `/carpools/11` |
+| ancien test par expression régulière contre `/%09/evil.com` | accepté, résolu par le navigateur en `http://evil.com/` : d'où la correction |
 | erreurs JavaScript pendant le parcours | aucune |
 
 ## 5. Le point de sécurité
@@ -224,6 +230,15 @@ la laisser en attente.
 
 - `updateUser` ne valide pas le rôle reçu, et la promotion en conducteur ne
   demande pas de véhicule : `feature/validation`.
+- Le middleware global relit le compte en base à chaque requête d'un
+  utilisateur connecté, pages publiques comprises. Si MySQL tombe, l'accueil
+  d'un utilisateur connecté répond 500 au lieu de se dégrader ; un visiteur
+  n'est pas touché. Acceptable pour la démo, à revoir si la disponibilité
+  devient une exigence.
+- L'adresse de contact du message de suspension est `contact@ecoride.com`,
+  celle déjà affichée par `legal.twig` et l'en-tête. Ce domaine n'appartient
+  pas au projet : un mail envoyé n'arrive pas. À remplacer partout par une
+  adresse réelle avant une mise en service.
 - La connexion distingue encore « compte inconnu » (404) et « mauvais mot de
   passe » (401) : énumération de comptes, `feature/validation`.
 - Motif de suspension enregistré et montré au compte : une colonne de plus dans
