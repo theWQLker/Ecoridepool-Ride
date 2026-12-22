@@ -43,5 +43,13 @@ if ! tail -n 1 "$FICHIER.partiel" | grep -q '^-- Dump completed'; then
   echo "Sauvegarde incomplète : $FICHIER.partiel" >&2
   exit 1
 fi
+# Une base vide donne un fichier complet mais sans rien dedans : on se croirait
+# protégé. Le plus souvent, c'est DB_NAME qui désigne la mauvaise base.
+TABLES=$(grep -c '^CREATE TABLE' "$FICHIER.partiel" || true)
+if [ "$TABLES" -eq 0 ]; then
+  rm -f "$FICHIER.partiel"
+  echo "La base $DB_NAME ne contient aucune table : rien à sauvegarder." >&2
+  exit 1
+fi
 mv "$FICHIER.partiel" "$FICHIER"
-echo "Sauvegarde écrite : $FICHIER ($(grep -c '^CREATE TABLE' "$FICHIER") tables)"
+echo "Sauvegarde écrite : $FICHIER ($TABLES tables)"
