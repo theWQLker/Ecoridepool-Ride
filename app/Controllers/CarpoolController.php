@@ -7,7 +7,10 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use PDO;
 use Slim\Views\Twig;
+use App\Models\Carpool;
+use App\Services\CarpoolService;
 use App\Services\PrefsService;
+use App\Services\Refusal;
 
 class CarpoolController
 {
@@ -19,6 +22,12 @@ class CarpoolController
 
     /** @var PrefsService  Préférences Mongo (lazy) • Mongo prefs (lazy) */
     protected PrefsService $prefs;
+
+    /** Lecture des trajets • Carpool reads */
+    private Carpool $carpools;
+
+    /** Règles et écritures • Rules and writes */
+    private CarpoolService $service;
 
     /*--------------------------------------------------------------------
       __construct()
@@ -32,6 +41,8 @@ class CarpoolController
         $this->view  = $container->get('view');
         $this->db    = $container->get('db');
         $this->prefs = $container->get('prefs');
+        $this->carpools = new Carpool($this->db);
+        $this->service  = new CarpoolService($this->db);
     }
 
     /*--------------------------------------------------------------------
@@ -41,61 +52,18 @@ class CarpoolController
     --------------------------------------------------------------------*/
     public function listAvailable(Request $request, Response $response): Response
     {
-        // --- 1. Récupère les filtres GET • Fetch query filters -----------
-        $params   = $request->getQueryParams();
-        $pickup   = $params['pickup']    ?? null;
-        $dropoff  = $params['dropoff']   ?? null;
-        $minSeats = $params['min_seats'] ?? null;
-        $energy   = $params['energy']    ?? null;
-        $eco      = $params['eco']       ?? null;
-
-        // --- 2. Requête de base (trajets à venir + places libres) -------
-        $sql = "
-            SELECT c.*, u.name AS driver_name, v.energy_type
-            FROM carpools c
-            JOIN users    u ON c.driver_id  = u.id
-            JOIN vehicles v ON c.vehicle_id = v.id
-            WHERE c.status = 'upcoming'
-              AND (c.total_seats - c.occupied_seats) > 0
-        ";
-
-        // --- 3. Ajoute conditions dynamiques selon filtres --------------
-        $conditions = [];
-        $values     = [];
-
-        if ($pickup) {
-            $conditions[] = 'c.pickup_location LIKE ?';   // FR : filtre départ • EN : pickup filter
-            $values[]     = "%$pickup%";
-        }
-        if ($dropoff) {
-            $conditions[] = 'c.dropoff_location LIKE ?';  // filtre destination
-            $values[]     = "%$dropoff%";
-        }
-        if ($minSeats) {
-            $conditions[] = '(c.total_seats - c.occupied_seats) >= ?'; // places min
-            $values[]     = (int)$minSeats;
-        }
-        if ($energy) {
-            $conditions[] = 'v.energy_type = ?';          // type énergie
-            $values[]     = $energy;
-        }
-        if ($eco === '1') {
-            $conditions[] = "(v.energy_type IN ('electric','hybrid'))"; // option éco
-        }
-
-        if ($conditions) {
-            $sql .= ' AND ' . implode(' AND ', $conditions);
-        }
-        $sql .= ' ORDER BY c.departure_time ASC';
-
-        // --- 4. Exécute la requête et rend la vue -----------------------
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($values);
-        $carpools = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $params  = $request->getQueryParams();
+        $filters = [
+            'pickup'   => $params['pickup']    ?? null,
+            'dropoff'  => $params['dropoff']   ?? null,
+            'minSeats' => $params['min_seats'] ?? null,
+            'energy'   => $params['energy']    ?? null,
+            'eco'      => $params['eco']       ?? null,
+        ];
 
         return $this->view->render($response, 'carpool-list.twig', [
-            'carpools' => $carpools,
-            'filters'  => compact('pickup', 'dropoff', 'minSeats', 'energy', 'eco'),
+            'carpools' => $this->carpools->search($filters),
+            'filters'  => $filters,
         ]);
     }
 
@@ -106,217 +74,46 @@ class CarpoolController
     --------------------------------------------------------------------*/
     public function viewDetail(Request $request, Response $response, array $args): Response
     {
-        $carpoolId = (int)$args['id'];
-
-        // Chargement trajet + véhicule + conducteur
-        $stmt = $this->db->prepare("
-            SELECT c.*, u.name AS driver_name, u.driver_rating,
-                   v.make, v.model, v.energy_type
-            FROM carpools c
-            JOIN users    u ON c.driver_id  = u.id
-            JOIN vehicles v ON c.vehicle_id = v.id
-            WHERE c.id = ?
-        ");
-        $stmt->execute([$carpoolId]);
-        $carpool = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$carpool) {
-            $response->getBody()->write("Carpool not found.");
-            return $response->withStatus(404);
-        }
-
-        // Préférences conducteur stockées dans Mongo (lazy, dégradation douce)
-        // FR : Si Atlas est injoignable, le détail du trajet (MySQL) se rend
-        //      quand même ; seules les préférences disparaissent.
-        // EN : If Atlas is unreachable, the (MySQL) trip detail still renders;
-        //      only the preferences degrade.
-        $driverId         = (int)$carpool['driver_id'];
-        $preferences      = $this->prefs->getPreferences($driverId);
-        $prefsUnavailable = $this->prefs->isUnavailable();
-
-        return $this->view->render($response, 'carpool-detail.twig', [
-            'carpool'           => $carpool,
-            'preferences'       => $preferences,
-            'prefs_unavailable' => $prefsUnavailable,
-        ]);
+        return $this->renderDetail($response, (int) $args['id']);
     }
 
-    /*--------------------------------------------------------------------
-      joinCarpool()
-      FR : Passager réserve des places, débit crédits, maj sièges
-      EN : Passenger books seats, debits credits, updates seats
-    --------------------------------------------------------------------*/
+    /**
+     * Un passager réserve des places.
+     *
+     * Le contrôleur lit la demande et montre le résultat ; les règles, les
+     * verrous et les écritures sont dans CarpoolService::book.
+     *
+     * EN: a passenger books seats. All rules live in CarpoolService::book.
+     */
     public function joinCarpool(Request $request, Response $response, array $args): Response
     {
-        /* --- Session & contexte utilisateur ---------------------------
-           FR : On s’assure que la session existe puis on récupère
-                l’identifiant et le rôle de l’utilisateur courant.
-           EN : Ensure session started, fetch current user id / role.
-        ----------------------------------------------------------------*/
-        if (session_status() === PHP_SESSION_NONE) session_start();
-        $carpoolId      = (int)$args['id'];
-        $user           = $_SESSION['user'] ?? null;
-        $userId         = $user['id']   ?? null;
-        $role           = $user['role'] ?? null;
+        $carpoolId = (int) $args['id'];
+        $data      = (array) $request->getParsedBody();
 
-        // Redirection si non connecté • Redirect if not logged in
-        if (!$userId) {
-            return $response
-                ->withHeader('Location', "/register?redirect=/carpools/{$carpoolId}")
-                ->withStatus(302);
-        }
-        // Un conducteur ne peut pas se joindre à son propre trajet
-        if ($role === 'driver') {
-            return $this->reloadCarpoolWithMessage(
-                $response,
-                $carpoolId,
-                "Drivers cannot join carpools."
-            );
+        // La session existe : la route exige un compte connecté et actif.
+        // Le rôle y est relu en base à chaque requête (RoleMiddleware).
+        if ($_SESSION['user']['role'] !== 'user') {
+            return $this->renderDetail($response, $carpoolId, 'Seul un compte passager peut réserver.')
+                ->withStatus(403);
         }
 
-        /* --- Lecture des données formulaire ---------------------------
-           FR : Nombre de places demandées, coût et commission par place
-           EN : Seats requested, seat cost, platform commission
-        ----------------------------------------------------------------*/
-        $data           = $request->getParsedBody();
-        $requestedSeats = max(1, (int)($data['passenger_count'] ?? 1));
-        $costPerSeat    = 5;
-        $commissionPerSeat = 2;
+        // Pas de (int) direct : « 2abc » deviendrait 2 et serait débité. Ici,
+        // tout ce qui n'est pas un entier donne 0, que la règle refuse.
+        $seats = (int) filter_var($data['passenger_count'] ?? 1, FILTER_VALIDATE_INT);
 
-        $totalCost   = $requestedSeats * $costPerSeat;      // prix total
-        $commission  = $requestedSeats * $commissionPerSeat; // part plateforme
-        // (le net conducteur sera versé lors de la complétion)
-
-        /* --- Chargement du covoiturage ------------------------------- */
-        $stmt = $this->db->prepare("SELECT * FROM carpools WHERE id = ?");
-        $stmt->execute([$carpoolId]);
-        $carpool = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$carpool) {
-            $response->getBody()->write("Carpool not found.");
-            return $response->withStatus(404);
-        }
-
-        /* --- Vérification des places disponibles --------------------- */
-        $availableSeats = $carpool['total_seats'] - $carpool['occupied_seats'];
-        if ($requestedSeats > $availableSeats) {
-            return $this->reloadCarpoolWithMessage(
-                $response,
-                $carpoolId,
-                "Not enough available seats. Only {$availableSeats} left."
-            );
-        }
-
-        /* --- Vérification des crédits passager ----------------------- */
-        $stmt = $this->db->prepare("SELECT credits FROM users WHERE id = ?");
-        $stmt->execute([$userId]);
-        $userCredits = $stmt->fetchColumn();
-        if ($userCredits === false || $userCredits < $totalCost) {
-            return $this->reloadCarpoolWithMessage(
-                $response,
-                $carpoolId,
-                "You need {$totalCost} credits to join. You have " . ($userCredits ?? 0) . "."
-            );
-        }
-
-        /* --- Prévention des doubles réservations --------------------- */
-        $stmt = $this->db->prepare("
-            SELECT id FROM ride_requests
-            WHERE passenger_id = ? AND carpool_id = ?
-        ");
-        $stmt->execute([$userId, $carpoolId]);
-        if ($stmt->fetch()) {
-            return $this->reloadCarpoolWithMessage(
-                $response,
-                $carpoolId,
-                "You have already joined this ride."
-            );
-        }
-
-        // La base peut refuser l'une des trois écritures : réservation déjà
-        // faite, plus de place, solde insuffisant. Les contrôles ci-dessus ont
-        // déjà répondu dans le cas normal ; ici, une autre requête est passée
-        // entre le contrôle et l'écriture.
-        // EN: the database may refuse any of the three writes when another
-        // request got in between the checks above and the write.
-        $reservationId = null;
-        $placesPrises  = false;
         try {
-            /* --- INSERT réservation + commission ------------------------- */
-            $this->db->prepare("
-                INSERT INTO ride_requests
-                   (passenger_id, driver_id, carpool_id,
-                    pickup_location, dropoff_location,
-                    passenger_count, status, created_at, commission)
-                VALUES (?, ?, ?, ?, ?, ?, 'accepted', NOW(), ?)
-            ")->execute([
-                $userId,
-                $carpool['driver_id'],
-                $carpoolId,
-                $carpool['pickup_location'],
-                $carpool['dropoff_location'],
-                $requestedSeats,
-                $commission
-            ]);
-            $reservationId = (int)$this->db->lastInsertId();
-
-            /* ---------------------------------------------------------------
-               FR : Incrémente le nombre de sièges occupés
-               EN : Increment occupied seat count
-            --------------------------------------------------------------- */
-            $this->db->prepare("
-                UPDATE carpools
-                   SET occupied_seats = occupied_seats + ?
-                 WHERE id = ?
-            ")->execute([$requestedSeats, $carpoolId]);
-            $placesPrises = true;
-
-            /* ---------------------------------------------------------------
-               FR : Débite le passager du montant total
-               EN : Debit passenger’s credits
-            --------------------------------------------------------------- */
-            $this->db->prepare("
-                UPDATE users
-                   SET credits = credits - ?
-                 WHERE id = ?
-            ")->execute([$totalCost, $userId]);
-        } catch (\PDOException $e) {
-            // On défait ce qui est déjà écrit, sinon il resterait une
-            // réservation non payée. À remplacer par une transaction quand la
-            // réservation passera dans la couche modèle.
-            if ($placesPrises) {
-                $this->db->prepare("UPDATE carpools SET occupied_seats = occupied_seats - ? WHERE id = ?")
-                    ->execute([$requestedSeats, $carpoolId]);
-            }
-            if ($reservationId !== null) {
-                $this->db->prepare("DELETE FROM ride_requests WHERE id = ?")->execute([$reservationId]);
-            }
-
-            error_log('joinCarpool : ' . $e->getMessage());
-
-            // 1062 : unicité ; 3819 : CHECK ; 1690 et 1264 : nombre négatif
-            // dans une colonne UNSIGNED. Le reste est une vraie panne.
-            $message = match ($e->errorInfo[1] ?? null) {
-                1062       => "Vous avez déjà réservé ce trajet.",
-                3819       => "Réservation impossible : il n'y a plus assez de places.",
-                1690, 1264 => "Réservation impossible : votre solde est insuffisant.",
-                default    => null,
-            };
-            if ($message === null) {
-                throw $e;
-            }
-
-            return $this->reloadCarpoolWithMessage($response, $carpoolId, $message)->withStatus(409);
+            $booking = $this->service->book($carpoolId, (int) $_SESSION['user']['id'], $seats);
+        } catch (Refusal $refusal) {
+            return $this->renderDetail($response, $carpoolId, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
         }
 
-        // Retourne la page détail avec message de succès
-        return $this->reloadCarpoolWithMessage(
+        return $this->renderDetail(
             $response,
             $carpoolId,
-            "Successfully joined. {$totalCost} credits deducted (platform cut: {$commission})."
+            "Réservation confirmée : {$booking['cost']} crédits débités, dont {$booking['commission']} de commission."
         );
     }
-
-
 
     /* ------------------------------------------------------------------
        startCarpool()
@@ -378,7 +175,7 @@ class CarpoolController
         // Avant tout message sur le statut : l'état du trajet d'un autre
         // conducteur ne regarde pas celui qui demande.
         if (!$this->estAuConducteurConnecte($carpool)) {
-            return $this->reloadCarpoolWithMessage(
+            return $this->renderDetail(
                 $response,
                 $carpoolId,
                 "Action refusée : ce trajet appartient à un autre conducteur."
@@ -386,7 +183,7 @@ class CarpoolController
         }
 
         if ($statutAttendu === 'upcoming' && $carpool['status'] === 'upcoming' && (int)$carpool['occupied_seats'] === 0) {
-            return $this->reloadCarpoolWithMessage(
+            return $this->renderDetail(
                 $response,
                 $carpoolId,
                 "Impossible de démarrer : aucun passager n'a réservé ce trajet."
@@ -406,7 +203,7 @@ class CarpoolController
 
         // 409 Conflict : la demande est correcte et vient du bon conducteur,
         // c'est l'état actuel du trajet qui s'y oppose.
-        return $this->reloadCarpoolWithMessage(
+        return $this->renderDetail(
             $response,
             $carpoolId,
             "Impossible de {$action} : {$raison}"
@@ -601,39 +398,28 @@ class CarpoolController
         return $response->withHeader('Location', '/carpools')->withStatus(302);
     }
 
-    /* ------------------------------------------------------------------
-          reloadCarpoolWithMessage()
-          FR : Helper – recharge la page détail avec un message flash
-          EN : Helper – re-render carpool detail with flash message
-       ------------------------------------------------------------------ */
-    private function reloadCarpoolWithMessage(Response $response, int $carpoolId, string $joinMessage): Response
+    /**
+     * Page de détail d'un trajet, avec un message éventuel.
+     * EN: carpool detail page, with an optional message.
+     */
+    private function renderDetail(Response $response, int $carpoolId, ?string $message = null): Response
     {
-        // Re-charge les infos trajet + véhicule + conducteur
-        $stmt = $this->db->prepare("
-               SELECT c.*, u.name AS driver_name, u.driver_rating,
-                      v.make, v.model, v.energy_type
-               FROM carpools c
-               JOIN users    u ON c.driver_id  = u.id
-               JOIN vehicles v ON c.vehicle_id = v.id
-               WHERE c.id = ?
-           ");
-        $stmt->execute([$carpoolId]);
-        $carpool = $stmt->fetch(PDO::FETCH_ASSOC);
+        $carpool = $this->carpools->findWithDetails($carpoolId);
 
-        // Préférences conducteur (Mongo, lazy, dégradation douce)
-        $preferences      = null;
-        $prefsUnavailable = false;
-        if ($carpool) {
-            $preferences      = $this->prefs->getPreferences((int)$carpool['driver_id']);
-            $prefsUnavailable = $this->prefs->isUnavailable();
+        if ($carpool === null) {
+            $response->getBody()->write("Ce trajet n'existe pas.");
+            return $response->withStatus(404);
         }
 
-        // Rend la vue détail avec le message
+        // Préférences du conducteur (MongoDB) : si la base est injoignable, le
+        // trajet s'affiche quand même, sans elles.
+        $preferences = $this->prefs->getPreferences((int) $carpool['driver_id']);
+
         return $this->view->render($response, 'carpool-detail.twig', [
             'carpool'           => $carpool,
             'preferences'       => $preferences,
-            'prefs_unavailable' => $prefsUnavailable,
-            'join_message'      => $joinMessage,
+            'prefs_unavailable' => $this->prefs->isUnavailable(),
+            'join_message'      => $message,
         ]);
     }
 }
