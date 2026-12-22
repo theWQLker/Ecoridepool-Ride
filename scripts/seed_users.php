@@ -11,6 +11,10 @@
  * (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASS, DB_SSL), lues par
  * App\Services\Database : un seul endroit décide comment on se connecte,
  * et aucun identifiant de base n'est écrit dans ce fichier.
+ *
+ * EN: seeds the 16 demo accounts. Run from the repository root after
+ * `composer install`. The connection uses the same environment variables as
+ * the application, through App\Services\Database: no credentials here.
  */
 
 require __DIR__ . '/../vendor/autoload.php';

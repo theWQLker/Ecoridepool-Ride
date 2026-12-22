@@ -21,6 +21,9 @@ error_reporting(E_ALL);
 $enHttps = ($_SERVER['HTTPS'] ?? '') === 'on'
     || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 // Mode strict : PHP refuse un identifiant de session qu'il n'a pas créé lui-même.
+// EN: hardened session cookie, set before session_start: HttpOnly (no script
+//   access), SameSite=Lax (not sent on cross-site POST), Secure behind HTTPS,
+//   and strict mode (PHP rejects session ids it did not create).
 ini_set('session.use_strict_mode', '1');
 session_set_cookie_params([
     'lifetime' => 0,
@@ -117,6 +120,10 @@ $container->get('view')->addExtension(new \App\Twig\CsrfExtension($csrf));
 // Slim exécute en premier le dernier middleware ajouté. La Guard est
 // ajoutée AVANT le parseur de corps pour s'exécuter APRÈS lui : elle doit
 // trouver le jeton dans un corps déjà décodé (formulaire ou JSON).
+// EN: every POST, PUT, DELETE or PATCH must carry the session's CSRF token
+//   (hidden form field, or csrf_name / csrf_value headers for fetch), or the
+//   Guard answers 400. Slim runs the last added middleware first, so the
+//   Guard is added before the body parser in order to run after it.
 $app->add($csrf);
 // Parse JSON, form data, etc.
 $app->addBodyParsingMiddleware();

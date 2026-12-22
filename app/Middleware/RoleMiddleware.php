@@ -20,6 +20,12 @@ use Slim\Psr7\Response as SlimResponse;
  *
  * Trajet : pas de session → 302 /login ; compte absent ou suspendu en base
  * → session détruite, 302 /login ; rôle hors liste → 403 ; sinon on passe.
+ *
+ * EN: put on a route group, it decides once, before any controller, whether
+ * the request may enter. The role and suspension are re-read from the
+ * database on every request, so a demoted or suspended account loses access
+ * at once. No session → 302 /login; missing or suspended account → session
+ * destroyed, 302 /login; role not in the list → 403.
  */
 class RoleMiddleware implements MiddlewareInterface
 {
@@ -93,6 +99,7 @@ class RoleMiddleware implements MiddlewareInterface
         // Chaque rôle a exactement les droits que la spécification lui donne :
         // aucun rôle « passe-partout ». true = comparaison stricte (type ET
         // valeur, comme ===) : sans lui, PHP convertirait avant de comparer.
+        // EN: strict comparison, no type juggling; no role is a master key.
         return in_array($role, $this->rolesAutorises, true);
     }
 
