@@ -125,8 +125,8 @@ Le même essai échoue sur l'ancien code : il détecte bien la course.
 **Réserve.** Les dumps de `data/data2/22253/` n'ont pas la colonne
 `ride_requests.completed_at`, que la clôture écrivait déjà avant cette tranche.
 Sur une base créée depuis le dépôt, clôturer répond donc 500 et rien n'est payé.
-Je l'ai ajoutée dans la base d'essai seulement ; elle revient à
-`feature/bdd-schema`. Les essais portent sur MySQL 8, pas sur TiDB. D'après sa
+Je l'avais ajoutée dans la base d'essai seulement. Depuis, elle fait partie de
+[`database/schema.sql`](bdd-schema.md) et la clôture fonctionne sur un clone neuf. Les essais portent sur MySQL 8, pas sur TiDB. D'après sa
 documentation, TiDB relit aussi la dernière version validée dans un `UPDATE` en
 mode pessimiste, qui est le mode par défaut des clusters neufs.
 
