@@ -148,6 +148,24 @@ l'application). Vérification en lecture seule dans TiDB (`password_verify`
 contre les hashes) : les deux admins répondaient au mot de passe publié ; leur
 mot de passe a été changé, hors du dépôt. Le README publie passager et
 conducteur ; employé et admin sont donnés au jury dans le dossier projet.
+Le mot de passe d'`employee1`, que personne ne connaissait, a été remplacé de
+la même façon.
+
+**Certificat des bases.** Le TLS chiffrait, mais ne vérifiait pas le
+certificat : `PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` était à `false` côté MySQL,
+`tlsInsecure` à `true` côté Mongo. Chiffrer sans vérifier, c'est parler en
+secret à quelqu'un dont on ne connaît pas l'identité : un serveur intercalé
+aurait reçu les identifiants des bases. Les deux vérifications sont activées,
+contre le bundle CA du système (présent dans l'image Docker). Sans CA lisible,
+la connexion échoue : fermé par défaut.
+
+**`innerHTML`.** Les deux seuls usages (`driver-history.js`, `ride-history.js`)
+inséraient des données du serveur sans échappement. Aucun gabarit ne chargeait
+ces scripts : ils sont supprimés plutôt que corrigés. Le reste de l'affichage
+passe par Twig, dont l'échappement automatique est actif (aucun `|raw`).
+
+**Commentaires.** Chaque commentaire clé de la tranche garde son texte
+français et reçoit un résumé anglais (CP4, CP7).
 
 ## 4. Comment on a vérifié
 
@@ -184,6 +202,9 @@ Guard) :
 | `GET /rides` anonyme | aucun avertissement PHP affiché |
 | cookie derrière HTTPS | `secure; HttpOnly; SameSite=Lax` |
 | identifiant de session avant et après connexion | différent |
+| MySQL au certificat auto-signé, `DB_SSL=1` : ancien code | connexion acceptée |
+| même serveur : nouveau code | `[2002] Cannot connect to MySQL using SSL` |
+| `innerHTML` dans `public/` et `app/templates/` | 0 occurrence |
 | `GET /logout` ; `POST /logout` avec jeton | 405 ; 200 |
 | en-têtes | `Server: Apache`, plus de `X-Powered-By` |
 
@@ -202,6 +223,12 @@ La quatrième, **depuis quel état ?**, est une autre tranche.
 
 ## 6. Ce qui reste, hors de cette tranche
 
+- **À faire avant la fusion** : lancer le contrôle TLS contre TiDB et Atlas
+  (un `SELECT 1` et un `ping`, lecture seule). Le certificat auto-signé prouve
+  que la vérification refuse ; seules les vraies bases prouvent qu'elle accepte.
+  Si l'une échoue, la fusion casserait la connexion de Render.
+- Liens du menu vers `/ride-history` et `/driver/ride-history` : aucune route,
+  donc 404 : `feature/nettoyage`.
 - Transitions de statut (`resolve` seulement depuis `disputed`, démarrage
   seulement depuis `upcoming`, double paiement) : `feature/cycle-de-vie-trajet`.
 - Messages SQL bruts des autres contrôleurs, faux avis (`target_id` du
