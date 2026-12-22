@@ -18,6 +18,20 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Utilisateur copié dans localStorage à la connexion
+
+- **Date** : 2026-12-22
+- **Source** : OWASP HTML5 Security Cheat Sheet, section Local Storage —
+  https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#local-storage
+- **Impact EcoRide** : `public/js/login.js` écrivait `id`, nom, email et rôle
+  dans `localStorage`. Tout script de la page peut lire ce stockage, qui ne
+  suit ni la suspension ni la fin de la session. Aucun script ne le relisait :
+  la copie ne servait à rien. Vérifié dans le navigateur : la clé `user`
+  existait après connexion.
+- **Correction** : la copie est supprimée (48c6fed) ; le vidage à la
+  déconnexion reste, pour effacer les copies déjà présentes. Test : après
+  connexion, `localStorage.getItem('user')` vaut `null`.
+
 ## 2026-12-22 — GET /rides sans contrôle de connexion
 
 - **Date** : 2026-12-22
