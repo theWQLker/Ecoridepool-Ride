@@ -1,0 +1,132 @@
+-- EcoRidePool : contrôles de cohérence. Lecture seule, sans effet sur la base.
+--
+-- Chaque ligne compte des anomalies : 0 partout = base cohérente. À lancer
+-- après le chargement des données, après une restauration, et en ligne.
+--
+-- Pourquoi en plus des contraintes : une contrainte ne regarde qu'une ligne.
+-- « Le solde est la somme des mouvements » compare deux tables. Et TiDB ignore
+-- les CHECK tant que tidb_enable_check_constraint vaut OFF : la deuxième
+-- partie refait donc ces contrôles par une simple lecture.
+--
+-- EN: read-only consistency checks. Every row counts anomalies, 0 is expected.
+
+SET NAMES utf8mb4;
+
+-- ── 1. Règles entre plusieurs lignes ou plusieurs tables ───────────────────
+SELECT 'solde différent de la somme des mouvements' AS controle, COUNT(*) AS anomalies
+  FROM (SELECT u.id
+          FROM users u LEFT JOIN credit_movements m ON m.user_id = u.id
+         GROUP BY u.id, u.credits
+        HAVING u.credits <> COALESCE(SUM(m.amount), 0)) t
+UNION ALL
+SELECT 'solde passé sous zéro dans l''historique', COUNT(*)
+  FROM (SELECT SUM(amount) OVER (PARTITION BY user_id ORDER BY created_at, id) AS solde
+          FROM credit_movements WHERE user_id IS NOT NULL) t
+ WHERE solde < 0
+UNION ALL
+SELECT 'places occupées différentes des réservations actives', COUNT(*)
+  FROM (SELECT c.id
+          FROM carpools c
+          LEFT JOIN ride_requests r ON r.carpool_id = c.id AND r.status <> 'canceled'
+         GROUP BY c.id, c.occupied_seats
+        HAVING c.occupied_seats <> COALESCE(SUM(r.passenger_count), 0)) t
+UNION ALL
+SELECT 'réservation close mal équilibrée (mouvements différents de 0)', COUNT(*)
+  FROM (SELECT r.id
+          FROM ride_requests r LEFT JOIN credit_movements m ON m.ride_request_id = r.id
+         WHERE r.status <> 'accepted'
+         GROUP BY r.id
+        HAVING COALESCE(SUM(m.amount), 0) <> 0 OR COUNT(m.id) = 0) t
+UNION ALL
+SELECT 'réservation en cours sans son débit', COUNT(*)
+  FROM (SELECT r.id
+          FROM ride_requests r LEFT JOIN credit_movements m ON m.ride_request_id = r.id
+         WHERE r.status = 'accepted'
+         GROUP BY r.id, r.passenger_count, r.price_per_seat
+        HAVING COALESCE(SUM(m.amount), 0) + r.passenger_count * r.price_per_seat <> 0) t
+UNION ALL
+SELECT 'commission différente de 2 crédits par place', COUNT(*)
+  FROM ride_requests WHERE commission <> passenger_count * 2
+UNION ALL
+SELECT 'prix au-dessus du prix conseillé', COUNT(*)
+  FROM carpools
+ WHERE distance_km IS NOT NULL AND price_per_seat > GREATEST(5, CEIL(distance_km / 20))
+UNION ALL
+SELECT 'réservation dont le conducteur ou le trajet recopié diffère', COUNT(*)
+  FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
+ WHERE r.driver_id <> c.driver_id
+    OR r.pickup_location <> c.pickup_location
+    OR r.dropoff_location <> c.dropoff_location
+UNION ALL
+SELECT 'trajet avec le véhicule d''un autre conducteur', COUNT(*)
+  FROM carpools c JOIN vehicles v ON v.id = c.vehicle_id
+ WHERE v.driver_id <> c.driver_id
+UNION ALL
+SELECT 'trajet publié par un compte non conducteur', COUNT(*)
+  FROM carpools c JOIN users u ON u.id = c.driver_id
+ WHERE u.role <> 'driver'
+UNION ALL
+SELECT 'avis dont l''auteur ou la cible ne vient pas de la réservation', COUNT(*)
+  FROM ride_reviews a JOIN ride_requests r ON r.id = a.ride_request_id
+ WHERE a.reviewer_id <> r.passenger_id OR a.target_id <> r.driver_id
+UNION ALL
+SELECT 'réservation terminée sans date, ou date sans fin de trajet', COUNT(*)
+  FROM ride_requests
+ WHERE (status IN ('completed', 'disputed')) <> (completed_at IS NOT NULL);
+
+-- ── 2. Ce que garantissent les contraintes (utile si TiDB les ignore) ──────
+SELECT 'lien vers une ligne absente' AS controle,
+       (SELECT COUNT(*) FROM vehicles v LEFT JOIN users u ON u.id = v.driver_id WHERE u.id IS NULL)
+     + (SELECT COUNT(*) FROM carpools c LEFT JOIN users u ON u.id = c.driver_id
+                                        LEFT JOIN vehicles v ON v.id = c.vehicle_id
+         WHERE u.id IS NULL OR v.id IS NULL)
+     + (SELECT COUNT(*) FROM ride_requests r LEFT JOIN users p ON p.id = r.passenger_id
+                                             LEFT JOIN users d ON d.id = r.driver_id
+                                             LEFT JOIN carpools c ON c.id = r.carpool_id
+         WHERE p.id IS NULL OR d.id IS NULL OR c.id IS NULL)
+     + (SELECT COUNT(*) FROM ride_reviews a LEFT JOIN ride_requests r ON r.id = a.ride_request_id
+                                            LEFT JOIN users u ON u.id = a.reviewer_id
+                                            LEFT JOIN users t ON t.id = a.target_id
+         WHERE r.id IS NULL OR u.id IS NULL OR t.id IS NULL)
+     + (SELECT COUNT(*) FROM credit_movements m LEFT JOIN users u ON u.id = m.user_id
+                                                LEFT JOIN ride_requests r ON r.id = m.ride_request_id
+         WHERE (m.user_id IS NOT NULL AND u.id IS NULL)
+            OR (m.ride_request_id IS NOT NULL AND r.id IS NULL)) AS anomalies
+UNION ALL
+SELECT 'places ou prix d''un trajet hors limites', COUNT(*)
+  FROM carpools
+ WHERE occupied_seats > total_seats OR total_seats NOT BETWEEN 1 AND 8
+    OR price_per_seat < 5 OR distance_km = 0 OR duration_min = 0
+UNION ALL
+SELECT 'places ou prix d''une réservation hors limites', COUNT(*)
+  FROM ride_requests WHERE passenger_count NOT BETWEEN 1 AND 8 OR price_per_seat < 5
+UNION ALL
+SELECT 'véhicule avec un nombre de places hors limites', COUNT(*)
+  FROM vehicles WHERE seats NOT BETWEEN 1 AND 8
+UNION ALL
+SELECT 'note hors de 1 à 5', (SELECT COUNT(*) FROM ride_reviews WHERE rating NOT BETWEEN 1 AND 5)
+                           + (SELECT COUNT(*) FROM users WHERE driver_rating NOT BETWEEN 1 AND 5)
+UNION ALL
+SELECT 'mouvement de signe, de titulaire ou de lien incorrect', COUNT(*)
+  FROM credit_movements
+ WHERE NOT ((type = 'booking' AND amount < 0)
+         OR (type = 'eco_bonus' AND user_id IS NOT NULL AND amount > 0)
+         OR (type = 'eco_bonus' AND user_id IS NULL AND amount < 0)
+         OR (type NOT IN ('booking', 'eco_bonus') AND amount > 0))
+    OR (type <> 'eco_bonus' AND (type = 'commission') <> (user_id IS NULL))
+    OR (type IN ('signup', 'free_km', 'topup')) <> (ride_request_id IS NULL);
+
+-- ── 3. Les totaux de la plateforme, pour lecture ───────────────────────────
+-- Les crédits distribués ou rechargés sont soit sur un compte, soit chez la
+-- plateforme, soit retenus sur une réservation en cours. Reste = 0.
+SELECT SUM(CASE WHEN type = 'commission' THEN amount ELSE 0 END)                       AS commissions,
+       SUM(CASE WHEN type = 'eco_bonus' AND user_id IS NULL THEN -amount ELSE 0 END)   AS bonus_rendus,
+       SUM(CASE WHEN user_id IS NULL THEN amount ELSE 0 END)                           AS resultat_net,
+       SUM(CASE WHEN type IN ('signup', 'free_km') THEN amount ELSE 0 END)             AS credits_offerts,
+       SUM(CASE WHEN type = 'topup' THEN amount ELSE 0 END)                            AS credits_recharges,
+       SUM(CASE WHEN type IN ('signup', 'free_km', 'topup') THEN amount ELSE 0 END)
+         - (SELECT COALESCE(SUM(credits), 0) FROM users)
+         - SUM(CASE WHEN user_id IS NULL THEN amount ELSE 0 END)
+         - (SELECT COALESCE(SUM(passenger_count * price_per_seat), 0)
+              FROM ride_requests WHERE status = 'accepted')                            AS reste
+  FROM credit_movements;
