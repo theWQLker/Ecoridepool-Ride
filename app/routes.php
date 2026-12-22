@@ -101,6 +101,8 @@ return function (App $app) {
         $group->get('/dashboard', [RideController::class, 'getDriverRideHistory']);
         $group->get('/carpools/create', CarpoolController::class . ':createForm');
         $group->post('/carpools', CarpoolController::class . ':storeCarpool');
+        $group->get('/carpools/{id}/edit', [CarpoolController::class, 'editForm']);
+        $group->post('/carpools/{id}/edit', [CarpoolController::class, 'updateCarpool']);
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
         $group->post('/carpools/{id}/cancel', [CarpoolController::class, 'cancelCarpool']);

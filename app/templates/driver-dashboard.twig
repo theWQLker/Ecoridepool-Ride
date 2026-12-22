@@ -65,6 +65,11 @@
 										Démarrer le trajet
 									</button>
 								</form>
+								{% if carpool.occupied_seats == 0 %}
+									<a href="/driver/carpools/{{ carpool.id }}/edit" class="block w-full text-center bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm px-4 py-2 rounded">
+										Modifier le trajet
+									</a>
+								{% endif %}
 								<form method="POST" action="/driver/carpools/{{ carpool.id }}/cancel" onsubmit="return confirm('Annuler ce trajet ? Tous les passagers seront remboursés.')">{% include 'partials/csrf.twig' %}
 									<button class="w-full bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 rounded">
 										Annuler le trajet

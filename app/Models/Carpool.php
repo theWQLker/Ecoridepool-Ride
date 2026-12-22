@@ -174,6 +174,22 @@ class Carpool
     }
 
     /**
+     * Remplace les informations d'un trajet. L'appelant tient le verrou.
+     * EN: replaces a carpool's details. The caller holds the lock.
+     */
+    public function update(int $id, array $data): void
+    {
+        $this->db->prepare('
+            UPDATE carpools
+               SET vehicle_id = :vehicle_id, pickup_location = :pickup_location,
+                   dropoff_location = :dropoff_location, departure_time = :departure_time,
+                   distance_km = :distance_km, duration_min = :duration_min,
+                   price_per_seat = :price_per_seat, total_seats = :total_seats
+             WHERE id = :id
+        ')->execute(['id' => $id] + $data);
+    }
+
+    /**
      * Lit un trajet et le verrouille jusqu'à la fin de la transaction : une
      * autre réservation du même trajet attend ici, puis lit des places à jour.
      * EN: reads and locks the row until the transaction ends.

@@ -37,16 +37,72 @@ class CarpoolService
     }
 
     /**
-     * Publie un trajet à venir. Le formulaire guide le conducteur, mais une
-     * requête directe passe à côté : chaque valeur est donc revérifiée ici.
-     *
-     * EN: publishes an upcoming carpool. Every value is checked again on the
-     * server, since a direct request bypasses the form.
+     * Publie un trajet à venir.
+     * EN: publishes an upcoming carpool.
      *
      * @param array $form Champs du formulaire, tels que reçus.
      * @throws Refusal
      */
     public function publish(int $driverId, array $form): void
+    {
+        $this->carpools->create(['driver_id' => $driverId] + $this->checkForm($driverId, $form));
+    }
+
+    /**
+     * Modifie un trajet à venir que personne n'a réservé. Les contrôles sont
+     * ceux de la publication.
+     * EN: edits an upcoming carpool nobody has booked, with the same checks.
+     *
+     * @param array $form Champs du formulaire, tels que reçus.
+     * @throws Refusal
+     */
+    public function edit(int $carpoolId, int $driverId, array $form): void
+    {
+        Transaction::run($this->db, function () use ($carpoolId, $driverId, $form): void {
+            $this->lockEditable($carpoolId, $driverId);
+            $this->carpools->update($carpoolId, $this->checkForm($driverId, $form));
+        });
+    }
+
+    /**
+     * Le trajet à montrer dans le formulaire de modification.
+     * EN: the carpool to show in the edit form.
+     *
+     * @throws Refusal
+     */
+    public function findEditable(int $carpoolId, int $driverId): array
+    {
+        return Transaction::run($this->db, fn (): array => $this->lockEditable($carpoolId, $driverId));
+    }
+
+    /**
+     * Un trajet réservé ne se modifie pas : le passager a accepté cette date,
+     * ce lieu et ce prix. Le verrou empêche une réservation d'arriver entre ce
+     * contrôle et l'écriture.
+     * EN: a booked carpool cannot change. The lock keeps a booking from
+     * slipping in between this check and the write.
+     */
+    private function lockEditable(int $carpoolId, int $driverId): array
+    {
+        $carpool = $this->lockOwnUpcoming($carpoolId, $driverId, 'de modifier');
+        if ($carpool['occupied_seats'] > 0) {
+            throw new Refusal('Impossible de modifier : un passager a déjà réservé ce trajet.');
+        }
+
+        return $carpool;
+    }
+
+    /**
+     * Contrôle un trajet reçu d'un formulaire, à la publication comme à la
+     * modification. Le formulaire guide le conducteur, mais une requête directe
+     * passe à côté : chaque valeur est donc revérifiée ici.
+     *
+     * EN: validates submitted carpool data (publishing and editing). Checked on
+     * the server, since a direct request bypasses the form.
+     *
+     * @throws Refusal
+     */
+    private function checkForm(int $driverId, array $form): array
     {
         $pickup = trim((string) ($form['pickup_location'] ?? ''));
         $dropoff = trim((string) ($form['dropoff_location'] ?? ''));
@@ -84,8 +140,7 @@ class CarpoolService
             throw new Refusal('Choisissez un de vos véhicules.', 403);
         }
 
-        $this->carpools->create([
-            'driver_id'        => $driverId,
+        return [
             'vehicle_id'       => $vehicleId,
             'pickup_location'  => $pickup,
             'dropoff_location' => $dropoff,
@@ -94,7 +149,7 @@ class CarpoolService
             'duration_min'     => $duration,
             'price_per_seat'   => $price,
             'total_seats'      => $seats,
-        ]);
+        ];
     }
 
     /**
