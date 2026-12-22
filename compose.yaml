@@ -21,6 +21,12 @@ services:
       # Le MySQL local ne chiffre pas ses connexions, TiDB Cloud si.
       DB_SSL: "0"
       MONGO_URI: mongodb://mongo:27017
+      # Les mails partent vers mailpit, ci-dessous. Vider MAIL_HOST les coupe.
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM: ne-pas-repondre@ecoride.test
+      # Mailpit local ne chiffre pas. En ligne, ne jamais définir MAIL_TLS.
+      MAIL_TLS: "0"
     volumes:
       # Seuls app/ et public/ sont montés : une modification du code se voit
       # sans reconstruire, et vendor/ reste celui installé dans l'image.
@@ -59,6 +65,13 @@ services:
     image: mongo:7.0
     volumes:
       - mongo_data:/data/db
+
+  # Faux serveur de mails : il garde tout et n'envoie rien à personne. Les
+  # messages se lisent sur http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "8025:8025"
 
   # Sauvegarde et restauration. Ne démarre jamais avec « up » (profil tools) :
   #   docker compose run --rm db-tools backup.sh
