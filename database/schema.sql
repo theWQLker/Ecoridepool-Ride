@@ -86,12 +86,11 @@ CREATE TABLE carpools (
   pickup_location  VARCHAR(255)      NOT NULL,
   dropoff_location VARCHAR(255)      NOT NULL,
   departure_time   DATETIME          NOT NULL,
-  -- NULL veut dire « inconnue » : le formulaire de publication ne demande pas
-  -- encore ces deux valeurs. Un 0 par défaut serait une donnée fausse.
+  -- NULL veut dire « inconnue ». Le formulaire de publication demande ces deux
+  -- valeurs ; un 0 par défaut serait une donnée fausse.
   distance_km      SMALLINT UNSIGNED NULL,
   duration_min     SMALLINT UNSIGNED NULL,
-  -- 5 : le minimum de la règle, et le prix que l'application débite encore
-  -- pour tous les trajets.
+  -- 5 : le minimum de la règle. L'application écrit toujours le prix choisi.
   price_per_seat   SMALLINT UNSIGNED NOT NULL DEFAULT 5,
   total_seats      TINYINT UNSIGNED  NOT NULL DEFAULT 4,
   -- Copie du total des réservations actives, pour trier et filtrer la liste
@@ -113,8 +112,8 @@ CREATE TABLE carpools (
     REFERENCES vehicles (id) ON DELETE RESTRICT,
   CONSTRAINT chk_carpools_distance CHECK (distance_km > 0),
   CONSTRAINT chk_carpools_duration CHECK (duration_min > 0),
-  -- Le prix maximum dépend d'un calcul (distance / 20) : il ira dans le code
-  -- métier. Le minimum est un nombre fixe, la base peut le garantir seule.
+  -- Le prix maximum dépend d'un calcul (distance / 20) : il est dans le code
+  -- (CreditRules). Le minimum est un nombre fixe, la base peut le garantir seule.
   CONSTRAINT chk_carpools_price CHECK (price_per_seat >= 5),
   CONSTRAINT chk_carpools_total_seats CHECK (total_seats BETWEEN 1 AND 8),
   -- La dernière barrière contre la place vendue deux fois.
