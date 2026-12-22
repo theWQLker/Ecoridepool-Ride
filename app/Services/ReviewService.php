@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\RideRequest;
 use App\Models\Review;
 use App\Models\User;
 use PDO;
@@ -19,16 +20,18 @@ class ReviewService
 {
     private Review $reviews;
     private User $users;
+    private RideRequest $bookings;
 
     public function __construct(private PDO $db)
     {
         $this->reviews = new Review($db);
         $this->users = new User($db);
+        $this->bookings = new RideRequest($db);
     }
 
     /**
-     * Un passager note le conducteur d'un trajet terminé.
-     * EN: a passenger rates the driver of a completed ride.
+     * Un passager note le conducteur, une fois sa réservation payée.
+     * EN: a passenger rates the driver, once the booking has been paid.
      *
      * @throws Refusal
      */
@@ -40,9 +43,22 @@ class ReviewService
         }
 
         try {
-            if (!$this->reviews->create($bookingId, $passengerId, $rating, $comment)) {
-                throw new Refusal('Avis refusé : vous ne pouvez noter que vos trajets terminés.', 403);
-            }
+            Transaction::run($this->db, function () use ($bookingId, $passengerId, $rating, $comment): void {
+                $booking = $this->bookings->lock($bookingId);
+                if ($booking === null || (int) $booking['passenger_id'] !== $passengerId) {
+                    throw new Refusal('Avis refusé : vous ne pouvez noter que vos trajets terminés.', 403);
+                }
+
+                // Écrire l'avis verrouille les deux comptes par les clés
+                // étrangères : on les prend avant, dans l'ordre commun, sinon un
+                // paiement au même moment pourrait bloquer les deux.
+                // EN: the insert locks both accounts through foreign keys.
+                $this->users->lockBalances([$passengerId, (int) $booking['driver_id']]);
+
+                if (!$this->reviews->create($bookingId, $passengerId, $rating, $comment)) {
+                    throw new Refusal('Avis refusé : vous ne pouvez noter que vos trajets terminés.', 403);
+                }
+            });
         } catch (\PDOException $e) {
             // 1062 : un avis existe déjà pour cette réservation.
             if (($e->errorInfo[1] ?? null) === 1062) {

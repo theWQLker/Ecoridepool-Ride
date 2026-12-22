@@ -6,6 +6,16 @@ use PDO;
 
 class RideRequest
 {
+    /** Jours laissés au passager pour répondre, avant qu'un employé puisse décider. */
+    public const ANSWER_DAYS = 7;
+
+    /**
+     * Sans réponse depuis trop longtemps. completed_at et NOW() viennent de la
+     * même horloge, celle de la base : aucun décalage à corriger.
+     * EN: no answer within the delay, both times from the database clock.
+     */
+    private const UNANSWERED = "r.status = 'accepted' AND r.completed_at <= NOW() - INTERVAL " . self::ANSWER_DAYS . ' DAY';
+
     private PDO $db;
 
     public function __construct(PDO $db)
@@ -57,12 +67,12 @@ class RideRequest
      * comme partout ailleurs.
      * EN: reads and locks a booking. The carpool must already be locked.
      */
-    public function lock(int $id): array
+    public function lock(int $id): ?array
     {
         $stmt = $this->db->prepare('SELECT * FROM ride_requests WHERE id = ? FOR UPDATE');
         $stmt->execute([$id]);
 
-        return $stmt->fetch(PDO::FETCH_ASSOC);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
     /**
@@ -95,12 +105,12 @@ class RideRequest
     }
 
     /**
-     * Nombre de trajets terminés d'un passager, ceux qu'il a signalés compris.
-     * EN: completed trips count, reported ones included.
+     * Nombre de trajets arrivés d'un passager, quelle que soit sa réponse.
+     * EN: number of trips that reached their destination, whatever the answer.
      */
     public function countCompleted(int $passengerId): int
     {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM ride_requests WHERE passenger_id = ? AND status IN ('completed', 'disputed')");
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM ride_requests WHERE passenger_id = ? AND completed_at IS NOT NULL");
         $stmt->execute([$passengerId]);
 
         return (int) $stmt->fetchColumn();
@@ -165,10 +175,9 @@ class RideRequest
     }
 
     /**
-     * Réservations encore à terminer sur un trajet, verrouillées.
-     * Triées par passager : deux clôtures qui ont des passagers en commun les
-     * créditent dans le même ordre et ne se bloquent pas l'une l'autre.
-     * EN: bookings left to complete, locked, always in the same order.
+     * Réservations actives d'un trajet, verrouillées, toujours dans le même
+     * ordre.
+     * EN: active bookings of a carpool, locked, always in the same order.
      */
     public function lockAccepted(int $carpoolId): array
     {
@@ -185,14 +194,121 @@ class RideRequest
     }
 
     /**
-     * Termine UNE réservation, par son id : ce qui est payé est exactement ce
-     * qui est terminé.
-     * EN: completes one booking by id, so what is paid is what is completed.
+     * Note l'heure d'arrivée sur chaque réservation active. Le statut ne change
+     * pas : les crédits restent retenus jusqu'à la réponse du passager.
+     * EN: stamps the arrival time. Credits stay held until the passenger answers.
      */
-    public function complete(int $id): void
+    public function markArrived(int $carpoolId): void
     {
-        $this->db->prepare("UPDATE ride_requests SET status = 'completed', completed_at = NOW() WHERE id = ?")
-            ->execute([$id]);
+        $this->db->prepare("UPDATE ride_requests SET completed_at = NOW() WHERE carpool_id = ? AND status = 'accepted'")
+            ->execute([$carpoolId]);
+    }
+
+    /**
+     * Enregistre un signalement. L'appelant tient le verrou.
+     * EN: stores a passenger's report. The caller holds the lock.
+     */
+    public function report(int $id, string $comment): void
+    {
+        $this->db->prepare("UPDATE ride_requests SET status = 'disputed', report_comment = ? WHERE id = ?")
+            ->execute([$comment, $id]);
+    }
+
+    /**
+     * Note qui a tranché et quand. Le commentaire du passager reste.
+     * EN: records who decided and when. The report itself is kept.
+     */
+    public function recordDecision(int $id, int $employeeId): void
+    {
+        $this->db->prepare('UPDATE ride_requests SET decided_by = ?, decided_at = NOW() WHERE id = ?')
+            ->execute([$employeeId, $id]);
+    }
+
+    /**
+     * EN: has this passenger been silent for longer than the allowed delay?
+     */
+    public function isUnanswered(int $id): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM ride_requests r WHERE r.id = ? AND ' . self::UNANSWERED);
+        $stmt->execute([$id]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * EN: is there still a report waiting for a decision on this carpool?
+     */
+    public function hasOpenReport(int $carpoolId): bool
+    {
+        $stmt = $this->db->prepare("SELECT 1 FROM ride_requests WHERE carpool_id = ? AND status = 'disputed' LIMIT 1");
+        $stmt->execute([$carpoolId]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Adresse des passagers et description du trajet, pour leur écrire.
+     * EN: passengers' addresses and trip details, for emails.
+     *
+     * @param int[] $ids
+     */
+    public function findContacts(array $ids): array
+    {
+        $marks = implode(', ', array_fill(0, count($ids), '?'));
+        $stmt = $this->db->prepare("
+            SELECT p.email, r.pickup_location, r.dropoff_location, c.departure_time
+              FROM ride_requests r
+              JOIN users p ON p.id = r.passenger_id
+              JOIN carpools c ON c.id = r.carpool_id
+             WHERE r.id IN ($marks)
+        ");
+        $stmt->execute($ids);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** EN: reports waiting for an employee, oldest trip first. */
+    public function findOpenReports(): array
+    {
+        return $this->findCases("r.status = 'disputed'", 'r.completed_at, r.id');
+    }
+
+    /** EN: trips the passenger never answered about, oldest first. */
+    public function findUnanswered(): array
+    {
+        return $this->findCases(self::UNANSWERED, 'r.completed_at, r.id');
+    }
+
+    /** EN: what employees have decided, latest first. */
+    public function findDecided(): array
+    {
+        return $this->findCases('r.decided_at IS NOT NULL', 'r.decided_at DESC, r.id DESC');
+    }
+
+    /**
+     * Les dossiers de l'espace employé. Noms et mails des deux personnes : cette
+     * lecture ne sert qu'à /employee, fermé aux autres rôles.
+     * EN: cases for the employee area only, since it exposes names and emails.
+     *
+     * @param string $where Condition écrite dans cette classe, jamais reçue.
+     */
+    private function findCases(string $where, string $order): array
+    {
+        return $this->db->query("
+            SELECT r.id, r.carpool_id, r.status, r.passenger_count, r.price_per_seat,
+                   r.pickup_location, r.dropoff_location, r.completed_at,
+                   r.report_comment, r.decided_at, c.departure_time,
+                   p.name AS passenger_name, p.email AS passenger_email,
+                   d.name AS driver_name, d.email AS driver_email,
+                   e.name AS decided_by_name
+              FROM ride_requests r
+              JOIN carpools c ON c.id = r.carpool_id
+              JOIN users p ON p.id = r.passenger_id
+              JOIN users d ON d.id = r.driver_id
+              LEFT JOIN users e ON e.id = r.decided_by
+             WHERE $where
+             ORDER BY $order
+        ")->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**

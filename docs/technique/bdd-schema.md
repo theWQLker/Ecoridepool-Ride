@@ -38,7 +38,7 @@ flowchart LR
   C["COMPTE<br/>nom, email, mot de passe, rôle,<br/>téléphone, permis, suspendu, note, solde"]
   V["VÉHICULE<br/>marque, modèle, année,<br/>plaque, énergie, places"]
   T["TRAJET<br/>départ, arrivée, date, distance,<br/>durée, prix, places, statut"]
-  R["RÉSERVATION<br/>places, prix figé,<br/>commission, statut, date de fin"]
+  R["RÉSERVATION<br/>places, prix figé, commission, statut,<br/>heure d'arrivée, signalement, date de décision"]
   A["AVIS<br/>note, commentaire, statut"]
   M["MOUVEMENT<br/>type, montant, date"]
 
@@ -50,6 +50,7 @@ flowchart LR
   R ---|0,1| L6(["est notée par"]) ---|1,1| A
   R ---|0,n| L7(["provoque"]) ---|0,1| M
   C ---|0,n| L8(["reçoit ou dépense"]) ---|0,1| M
+  C ---|0,n| L9(["décide"]) ---|0,1| R
 ```
 
 | Lien | Cardinalités | Pourquoi |
@@ -61,6 +62,7 @@ flowchart LR
 | TRAJET reçoit RÉSERVATION | 0,n / 1,1 | Un trajet vient d'être publié : personne n'a encore réservé. |
 | RÉSERVATION est notée par AVIS | 0,1 / 1,1 | Noter est facultatif, et une seule fois par réservation. |
 | RÉSERVATION provoque MOUVEMENT | 0,n / 0,1 | Débit, gain, commission, bonus, remboursement. Une recharge ou un cadeau n'a pas de réservation. |
+| COMPTE décide RÉSERVATION | 0,n / 0,1 | Un employé tranche un signalement ou une réservation sans réponse. La plupart des réservations n'en ont pas besoin. |
 | COMPTE reçoit ou dépense MOUVEMENT | 0,n / 0,1 | 0 côté mouvement : les lignes de la plateforme n'ont pas de compte. |
 
 Entre COMPTE et TRAJET, le lien « réserve » est de plusieurs à plusieurs : un
@@ -86,7 +88,7 @@ Clé primaire en **gras**, clé étrangère précédée de `#`.
 - users (**id**, name, email *unique*, password, role, phone_number, license_number, suspended, driver_rating, credits, created_at)
 - vehicles (**id**, #driver_id → users, make, model, year, plate *unique*, energy_type, seats, created_at)
 - carpools (**id**, #driver_id → users, #vehicle_id → vehicles, pickup_location, dropoff_location, departure_time, distance_km, duration_min, price_per_seat, total_seats, occupied_seats, status, created_at, updated_at)
-- ride_requests (**id**, #passenger_id → users, #driver_id → users, #carpool_id → carpools, pickup_location, dropoff_location, passenger_count, price_per_seat, commission, status, created_at, completed_at), *unique (passenger_id, carpool_id)*
+- ride_requests (**id**, #passenger_id → users, #driver_id → users, #carpool_id → carpools, pickup_location, dropoff_location, passenger_count, price_per_seat, commission, status, created_at, completed_at, report_comment, #decided_by → users *facultatif*, decided_at), *unique (passenger_id, carpool_id)*
 - ride_reviews (**id**, #ride_request_id → ride_requests *unique*, #reviewer_id → users, #target_id → users, rating, comment, status, created_at)
 - credit_movements (**id**, #user_id → users *facultatif*, #ride_request_id → ride_requests *facultatif*, type, amount, created_at, one_time_type *calculé*), *unique (user_id, one_time_type)*
 
@@ -121,6 +123,7 @@ erDiagram
   users ||--o{ carpools : "driver_id"
   vehicles ||--o{ carpools : "vehicle_id"
   users ||--o{ ride_requests : "passenger_id, driver_id"
+  users |o--o{ ride_requests : "decided_by"
   carpools ||--o{ ride_requests : "carpool_id"
   ride_requests ||--o| ride_reviews : "ride_request_id"
   users ||--o{ ride_reviews : "reviewer_id, target_id"
@@ -179,7 +182,10 @@ erDiagram
     INT_UNSIGNED commission "0"
     ENUM status
     TIMESTAMP created_at
-    DATETIME completed_at "NULL"
+    DATETIME completed_at "NULL, heure d'arrivée"
+    VARCHAR_500 report_comment "NULL"
+    INT_UNSIGNED decided_by FK "NULL, employé"
+    DATETIME decided_at "NULL"
   }
   ride_reviews {
     INT_UNSIGNED id PK
@@ -239,4 +245,7 @@ TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
 - L'historique des crédits, le prix par trajet et la réservation en transaction
   sont arrivés après cette fiche : voir [model-layer.md](model-layer.md).
   L'annulation aussi : voir [cycle-de-vie-trajet.md](cycle-de-vie-trajet.md).
+- Le signalement et la décision d'un employé : voir
+  [validation-passager.md](validation-passager.md), avec la migration d'une base
+  déjà remplie.
 - L'anonymisation d'un compte (RGPD) n'est pas codée.

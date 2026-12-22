@@ -12,15 +12,19 @@ use PDO;
 /**
  * Les actions sur un trajet qui touchent plusieurs tables à la fois.
  *
- * Les verrous sont toujours pris dans le même ordre : le trajet, puis les
- * passagers, puis le conducteur. Deux actions qui se croisent s'attendent ; si
- * l'ordre variait, chacune pourrait attendre l'autre sans fin (interblocage).
+ * Les verrous sont toujours pris dans le même ordre : le trajet, la réservation,
+ * puis les comptes du plus petit id au plus grand (User::lockBalances). Deux
+ * actions qui se croisent s'attendent ; si l'ordre variait, chacune pourrait
+ * attendre l'autre sans fin (interblocage).
  *
  * EN: carpool actions spanning several tables. Locks are always taken in the
- * same order (carpool, passengers, driver) so that two actions never deadlock.
+ * same order (carpool, booking, accounts by ascending id) to avoid deadlocks.
  */
 class CarpoolService
 {
+    /** Longueur maximum d'un signalement, celle de la colonne report_comment. */
+    public const MAX_REPORT_LENGTH = 500;
+
     private Carpool $carpools;
     private RideRequest $bookings;
     private User $users;
@@ -201,7 +205,11 @@ class CarpoolService
                     throw new Refusal("Réservation impossible : l'heure de départ est passée.");
                 }
 
-                $balance = $this->users->lockBalance($passengerId);
+                // Le conducteur aussi, même si son solde ne bouge pas : écrire
+                // la réservation le verrouille par la clé étrangère. Un paiement
+                // qui les prend dans l'autre ordre bloquerait les deux.
+                // EN: the insert locks the driver row through its foreign key.
+                $balance = $this->users->lockBalances([$passengerId, (int) $carpool['driver_id']])[$passengerId];
 
                 $previous = $this->bookings->findFor($passengerId, $carpoolId);
                 if ($previous !== null && $previous['status'] !== 'canceled') {
@@ -243,11 +251,11 @@ class CarpoolService
 
     /**
      * Le passager annule sa réservation tant que le trajet n'a pas démarré.
-     * Tout lui est rendu, commission comprise : la plateforme ne la gagne qu'à
-     * la clôture.
+     * Tout lui est rendu, commission comprise : la plateforme ne la gagne qu'au
+     * paiement du conducteur.
      *
      * EN: a passenger cancels their booking before the trip starts and gets a
-     * full refund. The platform only earns its fee when the trip is closed.
+     * full refund. The platform only earns its fee when the driver is paid.
      *
      * @return int Crédits remboursés.
      * @throws Refusal
@@ -266,7 +274,7 @@ class CarpoolService
 
             $this->carpools->releaseSeats((int) $carpool['id'], (int) $booking['passenger_count']);
 
-            return $this->refund($booking);
+            return $this->refund($booking, 'canceled');
         });
     }
 
@@ -277,22 +285,22 @@ class CarpoolService
      * EN: a driver cancels their upcoming carpool. Every passenger is fully
      * refunded, all or nothing.
      *
-     * @return int Nombre de réservations remboursées.
+     * @return int[] Les réservations remboursées.
      * @throws Refusal
      */
-    public function cancel(int $carpoolId, int $driverId): int
+    public function cancel(int $carpoolId, int $driverId): array
     {
-        return Transaction::run($this->db, function () use ($carpoolId, $driverId): int {
+        return Transaction::run($this->db, function () use ($carpoolId, $driverId): array {
             $this->lockOwnUpcoming($carpoolId, $driverId, "d'annuler");
 
-            // Triées par passager, comme à la clôture : l'ordre des verrous.
             $bookings = $this->bookings->lockAccepted($carpoolId);
+            $this->users->lockBalances(array_map('intval', array_column($bookings, 'passenger_id')));
             foreach ($bookings as $booking) {
-                $this->refund($booking);
+                $this->refund($booking, 'canceled');
             }
             $this->carpools->cancel($carpoolId);
 
-            return count($bookings);
+            return array_column($bookings, 'id');
         });
     }
 
@@ -322,14 +330,28 @@ class CarpoolService
      */
     private function lockOwnBooking(int $bookingId, int $passengerId): array
     {
+        [$carpool, $booking] = $this->lockBooking($bookingId);
+        if ((int) $booking['passenger_id'] !== $passengerId) {
+            throw new Refusal('Action refusée : cette réservation appartient à un autre passager.', 403);
+        }
+
+        return [$carpool, $booking];
+    }
+
+    /**
+     * Verrouille un trajet, puis une de ses réservations.
+     * EN: locks a carpool, then one of its bookings.
+     *
+     * @return array{0: array, 1: array} Le trajet et la réservation.
+     * @throws Refusal
+     */
+    private function lockBooking(int $bookingId): array
+    {
         // Première lecture sans verrou, pour savoir quel trajet verrouiller. Le
-        // trajet et le passager d'une réservation ne changent jamais.
+        // trajet d'une réservation ne change jamais.
         $booking = $this->bookings->find($bookingId);
         if ($booking === null) {
             throw new Refusal("Cette réservation n'existe pas.", 404);
-        }
-        if ((int) $booking['passenger_id'] !== $passengerId) {
-            throw new Refusal('Action refusée : cette réservation appartient à un autre passager.', 403);
         }
 
         $carpool = $this->carpools->lock((int) $booking['carpool_id']);
@@ -340,13 +362,15 @@ class CarpoolService
     }
 
     /**
-     * Annule une réservation et rend ce qui a été payé. L'appelant tient les
+     * Rend au passager ce qu'il a payé, commission comprise. L'appelant tient les
      * verrous et s'occupe des places.
+     *
+     * @param string $status « canceled » avant le trajet, « refunded » après.
      */
-    private function refund(array $booking): int
+    private function refund(array $booking, string $status): int
     {
         $amount = self::paid($booking);
-        $this->bookings->setStatus((int) $booking['id'], 'canceled');
+        $this->bookings->setStatus((int) $booking['id'], $status);
         $this->movements->record((int) $booking['passenger_id'], 'refund', $amount, (int) $booking['id']);
 
         return $amount;
@@ -366,98 +390,182 @@ class CarpoolService
     }
 
     /**
-     * Le conducteur clôture son trajet : chaque réservation se termine et se
-     * partage. 24 crédits payés = 22 au conducteur + 2 à la plateforme, puis en
-     * électrique 1 crédit passe de la plateforme au passager. La somme des
-     * mouvements d'une réservation terminée vaut donc toujours 0.
+     * Le conducteur est arrivé : le trajet est clos, mais personne n'est payé.
+     * Chaque passager répond ensuite pour sa réservation.
      *
-     * EN: the driver closes their carpool. Each booking is split between driver
-     * and platform, then the eco bonus moves from platform to passenger.
+     * EN: the driver has arrived. The trip is closed but no credits move until
+     * each passenger answers.
      *
+     * @return int[] Les réservations qui attendent une réponse.
      * @throws Refusal
      */
-    public function close(int $carpoolId, int $driverId): void
+    public function arrive(int $carpoolId, int $driverId): array
     {
-        Transaction::run($this->db, function () use ($carpoolId, $driverId): void {
+        return Transaction::run($this->db, function () use ($carpoolId, $driverId): array {
             // Première écriture de la transaction : elle verrouille le trajet.
-            // Une deuxième clôture attend ici, puis ne trouve plus « in
-            // progress » et ne paie rien.
+            // Une deuxième demande attend ici, puis ne trouve plus « in
+            // progress » : l'heure d'arrivée n'est écrite qu'une fois.
             if (!$this->carpools->changeStatus($carpoolId, $driverId, 'in progress', 'completed')) {
-                throw $this->explainRefusal($carpoolId, $driverId, 'de clôturer');
+                throw $this->explainRefusal($carpoolId, $driverId, "d'indiquer l'arrivée");
             }
-
-            $energy = $this->carpools->findWithDetails($carpoolId)['energy_type'];
             $bookings = $this->bookings->lockAccepted($carpoolId);
+            $this->bookings->markArrived($carpoolId);
 
-            foreach ($bookings as $booking) {
-                $bookingId = (int) $booking['id'];
-                $this->bookings->complete($bookingId);
-                $this->movements->recordForPlatform('commission', (int) $booking['commission'], $bookingId);
-
-                $bonus = CreditRules::ecoBonus(self::paid($booking), $energy);
-                if ($bonus > 0) {
-                    $this->movements->record((int) $booking['passenger_id'], 'eco_bonus', $bonus, $bookingId);
-                    $this->movements->recordForPlatform('eco_bonus', -$bonus, $bookingId);
-                }
-            }
-
-            // Le conducteur en dernier, dans une boucle à part : une réservation
-            // verrouille le passager puis le conducteur, on garde cet ordre.
-            foreach ($bookings as $booking) {
-                $earning = self::paid($booking) - (int) $booking['commission'];
-                $this->movements->record($driverId, 'earning', $earning, (int) $booking['id']);
-            }
+            return array_column($bookings, 'id');
         });
     }
 
     /**
-     * Un passager signale un problème sur un trajet terminé. Sa réservation dit
-     * qui a signalé, le trajet dit qu'un employé doit regarder : les deux
-     * changent ensemble. Aucun crédit ne bouge.
-     *
-     * EN: a passenger reports a problem. The booking (who) and the carpool
-     * (what to review) change together. No credits move.
+     * Le passager valide : le conducteur est payé pour cette réservation.
+     * EN: the passenger confirms the trip, which pays the driver.
      *
      * @throws Refusal
      */
-    public function dispute(int $bookingId, int $passengerId): void
+    public function validate(int $bookingId, int $passengerId): void
     {
         Transaction::run($this->db, function () use ($bookingId, $passengerId): void {
-            [$carpool, $booking] = $this->lockOwnBooking($bookingId, $passengerId);
-
-            if ($booking['status'] === 'disputed') {
-                throw new Refusal('Vous avez déjà signalé ce trajet.');
-            }
-            if ($booking['status'] !== 'completed') {
-                throw new Refusal('Signalement impossible : seul un trajet terminé peut être signalé.');
-            }
-            // « disputed » : un autre passager a signalé avant.
-            if (!in_array($carpool['status'], ['completed', 'disputed'], true)) {
-                throw new Refusal('Signalement impossible : le litige de ce trajet est déjà résolu.');
-            }
-
-            $this->bookings->setStatus($bookingId, 'disputed');
-            $this->carpools->transition((int) $carpool['id'], 'completed', 'disputed');
+            [$carpool, $booking] = $this->lockAwaitingAnswer($bookingId, $passengerId);
+            $this->requireUnpaid($bookingId);
+            $this->pay($carpool, $booking);
         });
     }
 
     /**
-     * Un employé clôt un litige. Une seule écriture, avec sa condition : pas
-     * besoin de transaction.
-     * EN: an employee closes a dispute, only from the disputed status.
+     * Le passager signale un problème. Aucun crédit ne bouge avant la décision
+     * d'un employé. La réservation dit qui a signalé et quoi, le trajet dit
+     * qu'un employé doit regarder : les deux changent ensemble.
+     *
+     * EN: the passenger reports a problem. No credits move until an employee
+     * decides. Booking (who, what) and carpool (to review) change together.
      *
      * @throws Refusal
      */
-    public function resolve(int $carpoolId): void
+    public function report(int $bookingId, int $passengerId, string $comment): void
     {
-        if ($this->carpools->transition($carpoolId, 'disputed', 'resolved')) {
-            return;
+        // Le navigateur envoie un retour à la ligne en deux caractères, mais le
+        // champ n'en compte qu'un : sans cela, un texte accepté par la page
+        // serait refusé ici.
+        $comment = trim(str_replace("\r\n", "\n", $comment));
+        // Un texte mal encodé ferait échouer l'écriture en base (erreur 500).
+        if ($comment === '' || !mb_check_encoding($comment, 'UTF-8')) {
+            throw new Refusal('Décrivez le problème : le commentaire est obligatoire.', 400);
+        }
+        if (mb_strlen($comment, 'UTF-8') > self::MAX_REPORT_LENGTH) {
+            throw new Refusal('Commentaire trop long : ' . self::MAX_REPORT_LENGTH . ' caractères au maximum.', 400);
         }
 
-        if ($this->carpools->findWithDetails($carpoolId) === null) {
-            throw new Refusal("Ce trajet n'existe pas.", 404);
+        Transaction::run($this->db, function () use ($bookingId, $passengerId, $comment): void {
+            [$carpool] = $this->lockAwaitingAnswer($bookingId, $passengerId);
+            $this->bookings->report($bookingId, $comment);
+            // Un trajet déjà « résolu » se rouvre : la décision portait sur la
+            // réservation d'un autre passager.
+            $this->carpools->transition((int) $carpool['id'], $carpool['status'], 'disputed');
+        });
+    }
+
+    /**
+     * Un employé tranche pour UNE réservation : signalée, ou sans réponse depuis
+     * trop longtemps. Il paie le conducteur ou rembourse le passager en entier.
+     *
+     * EN: an employee settles one booking, reported or left unanswered: pay the
+     * driver, or fully refund the passenger.
+     *
+     * @throws Refusal
+     */
+    public function decide(int $bookingId, int $employeeId, bool $payDriver): void
+    {
+        Transaction::run($this->db, function () use ($bookingId, $employeeId, $payDriver): void {
+            [$carpool, $booking] = $this->lockBooking($bookingId);
+
+            // Un admin peut changer le rôle d'un compte : un ancien passager
+            // devenu employé ne doit pas juger son propre trajet.
+            if (in_array($employeeId, [(int) $booking['passenger_id'], (int) $booking['driver_id']], true)) {
+                throw new Refusal('Action refusée : vous avez participé à ce trajet.', 403);
+            }
+            if ($booking['status'] !== 'disputed' && !$this->bookings->isUnanswered($bookingId)) {
+                throw new Refusal("Décision impossible : cette réservation n'attend pas de décision.");
+            }
+            $this->requireUnpaid($bookingId);
+
+            if ($payDriver) {
+                $this->pay($carpool, $booking);
+            } else {
+                $this->refund($booking, 'refunded');
+            }
+            $this->bookings->recordDecision($bookingId, $employeeId);
+
+            if ($carpool['status'] === 'disputed' && !$this->bookings->hasOpenReport((int) $carpool['id'])) {
+                $this->carpools->transition((int) $carpool['id'], 'disputed', 'resolved');
+            }
+        });
+    }
+
+    /**
+     * Verrouille une réservation qui attend la réponse de son passager.
+     * EN: locks a booking still waiting for its passenger's answer.
+     *
+     * @return array{0: array, 1: array} Le trajet et la réservation.
+     * @throws Refusal
+     */
+    private function lockAwaitingAnswer(int $bookingId, int $passengerId): array
+    {
+        [$carpool, $booking] = $this->lockOwnBooking($bookingId, $passengerId);
+
+        if ($booking['status'] === 'canceled') {
+            throw new Refusal('Réponse impossible : cette réservation est annulée.');
         }
-        throw new Refusal("Résolution impossible : ce trajet n'est pas en litige.");
+        if ($booking['status'] !== 'accepted') {
+            throw new Refusal('Réponse impossible : cette réservation a déjà une réponse ou une décision.');
+        }
+        if ($booking['completed_at'] === null) {
+            throw new Refusal("Réponse impossible : le conducteur n'a pas encore indiqué l'arrivée.");
+        }
+
+        return [$carpool, $booking];
+    }
+
+    /**
+     * Refuse une réservation dont le conducteur a déjà le gain. Le statut suffit
+     * d'habitude ; ceci protège un ancien litige, payé à la clôture, que la
+     * migration n'aurait pas encore repris.
+     * EN: extra guard for old disputes, paid before this rule existed.
+     */
+    private function requireUnpaid(int $bookingId): void
+    {
+        if ($this->movements->isPaid($bookingId)) {
+            throw new Refusal('Action impossible : le conducteur a déjà été payé pour cette réservation.');
+        }
+    }
+
+    /**
+     * Partage une réservation : 24 crédits payés = 22 au conducteur + 2 à la
+     * plateforme, puis en électrique 1 crédit passe de la plateforme au
+     * passager. La somme des mouvements d'une réservation payée vaut donc
+     * toujours 0. L'appelant tient les verrous du trajet et de la réservation.
+     *
+     * EN: splits one booking between driver and platform, then moves the eco
+     * bonus from platform to passenger. The movements of a paid booking add up
+     * to 0.
+     */
+    private function pay(array $carpool, array $booking): void
+    {
+        $bookingId = (int) $booking['id'];
+        $passengerId = (int) $booking['passenger_id'];
+        $driverId = (int) $booking['driver_id'];
+        $commission = (int) $booking['commission'];
+        $energy = $this->carpools->findWithDetails((int) $carpool['id'])['energy_type'];
+
+        $this->users->lockBalances([$passengerId, $driverId]);
+
+        $this->bookings->setStatus($bookingId, 'completed');
+        $this->movements->record($driverId, 'earning', self::paid($booking) - $commission, $bookingId);
+        $this->movements->recordForPlatform('commission', $commission, $bookingId);
+
+        $bonus = CreditRules::ecoBonus(self::paid($booking), $energy);
+        if ($bonus > 0) {
+            $this->movements->record($passengerId, 'eco_bonus', $bonus, $bookingId);
+            $this->movements->recordForPlatform('eco_bonus', -$bonus, $bookingId);
+        }
     }
 
     /**

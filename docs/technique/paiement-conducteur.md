@@ -1,16 +1,21 @@
 # Fiche technique : tranche paiement-conducteur
 
+> **La règle a changé.** Cette fiche décrit la première correction : un seul
+> paiement, à la clôture du trajet. Aujourd'hui l'arrivée ne paie plus personne.
+> Le conducteur est payé quand le passager valide, ou quand un employé le
+> décide : voir [validation-passager.md](validation-passager.md). Le principe
+> reste le même : le contrôle et le paiement sont dans une seule transaction.
+
 Branche `feature/paiement-conducteur`. Objectif : un trajet clôturé paie son
 conducteur une seule fois, même si la demande est rejouée ou envoyée plusieurs
 fois en même temps.
 
 Code : écrit dans `CarpoolController`, déplacé depuis dans
-`app/Services/CarpoolService.php` (`start`, `close`, `explainRefusal`). Le
-principe n'a pas changé ; le montant, lui, suit maintenant le prix figé de chaque
-réservation et non plus 5 crédits par place : voir
-[model-layer.md](model-layer.md).
+`app/Services/CarpoolService.php` (`start`, `arrive`, `validate`, `pay`). Le
+montant suit maintenant le prix figé de chaque réservation et non plus 5 crédits
+par place : voir [model-layer.md](model-layer.md).
 
-## 1. Ce que ça fait
+## 1. Ce que faisait cette correction
 
 Un trajet suit un seul chemin : `upcoming` (à venir), `in progress` (en cours),
 `completed` (terminé). Le démarrage n'accepte que le premier statut, la clôture

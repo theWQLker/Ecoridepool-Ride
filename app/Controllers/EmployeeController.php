@@ -2,15 +2,14 @@
 
 namespace App\Controllers;
 
-use App\Models\Carpool;
 use App\Models\Review;
+use App\Models\RideRequest;
 use App\Services\CarpoolService;
 use App\Services\Refusal;
 use App\Services\ReviewService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
-use PDO;
 
 class EmployeeController
 {
@@ -26,8 +25,9 @@ class EmployeeController
     }
 
     /**
-     * Tableau de bord employé : litiges ouverts, litiges résolus, avis à relire.
-     * EN: employee dashboard: open disputes, resolved ones, pending reviews.
+     * Tableau de bord employé : signalements, trajets sans réponse, décisions
+     * prises et avis à relire.
+     * EN: employee dashboard: reports, unanswered trips, past decisions, reviews.
      */
     public function index(Request $request, Response $response): Response
     {
@@ -36,54 +36,20 @@ class EmployeeController
 
     private function renderDashboard(Response $response, ?string $error = null): Response
     {
-        $carpools = new Carpool($this->db);
+        $bookings = new RideRequest($this->db);
+
+        $flash = $_SESSION['flash'] ?? null;
+        unset($_SESSION['flash']);
 
         return $this->view->render($response, 'employee.twig', [
-            'disputes' => $carpools->findDisputes('disputed'),
-            'resolved' => $carpools->findDisputes('resolved'),
-            'reviews'  => (new Review($this->db))->findPending(),
-            'error'    => $error,
+            'reports'     => $bookings->findOpenReports(),
+            'unanswered'  => $bookings->findUnanswered(),
+            'decided'     => $bookings->findDecided(),
+            'reviews'     => (new Review($this->db))->findPending(),
+            'answer_days' => RideRequest::ANSWER_DAYS,
+            'flash'       => $flash,
+            'error'       => $error,
         ]);
-    }
-
-    /**
-     * View detailed dispute info for a carpool
-     * Affiche les détails d’un trajet contesté
-     */
-    public function viewDispute(Request $request, Response $response, array $args): Response
-    {
-        $carpoolId = $args['id'];
-
-        try {
-            // Get carpool and driver details
-            // Récupère les infos conducteur + covoiturage
-            $stmt = $this->db->prepare("
-                SELECT c.*, u.name AS driver_name
-                FROM carpools c
-                JOIN users u ON c.driver_id = u.id
-                WHERE c.id = ?
-            ");
-            $stmt->execute([$carpoolId]);
-            $carpool = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            // Get users who flagged this carpool
-            // Récupère les utilisateurs ayant signalé ce trajet
-            $passengersStmt = $this->db->prepare("
-                SELECT rr.passenger_id, u.name
-                FROM ride_requests rr
-                JOIN users u ON rr.passenger_id = u.id
-                WHERE rr.carpool_id = ? AND rr.status = 'disputed'
-            ");
-            $passengersStmt->execute([$carpoolId]);
-            $flaggers = $passengersStmt->fetchAll(PDO::FETCH_ASSOC);
-
-            return $this->view->render($response, 'dispute-detail.twig', [
-                'carpool' => $carpool,
-                'flaggers' => $flaggers
-            ]);
-        } catch (\PDOException $e) {
-            return $response->withStatus(500);
-        }
     }
 
     /**
@@ -109,17 +75,33 @@ class EmployeeController
     }
 
     /**
-     * Clôt un litige, ou réaffiche la page avec la raison du refus.
-     * EN: closes a dispute, or shows the page again with the reason.
+     * L'employé paie le conducteur pour une réservation.
+     * EN: the employee pays the driver for one booking.
      */
-    public function resolve(Request $request, Response $response, array $args): Response
+    public function payDriver(Request $request, Response $response, array $args): Response
+    {
+        return $this->decide($response, (int) $args['id'], true, 'Décision enregistrée : le conducteur est payé.');
+    }
+
+    /**
+     * L'employé rembourse le passager d'une réservation.
+     * EN: the employee refunds the passenger of one booking.
+     */
+    public function refundPassenger(Request $request, Response $response, array $args): Response
+    {
+        return $this->decide($response, (int) $args['id'], false, 'Décision enregistrée : le passager est remboursé.');
+    }
+
+    private function decide(Response $response, int $bookingId, bool $payDriver, string $message): Response
     {
         try {
-            (new CarpoolService($this->db))->resolve((int) $args['id']);
+            (new CarpoolService($this->db))->decide($bookingId, (int) $_SESSION['user']['id'], $payDriver);
         } catch (Refusal $refusal) {
             return $this->renderDashboard($response, $refusal->getMessage())
                 ->withStatus($refusal->getCode());
         }
+
+        $_SESSION['flash'] = $message;
 
         return $response->withHeader('Location', '/employee')->withStatus(302);
     }

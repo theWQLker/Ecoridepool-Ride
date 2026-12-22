@@ -56,8 +56,8 @@
 								{{ carpool.occupied_seats }}/{{ carpool.total_seats }}
 							</p>
 
-							{# Bouton contextuel : démarrer ou terminer /  
-														   Context-aware button: start or complete #}
+							{# Bouton contextuel : démarrer, puis arrivée à destination /
+							   Context-aware button: start, then arrival #}
 							{% if carpool.status == 'upcoming' %}
 								<form method="POST" action="/driver/carpools/{{ carpool.id }}/start">{% include 'partials/csrf.twig' %}
 									<button class="w-full bg-yellow-500 hover:bg-yellow-600 text-white text-sm px-4 py-2 rounded
@@ -76,9 +76,9 @@
 									</button>
 								</form>
 							{% elseif carpool.status == 'in progress' %}
-								<form method="POST" action="/driver/carpools/{{ carpool.id }}/complete">{% include 'partials/csrf.twig' %}
+								<form method="POST" action="/driver/carpools/{{ carpool.id }}/complete" onsubmit="return confirm('Êtes-vous arrivé à destination ? Vos passagers pourront valider le trajet.')">{% include 'partials/csrf.twig' %}
 									<button class="w-full bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded">
-										Terminer le trajet
+										Arrivée à destination
 									</button>
 								</form>
 							{% endif %}
@@ -121,6 +121,12 @@
 								<strong>Places réservées :</strong>
 								{{ carpool.occupied_seats }}/{{ carpool.total_seats }}
 							</p>
+							{% if carpool.unpaid_bookings > 0 %}
+								<p class="text-sm text-amber-700">
+									<strong>Réservations pas encore payées :</strong>
+									{{ carpool.unpaid_bookings }}. Le passager n'a pas encore validé, ou un employé étudie son signalement.
+								</p>
+							{% endif %}
 						</li>
 					{% endfor %}
 				</ul>

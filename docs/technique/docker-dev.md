@@ -14,13 +14,14 @@ cp .env.example .env
 docker compose up
 ```
 
-`compose.yaml` lance trois services :
+`compose.yaml` lance quatre services :
 
 | Service | Image | Rôle |
 |---|---|---|
 | `app` | construite depuis le `Dockerfile` racine (Apache + PHP 8.2) | l'application, sur http://localhost:8080 |
 | `mysql` | `mysql:8.0` | utilisateurs, trajets, réservations, avis |
 | `mongo` | `mongo:7.0` | préférences des utilisateurs |
+| `mailpit` | `axllent/mailpit:v1.35` | garde les mails sans les envoyer, lisibles sur http://localhost:8025 |
 
 Les données des deux bases sont gardées dans des volumes (`db_data`,
 `mongo_data`) : elles survivent à un arrêt et à un redémarrage.
@@ -33,11 +34,12 @@ orthographié, et l'extension `mongodb` ne compilait pas sur alpine.
 
 ```mermaid
 flowchart TD
-  DEV["Développeur : git clone, cp .env.example .env, puis docker compose up"] --> COMPOSE["compose.yaml à la racine du dépôt : trois services"]
+  DEV["Développeur : git clone, cp .env.example .env, puis docker compose up"] --> COMPOSE["compose.yaml à la racine du dépôt : quatre services"]
   OLD["Ancien dossier docker/ : nginx + php-fpm sur alpine, chemins faux, dossier ngnix mal orthographié"] -.->|"supprimé"| COMPOSE
   COMPOSE --> MY["mysql : MySQL 8.0"]
   COMPOSE --> APP["app : construite depuis le Dockerfile racine, la même image que Render (Apache + PHP 8.2)"]
   COMPOSE --> MO["mongo : MongoDB 7.0"]
+  COMPOSE --> MAIL["mailpit : garde les mails, http://localhost:8025"]
   MY --> DUMPS["Premier démarrage seulement : database/schema.sql, les six tables et leurs contraintes"]
   DUMPS --> COM["database/seed.sql : données de test, dates calculées depuis ce jour-là"]
   COM --> VOL1["Volume db_data : la base survit aux redémarrages"]
@@ -124,8 +126,8 @@ actuel sont dans [`bdd-schema.md`](bdd-schema.md), section 8.
   `change-me` est le gabarit qu'il tolère, et il sert tel quel de mot de passe
   du MySQL local.
 - **Ces valeurs ne servent qu'en local.** La base locale contient des données
-  fictives et n'est pas exposée sur Internet (seul le port 8080 de `app` est
-  publié, pas ceux de MySQL ni de MongoDB). En ligne, les identifiants
+  fictives et n'est pas exposée sur Internet (seuls les ports de `app` et de
+  `mailpit` sont publiés, pas ceux de MySQL ni de MongoDB). En ligne, les identifiants
   viennent des variables d'environnement de Render.
 - **Rien de local n'entre dans l'image.** `.dockerignore` exclut les `.env`,
   `data/`, `database/` et `backups/` : les scripts SQL sont montés au

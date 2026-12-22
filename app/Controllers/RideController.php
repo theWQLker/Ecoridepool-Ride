@@ -64,19 +64,26 @@ class RideController
      */
     private function renderPassengerHistory(Response $response, ?string $error = null): Response
     {
-        // L'ordre des groupes est celui de la page.
+        // L'ordre des groupes est celui de la page : ce qui attend le passager
+        // d'abord.
         $grouped = [
+            'to validate' => [],
             'upcoming'    => [],
             'in progress' => [],
             'disputed'    => [],
             'completed'   => [],
-            'resolved'    => [],
+            'refunded'    => [],
             'canceled'    => [],
         ];
         foreach ($this->requestModel->historyOf((int) $_SESSION['user']['id']) as $ride) {
-            // Une réservation annulée reste annulée, même si le trajet part
-            // avec d'autres passagers.
-            $group = $ride['status'] === 'canceled' ? 'canceled' : $ride['carpool_status'];
+            // C'est la réservation qui compte, pas le trajet : un autre passager
+            // a pu signaler un problème sans que celui-ci soit concerné. Une
+            // réservation active suit le trajet jusqu'à l'arrivée.
+            $group = match (true) {
+                $ride['status'] !== 'accepted'   => $ride['status'],
+                $ride['completed_at'] !== null   => 'to validate',
+                default                          => $ride['carpool_status'],
+            };
             $grouped[$group][] = $ride;
         }
 
@@ -91,19 +98,49 @@ class RideController
     }
 
     /**
-     * Le passager signale un problème sur un trajet terminé.
-     * EN: the passenger reports a problem on a completed ride.
+     * Le passager valide son trajet : le conducteur est payé.
+     * EN: the passenger confirms the trip, the driver is paid.
      */
-    public function dispute(Request $request, Response $response, array $args): Response
+    public function validateBooking(Request $request, Response $response, array $args): Response
+    {
+        return $this->passengerAction($response, function (int $passengerId) use ($args): string {
+            $this->service->validate((int) $args['id'], $passengerId);
+
+            return 'Merci, le conducteur est payé. Vous pouvez maintenant laisser un avis.';
+        });
+    }
+
+    /**
+     * Le passager signale un problème, avec un commentaire.
+     * EN: the passenger reports a problem, with a comment.
+     */
+    public function reportBooking(Request $request, Response $response, array $args): Response
+    {
+        $data = (array) $request->getParsedBody();
+        // Un champ envoyé en tableau (comment[]=…) n'est pas un texte.
+        $comment = is_string($data['comment'] ?? null) ? $data['comment'] : '';
+
+        return $this->passengerAction($response, function (int $passengerId) use ($args, $comment): string {
+            $this->service->report((int) $args['id'], $passengerId, $comment);
+
+            return 'Problème signalé. Aucun crédit ne bouge : un employé va étudier ce trajet.';
+        });
+    }
+
+    /**
+     * Annuler, valider et signaler répondent de la même façon : « Mes trajets »
+     * avec un message si c'est fait, avec la raison si c'est refusé.
+     *
+     * @param callable(int): string $action Reçoit le passager, renvoie le message.
+     */
+    private function passengerAction(Response $response, callable $action): Response
     {
         try {
-            $this->service->dispute((int) $args['id'], (int) $_SESSION['user']['id']);
+            $_SESSION['flash'] = $action((int) $_SESSION['user']['id']);
         } catch (Refusal $refusal) {
             return $this->renderPassengerHistory($response, $refusal->getMessage())
                 ->withStatus($refusal->getCode());
         }
-
-        $_SESSION['flash'] = 'Problème signalé. Un employé va étudier ce trajet.';
 
         return $response->withHeader('Location', '/rides')->withStatus(302);
     }
@@ -334,16 +371,11 @@ class RideController
      */
     public function cancelBooking(Request $request, Response $response, array $args): Response
     {
-        try {
-            $refund = $this->service->cancelBooking((int) $args['id'], (int) $_SESSION['user']['id']);
-        } catch (Refusal $refusal) {
-            return $this->renderPassengerHistory($response, $refusal->getMessage())
-                ->withStatus($refusal->getCode());
-        }
+        return $this->passengerAction($response, function (int $passengerId) use ($args): string {
+            $refund = $this->service->cancelBooking((int) $args['id'], $passengerId);
 
-        $_SESSION['flash'] = "Réservation annulée : {$refund} crédits remboursés.";
-
-        return $response->withHeader('Location', '/rides')->withStatus(302);
+            return "Réservation annulée : {$refund} crédits remboursés.";
+        });
     }
 
     /*--------------------------------------------------------------------

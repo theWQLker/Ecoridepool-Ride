@@ -46,7 +46,7 @@
 						</div>
 
 						<div class="text-sm text-gray-600">
-							<strong>{{ group == 'canceled' ? 'Remboursé :' : 'Payé :' }}</strong>
+							<strong>{{ group in ['canceled', 'refunded'] ? 'Remboursé :' : 'Payé :' }}</strong>
 							{{ paid }}
 							crédits
 						</div>
@@ -59,24 +59,47 @@
 									Annuler ma réservation
 								</button>
 							</form>
-						{% elseif ride.status == 'completed' and group in ['completed', 'disputed'] %}
-							<div class="flex flex-col space-y-2 pt-2">
-								{% if not ride.review_exists %}
-									<form method="GET" action="/review/{{ ride.id }}">
-										<button class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-1 rounded w-full">
-											Laisser un avis
-										</button>
-									</form>
-								{% endif %}
-
-								<form method="POST" action="/dispute/{{ ride.id }}">{% include 'partials/csrf.twig' %}
-									<button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-1 rounded w-full">
-										Signaler un problème
+						{% elseif group == 'to validate' %}
+							<p class="text-sm text-gray-700">
+								Comment s'est passé ce trajet ? Votre réponse est définitive.
+							</p>
+							<form method="POST" action="/rides/{{ ride.id }}/validate" onsubmit="return confirm('Confirmer que tout s\'est bien passé ? Le conducteur sera payé.')">{% include 'partials/csrf.twig' %}
+								<button type="submit" class="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded w-full">
+									Tout s'est bien passé
+								</button>
+							</form>
+							{# Ouvert à la demande, sans JavaScript.
+							   EN: opens on demand, no JavaScript needed. #}
+							<details class="border border-red-200 rounded">
+								<summary class="cursor-pointer text-red-700 text-sm text-center px-4 py-2">Il y a eu un problème</summary>
+								<form method="POST" action="/rides/{{ ride.id }}/report" class="p-3 space-y-2">{% include 'partials/csrf.twig' %}
+									<label for="comment-{{ ride.id }}" class="block text-sm text-gray-700">
+										Décrivez le problème ({{ constant('App\\Services\\CarpoolService::MAX_REPORT_LENGTH') }} caractères au maximum)
+									</label>
+									<textarea id="comment-{{ ride.id }}" name="comment" rows="4" required maxlength="{{ constant('App\\Services\\CarpoolService::MAX_REPORT_LENGTH') }}" class="w-full px-3 py-2 border rounded text-sm"></textarea>
+									<button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 rounded w-full">
+										Envoyer le signalement
 									</button>
 								</form>
-							</div>
-						{% elseif ride.status == 'disputed' %}
-							<p class="text-sm text-gray-600">Vous avez signalé un problème sur ce trajet.</p>
+							</details>
+						{% elseif group == 'disputed' %}
+							<p class="text-sm text-gray-600">Vous avez signalé un problème. Un employé va décider ; aucun crédit ne bouge avant.</p>
+						{% elseif group == 'completed' and not ride.review_exists %}
+							<form method="GET" action="/review/{{ ride.id }}">
+								<button class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-1 rounded w-full">
+									Laisser un avis
+								</button>
+							</form>
+						{% endif %}
+						{% if ride.report_comment %}
+							<p class="text-sm text-gray-600 break-words">
+								<strong>Votre signalement :</strong>
+								{{ ride.report_comment }}</p>
+						{% endif %}
+						{% if ride.decided_at %}
+							<p class="text-sm text-gray-600">
+								<strong>Décision :</strong>
+								{{ ride.status == 'refunded' ? 'vous êtes remboursé.' : 'le conducteur est payé.' }}</p>
 						{% endif %}
 					</div>
 				{% endfor %}

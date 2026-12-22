@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Services\CarpoolService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
+use App\Services\TripMailer;
 
 class CarpoolController
 {
@@ -128,12 +129,16 @@ class CarpoolController
     }
 
     /**
-     * Le conducteur clôture son trajet et reçoit ses crédits.
-     * EN: the driver closes their carpool and gets paid.
+     * Le conducteur indique l'arrivée. Il sera payé quand ses passagers valident.
+     * EN: the driver marks the arrival. Payment comes when passengers confirm.
      */
     public function completeCarpool(Request $request, Response $response, array $args): Response
     {
-        return $this->driverAction($response, (int) $args['id'], $this->service->close(...));
+        return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
+            $bookingIds = $this->service->arrive($carpoolId, $driverId);
+            (new TripMailer($this->db))->arrived($bookingIds);
+            $_SESSION['flash'] = 'Arrivée enregistrée. Vous serez payé quand vos passagers auront validé le trajet.';
+        });
     }
 
     /**
@@ -143,13 +148,14 @@ class CarpoolController
     public function cancelCarpool(Request $request, Response $response, array $args): Response
     {
         return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
-            $refunded = $this->service->cancel($carpoolId, $driverId);
-            $_SESSION['flash'] = "Trajet annulé, réservations remboursées : {$refunded}.";
+            $bookingIds = $this->service->cancel($carpoolId, $driverId);
+            (new TripMailer($this->db))->canceled($bookingIds);
+            $_SESSION['flash'] = 'Trajet annulé, réservations remboursées : ' . count($bookingIds) . '.';
         });
     }
 
     /**
-     * Démarrer, clôturer et annuler répondent de la même façon : le tableau de
+     * Démarrer, arriver et annuler répondent de la même façon : le tableau de
      * bord si c'est fait, la page du trajet avec la raison si c'est refusé.
      *
      * @param callable(int, int): void $action

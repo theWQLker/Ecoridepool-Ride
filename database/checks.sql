@@ -31,19 +31,28 @@ SELECT 'places occupées différentes des réservations actives', COUNT(*)
          GROUP BY c.id, c.occupied_seats
         HAVING c.occupied_seats <> COALESCE(SUM(r.passenger_count), 0)) t
 UNION ALL
+-- Payée, annulée ou remboursée : tout ce que le passager a versé est réparti.
 SELECT 'réservation close mal équilibrée (mouvements différents de 0)', COUNT(*)
   FROM (SELECT r.id
           FROM ride_requests r LEFT JOIN credit_movements m ON m.ride_request_id = r.id
-         WHERE r.status <> 'accepted'
+         WHERE r.status IN ('completed', 'canceled', 'refunded')
          GROUP BY r.id
         HAVING COALESCE(SUM(m.amount), 0) <> 0 OR COUNT(m.id) = 0) t
 UNION ALL
-SELECT 'réservation en cours sans son débit', COUNT(*)
+-- À venir, à valider ou signalée : les crédits du passager sont retenus.
+SELECT 'crédits retenus différents du prix payé', COUNT(*)
   FROM (SELECT r.id
           FROM ride_requests r LEFT JOIN credit_movements m ON m.ride_request_id = r.id
-         WHERE r.status = 'accepted'
+         WHERE r.status IN ('accepted', 'disputed')
          GROUP BY r.id, r.passenger_count, r.price_per_seat
         HAVING COALESCE(SUM(m.amount), 0) + r.passenger_count * r.price_per_seat <> 0) t
+UNION ALL
+SELECT 'conducteur payé deux fois, ou sans réservation terminée', COUNT(*)
+  FROM (SELECT r.id
+          FROM ride_requests r
+          LEFT JOIN credit_movements m ON m.ride_request_id = r.id AND m.type = 'earning'
+         GROUP BY r.id, r.status
+        HAVING COUNT(m.id) <> CASE WHEN r.status = 'completed' THEN 1 ELSE 0 END) t
 UNION ALL
 SELECT 'commission différente de 2 crédits par place', COUNT(*)
   FROM ride_requests WHERE commission <> passenger_count * 2
@@ -62,14 +71,28 @@ SELECT 'réservation dont le conducteur ou le trajet recopié diffère', COUNT(*
 UNION ALL
 SELECT 'statuts du trajet et de la réservation incompatibles', COUNT(*)
   FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
- WHERE (r.status = 'accepted' AND c.status NOT IN ('upcoming', 'in progress'))
-    OR (r.status = 'completed' AND c.status NOT IN ('completed', 'disputed', 'resolved'))
-    OR (r.status = 'disputed' AND c.status NOT IN ('disputed', 'resolved'))
+ WHERE (r.status = 'accepted' AND c.status = 'canceled')
+    OR (r.status IN ('completed', 'refunded') AND c.status NOT IN ('completed', 'disputed', 'resolved'))
+    OR (r.status = 'disputed' AND c.status <> 'disputed')
 UNION ALL
-SELECT 'trajet en litige ou résolu sans passager qui a signalé', COUNT(*)
+SELECT 'trajet en litige sans signalement ouvert', COUNT(*)
   FROM carpools c
- WHERE c.status IN ('disputed', 'resolved')
+ WHERE c.status = 'disputed'
    AND NOT EXISTS (SELECT 1 FROM ride_requests r WHERE r.carpool_id = c.id AND r.status = 'disputed')
+UNION ALL
+SELECT 'trajet résolu sans signalement tranché', COUNT(*)
+  FROM carpools c
+ WHERE c.status = 'resolved'
+   AND NOT EXISTS (SELECT 1 FROM ride_requests r
+                    WHERE r.carpool_id = c.id AND r.report_comment IS NOT NULL AND r.decided_at IS NOT NULL)
+UNION ALL
+SELECT 'signalement sans commentaire, ou décision incohérente', COUNT(*)
+  FROM ride_requests
+ WHERE (status = 'disputed' AND (report_comment IS NULL OR decided_at IS NOT NULL))
+    OR (status = 'refunded' AND decided_at IS NULL)
+    OR (status = 'completed' AND report_comment IS NOT NULL AND decided_at IS NULL)
+    OR (status IN ('accepted', 'canceled') AND (report_comment IS NOT NULL OR decided_at IS NOT NULL))
+    OR (decided_by IS NOT NULL AND decided_at IS NULL)
 UNION ALL
 SELECT 'trajet avec le véhicule d''un autre conducteur', COUNT(*)
   FROM carpools c JOIN vehicles v ON v.id = c.vehicle_id
@@ -90,9 +113,10 @@ SELECT 'note du conducteur différente de la moyenne des avis approuvés', COUNT
          GROUP BY u.id, u.driver_rating
         HAVING COALESCE(u.driver_rating, 0) <> COALESCE(ROUND(AVG(a.rating), 2), 0)) t
 UNION ALL
-SELECT 'réservation terminée sans date, ou date sans fin de trajet', COUNT(*)
-  FROM ride_requests
- WHERE (status IN ('completed', 'disputed')) <> (completed_at IS NOT NULL);
+SELECT 'heure d''arrivée absente, ou écrite avant l''arrivée', COUNT(*)
+  FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
+ WHERE r.status <> 'canceled'
+   AND (c.status IN ('completed', 'disputed', 'resolved')) <> (r.completed_at IS NOT NULL);
 
 -- ── 2. Ce que garantissent les contraintes (utile si TiDB les ignore) ──────
 SELECT 'lien vers une ligne absente' AS controle,
@@ -103,7 +127,9 @@ SELECT 'lien vers une ligne absente' AS controle,
      + (SELECT COUNT(*) FROM ride_requests r LEFT JOIN users p ON p.id = r.passenger_id
                                              LEFT JOIN users d ON d.id = r.driver_id
                                              LEFT JOIN carpools c ON c.id = r.carpool_id
-         WHERE p.id IS NULL OR d.id IS NULL OR c.id IS NULL)
+                                             LEFT JOIN users e ON e.id = r.decided_by
+         WHERE p.id IS NULL OR d.id IS NULL OR c.id IS NULL
+            OR (r.decided_by IS NOT NULL AND e.id IS NULL))
      + (SELECT COUNT(*) FROM ride_reviews a LEFT JOIN ride_requests r ON r.id = a.ride_request_id
                                             LEFT JOIN users u ON u.id = a.reviewer_id
                                             LEFT JOIN users t ON t.id = a.target_id
@@ -138,7 +164,8 @@ SELECT 'mouvement de signe, de titulaire ou de lien incorrect', COUNT(*)
 
 -- ── 3. Les totaux de la plateforme, pour lecture ───────────────────────────
 -- Les crédits distribués ou rechargés sont soit sur un compte, soit chez la
--- plateforme, soit retenus sur une réservation en cours. Reste = 0.
+-- plateforme, soit retenus sur une réservation à venir, en cours, à valider ou
+-- signalée. Reste = 0.
 SELECT SUM(CASE WHEN type = 'commission' THEN amount ELSE 0 END)                       AS commissions,
        SUM(CASE WHEN type = 'eco_bonus' AND user_id IS NULL THEN -amount ELSE 0 END)   AS bonus_rendus,
        SUM(CASE WHEN user_id IS NULL THEN amount ELSE 0 END)                           AS resultat_net,
@@ -148,5 +175,5 @@ SELECT SUM(CASE WHEN type = 'commission' THEN amount ELSE 0 END)                
          - (SELECT COALESCE(SUM(credits), 0) FROM users)
          - SUM(CASE WHEN user_id IS NULL THEN amount ELSE 0 END)
          - (SELECT COALESCE(SUM(passenger_count * price_per_seat), 0)
-              FROM ride_requests WHERE status = 'accepted')                            AS reste
+              FROM ride_requests WHERE status IN ('accepted', 'disputed'))             AS reste
   FROM credit_movements;
