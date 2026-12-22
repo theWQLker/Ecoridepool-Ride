@@ -21,22 +21,39 @@ use Slim\Psr7\Response as SlimResponse;
  * Trajet : pas de session → 302 /login ; compte absent ou suspendu en base
  * → session détruite, 302 /login ; rôle hors liste → 403 ; sinon on passe.
  *
+ * Sans liste de rôles (null), il ne vérifie que « connecté et compte actif » :
+ * c'est le contrôle des routes ouvertes à tout compte (profil, réservation,
+ * avis). Une seule classe relit la suspension, pas deux copies qui
+ * divergeraient.
+ *
  * EN: put on a route group, it decides once, before any controller, whether
  * the request may enter. The role and suspension are re-read from the
  * database on every request, so a demoted or suspended account loses access
  * at once. No session → 302 /login; missing or suspended account → session
- * destroyed, 302 /login; role not in the list → 403.
+ * destroyed, 302 /login; role not in the list → 403. With a null role list
+ * it only checks "logged in and active", for routes open to every account.
  */
 class RoleMiddleware implements MiddlewareInterface
 {
     /**
-     * @param string[] $rolesAutorises Rôles admis dans le groupe. Une liste,
-     *        même avec un seul rôle : un groupe pourra en accepter plusieurs.
+     * @param string[]|null $rolesAutorises Rôles admis dans le groupe. Une
+     *        liste, même avec un seul rôle : un groupe pourra en accepter
+     *        plusieurs. null : tout rôle, pourvu que le compte soit actif.
      */
     public function __construct(
         private ContainerInterface $container,
-        private array $rolesAutorises
+        private ?array $rolesAutorises = null
     ) {
+    }
+
+    /**
+     * Middleware des routes ouvertes à tout compte connecté et non suspendu.
+     * Un nom explicite dans routes.php plutôt qu'un null qu'il faudrait deviner.
+     * EN: middleware for routes open to any logged-in, non-suspended account.
+     */
+    public static function compteActif(ContainerInterface $container): self
+    {
+        return new self($container, null);
     }
 
     public function process(Request $request, Handler $handler): Response
@@ -96,6 +113,11 @@ class RoleMiddleware implements MiddlewareInterface
      */
     private function roleAutorise(string $role): bool
     {
+        // Pas de liste : la route accepte tout rôle, seul l'état du compte compte.
+        if ($this->rolesAutorises === null) {
+            return true;
+        }
+
         // Chaque rôle a exactement les droits que la spécification lui donne :
         // aucun rôle « passe-partout ». true = comparaison stricte (type ET
         // valeur, comme ===) : sans lui, PHP convertirait avant de comparer.
