@@ -281,41 +281,97 @@ class CarpoolController
 
     /* ------------------------------------------------------------------
        startCarpool()
-       FR : Le conducteur démarre le trajet (status → in progress)
-       EN : Driver starts the carpool (status → in progress)
+       FR : Le conducteur démarre son trajet (upcoming → in progress, et
+            depuis aucun autre statut)
+       EN : Driver starts their own carpool (upcoming → in progress, and
+            from no other status)
     ------------------------------------------------------------------ */
     public function startCarpool(Request $request, Response $response, array $args): Response
     {
         $carpoolId = (int)$args['id'];
+        $driverId  = $_SESSION['user']['id'] ?? null;
 
-        $stmt = $this->db->prepare("SELECT * FROM carpools WHERE id = ?");
+        // Les conditions sont dans l'UPDATE, pas dans un SELECT fait avant :
+        // entre une lecture et une écriture, une autre requête peut changer le
+        // statut. Sans « upcoming » ici, un trajet terminé redémarrait, se
+        // clôturait de nouveau, et le conducteur était payé à chaque tour.
+        // EN: the conditions live in the UPDATE itself, so nothing can change
+        // between the check and the write. A completed ride cannot restart.
+        $stmt = $this->db->prepare("
+            UPDATE carpools
+               SET status = 'in progress'
+             WHERE id = :id
+               AND driver_id = :driver_id
+               AND status = 'upcoming'
+               AND occupied_seats > 0
+        ");
+        $stmt->execute(['id' => $carpoolId, 'driver_id' => $driverId]);
+
+        // rowCount() est le verdict : 0 ligne modifiée, rien n'a changé en base.
+        if ($stmt->rowCount() === 0) {
+            return $this->refuserTransition($response, $carpoolId, 'upcoming');
+        }
+
+        return $response->withHeader('Location', '/driver/dashboard')->withStatus(302);
+    }
+
+    /**
+     * refuserTransition()
+     * FR : Explique au conducteur pourquoi son trajet n'a pas changé de statut.
+     *      Cette lecture vient après le refus et ne sert qu'au message : la
+     *      décision est déjà prise par l'UPDATE conditionnel.
+     * EN : Tells the driver why the ride did not change status. This read only
+     *      feeds the message; the conditional UPDATE already decided.
+     *
+     * @param string $statutAttendu Statut exigé par l'action refusée.
+     */
+    private function refuserTransition(Response $response, int $carpoolId, string $statutAttendu): Response
+    {
+        $stmt = $this->db->prepare("SELECT driver_id, status, occupied_seats FROM carpools WHERE id = ?");
         $stmt->execute([$carpoolId]);
         $carpool = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        // 404 si le trajet n’existe pas • 404 if carpool not found
         if (!$carpool) {
-            $response->getBody()->write("Carpool not found.");
+            $response->getBody()->write("Ce trajet n'existe pas.");
             return $response->withStatus(404);
         }
 
-        // Le middleware garantit « un conducteur », pas « le conducteur de CE
-        // trajet » : sans ce contrôle, n'importe quel conducteur démarre le
-        // trajet d'un autre en changeant l'id dans l'URL.
+        // Avant tout message sur le statut : l'état du trajet d'un autre
+        // conducteur ne regarde pas celui qui demande.
         if (!$this->estAuConducteurConnecte($carpool)) {
-            return $response->withStatus(403);
+            return $this->reloadCarpoolWithMessage(
+                $response,
+                $carpoolId,
+                "Action refusée : ce trajet appartient à un autre conducteur."
+            )->withStatus(403);
         }
 
-        // Refuse de démarrer si aucun passager
-        if ((int)$carpool['occupied_seats'] === 0) {
-            $response->getBody()->write("Cannot start ride with 0 passengers.");
-            return $response->withStatus(400);
+        if ($statutAttendu === 'upcoming' && $carpool['status'] === 'upcoming' && (int)$carpool['occupied_seats'] === 0) {
+            return $this->reloadCarpoolWithMessage(
+                $response,
+                $carpoolId,
+                "Impossible de démarrer : aucun passager n'a réservé ce trajet."
+            )->withStatus(400);
         }
 
-        // Passage au statut “in progress”
-        $this->db->prepare("UPDATE carpools SET status = 'in progress' WHERE id = ?")
-            ->execute([$carpoolId]);
+        $raison = match ($carpool['status']) {
+            'upcoming'    => "ce trajet n'a pas encore démarré.",
+            'in progress' => "ce trajet est déjà en cours.",
+            'completed'   => "ce trajet est déjà terminé.",
+            'disputed'    => "ce trajet fait l'objet d'un litige.",
+            'resolved'    => "ce trajet est clos, son litige est résolu.",
+            'canceled'    => "ce trajet est annulé.",
+            default       => "le statut de ce trajet ne le permet pas.",
+        };
+        $action = $statutAttendu === 'upcoming' ? 'démarrer' : 'clôturer';
 
-        return $response->withHeader('Location', '/driver/dashboard')->withStatus(302);
+        // 409 Conflict : la demande est correcte et vient du bon conducteur,
+        // c'est l'état actuel du trajet qui s'y oppose.
+        return $this->reloadCarpoolWithMessage(
+            $response,
+            $carpoolId,
+            "Impossible de {$action} : {$raison}"
+        )->withStatus(409);
     }
 
     /**
@@ -326,9 +382,7 @@ class CarpoolController
      */
     private function estAuConducteurConnecte(array $carpool): bool
     {
-        // Pas de nouvelle requête : startCarpool a déjà lu le trajet en base.
-        // La question « qui ? » se règle ici ; « depuis quel statut ? » relève
-        // de feature/cycle-de-vie-trajet (update conditionnel sur le statut).
+        // Pas de nouvelle requête : l'appelant a déjà lu le trajet en base.
         $idSession = $_SESSION['user']['id'] ?? null;
 
         // Sans session, on n'est jamais propriétaire.
