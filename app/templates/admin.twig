@@ -61,6 +61,7 @@
 								<select class="role-select w-full border rounded text-sm px-2 py-1 mt-1" data-user-id="{{ user.id }}">
 									<option value="user" {% if user.role == 'user' %} selected {% endif %}>User</option>
 									<option value="driver" {% if user.role == 'driver' %} selected {% endif %}>Driver</option>
+									<option value="employee" {% if user.role == 'employee' %} selected {% endif %}>Employee</option>
 									<option value="admin" {% if user.role == 'admin' %} selected {% endif %}>Admin</option>
 								</select>
 							</div>
@@ -118,6 +119,7 @@
 										<select class="role-select w-full border rounded text-sm px-2 py-1" data-user-id="{{ user.id }}">
 											<option value="user" {% if user.role == 'user' %} selected {% endif %}>User</option>
 											<option value="driver" {% if user.role == 'driver' %} selected {% endif %}>Driver</option>
+									<option value="employee" {% if user.role == 'employee' %} selected {% endif %}>Employee</option>
 											<option value="admin" {% if user.role == 'admin' %} selected {% endif %}>Admin</option>
 										</select>
 									</td>
