@@ -93,4 +93,5 @@ conteneurs locaux, cookies gardés entre les requêtes) :
   - mot de passe de connexion écrit dans `error_log` et dans la console par
     `login.js`.
   Elles relèvent des tranches feature/validation, feature/model-layer et
-  feature/securite-acces.
+  feature/securite-acces. Depuis, le compte, le véhicule et les 20 crédits
+  s'écrivent en une seule transaction ([model-layer.md](model-layer.md)).

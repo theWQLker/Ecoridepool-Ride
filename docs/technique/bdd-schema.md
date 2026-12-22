@@ -203,10 +203,9 @@ Les autres choix sont expliqués en commentaire dans `schema.sql`.
 
 ## 7. Le point de sécurité
 
-Une règle dans la base tient même si le code se trompe. Le contrôleur vérifie
-qu'il reste une place, puis écrit : entre les deux, un autre passager peut
-réserver. La base refuse alors la deuxième écriture et l'application répond par
-un message.
+Une règle dans la base tient même si le code se trompe. La réservation
+verrouille le trajet avant de compter les places ; si ce contrôle manquait un
+jour, la base refuserait encore la place en trop.
 
 TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
 [deploiement.md](../deploiement.md), section 9, en tient compte.
@@ -223,8 +222,6 @@ TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
 
 ## 9. Limites
 
-- L'application n'écrit pas encore l'historique des crédits et débite toujours
-  5 crédits par place, quel que soit le prix en base.
-- La réservation n'est pas encore une transaction : un arrêt du serveur au
-  milieu peut laisser une réservation non payée.
+- L'historique des crédits, le prix par trajet et la réservation en transaction
+  sont arrivés après cette fiche : voir [model-layer.md](model-layer.md).
 - L'anonymisation d'un compte (RGPD) n'est pas codée.
