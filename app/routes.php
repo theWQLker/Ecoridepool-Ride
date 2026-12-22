@@ -125,7 +125,9 @@ return function (App $app) {
         $group->get('', [AdminController::class, 'dashboard']);
         $group->put('/update-user/{id}', [AdminController::class, 'updateUser']);
         $group->delete('/delete-user/{id}', [AdminController::class, 'deleteUser']);
-        $group->delete('/delete-ride/{id}', [AdminController::class, 'deleteRide']);
+        // delete-ride retirée : deleteRide n'a jamais existé (500), aucun
+        // bouton ni script ne l'appelait, et le sujet ne donne pas à l'admin
+        // la suppression de trajets. Une route absente ne peut pas planter.
         $group->post('/user/{id}/suspend', AdminController::class . ':suspendUser');
         $group->get('/graph-data', AdminController::class . ':getGraphData');
     })->add(new RoleMiddleware($container, ['admin']));
