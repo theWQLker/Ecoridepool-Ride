@@ -61,9 +61,15 @@ class Database
         ];
 
         // TLS exigé par TiDB Cloud Serverless (« insecure transport are
-        // prohibited »). On fait confiance au bundle CA du système sans
-        // épingler le nom d'hôte, car la passerelle serverless partage ses
-        // certificats entre hôtes. DB_SSL=0 pour un MySQL local non chiffré.
+        // prohibited »). Chiffrer ne suffit pas : sans vérifier le certificat,
+        // un serveur intercalé recevrait le mot de passe de la base. On vérifie
+        // donc le certificat contre le bundle CA du système. Sans CA lisible,
+        // la connexion échoue : fermé par défaut. DB_SSL=0 pour un MySQL local
+        // non chiffré (Docker de développement).
+        // EN: TLS is required by TiDB Cloud. Encryption alone is not enough:
+        // without certificate verification, a man-in-the-middle would receive
+        // the database password. The certificate is checked against the system
+        // CA bundle; with no readable CA the connection fails (fail closed).
         if (getenv('DB_SSL') !== '0') {
             $caCandidates = array_filter([
                 getenv('DB_SSL_CA') ?: null,
@@ -77,7 +83,7 @@ class Database
                 }
             }
             if (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
-                $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+                $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
             }
         }
 
