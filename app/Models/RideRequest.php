@@ -42,14 +42,47 @@ class RideRequest
     }
 
     /**
+     * EN: one booking by id, or null.
+     */
+    public function find(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM ride_requests WHERE id = ?');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Relit une réservation et la verrouille. À appeler après Carpool::lock,
+     * comme partout ailleurs.
+     * EN: reads and locks a booking. The carpool must already be locked.
+     */
+    public function lock(int $id): array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM ride_requests WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * EN: changes a booking's status. The caller holds the lock.
+     */
+    public function setStatus(int $id, string $status): void
+    {
+        $this->db->prepare('UPDATE ride_requests SET status = ? WHERE id = ?')->execute([$status, $id]);
+    }
+
+    /**
      * Réservations d'un passager avec leur trajet, et si l'avis est déjà donné.
+     * Départ et arrivée viennent de la réservation : si elle est annulée, le
+     * conducteur a pu modifier le trajet ensuite.
      * EN: a passenger's bookings with their trip and whether it was reviewed.
      */
     public function historyOf(int $passengerId): array
     {
         $stmt = $this->db->prepare('
-            SELECT r.*, c.departure_time, c.pickup_location, c.dropoff_location,
-                   c.status AS carpool_status,
+            SELECT r.*, c.departure_time, c.status AS carpool_status,
                    EXISTS (SELECT 1 FROM ride_reviews a WHERE a.ride_request_id = r.id) AS review_exists
               FROM ride_requests r
               JOIN carpools c ON c.id = r.carpool_id

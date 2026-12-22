@@ -6,6 +6,8 @@ use App\Models\Ride;
 use App\Models\RideRequest;
 use App\Models\Carpool;
 use App\Models\Review;
+use App\Services\CarpoolService;
+use App\Services\Refusal;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -28,6 +30,8 @@ class RideController
     private RideRequest $requestModel;
     /** @var Carpool     Modèle Carpool • Carpool model */
     private Carpool $carpoolModel;
+    /** @var CarpoolService Règles des trajets • Carpool rules */
+    private CarpoolService $service;
 
     /*--------------------------------------------------------------------
       __construct()
@@ -41,33 +45,48 @@ class RideController
         $this->rideModel    = new Ride($this->db);
         $this->requestModel = new RideRequest($this->db);
         $this->carpoolModel = new Carpool($this->db);
+        $this->service      = new CarpoolService($this->db);
     }
 
-    /*--------------------------------------------------------------------
-      getPassengerRideHistory()
-      FR : Historique trajets (passager) groupé par statut covoiturage
-      EN : Passenger ride history grouped by carpool status
-    --------------------------------------------------------------------*/
+    /**
+     * Historique du passager.
+     * EN: passenger ride history.
+     */
     public function getPassengerRideHistory(Request $request, Response $response): Response
     {
-        $userId = $_SESSION['user']['id'];
+        return $this->renderPassengerHistory($response);
+    }
 
-        $rides = $this->requestModel->historyOf((int) $userId);
-
-        // Initialise groupes par statut
+    /**
+     * Les réservations du passager, rangées par statut, avec la raison d'un
+     * refus éventuel.
+     * EN: the passenger's bookings grouped by status, with an optional error.
+     */
+    private function renderPassengerHistory(Response $response, ?string $error = null): Response
+    {
+        // L'ordre des groupes est celui de la page.
         $grouped = [
             'upcoming'    => [],
             'in progress' => [],
+            'disputed'    => [],
             'completed'   => [],
+            'resolved'    => [],
             'canceled'    => [],
         ];
-        foreach ($rides as $ride) {
-            $status = $ride['carpool_status'];
-            if (isset($grouped[$status])) $grouped[$status][] = $ride;
+        foreach ($this->requestModel->historyOf((int) $_SESSION['user']['id']) as $ride) {
+            // Une réservation annulée reste annulée, même si le trajet part
+            // avec d'autres passagers.
+            $group = $ride['status'] === 'canceled' ? 'canceled' : $ride['carpool_status'];
+            $grouped[$group][] = $ride;
         }
 
+        $flash = $_SESSION['flash'] ?? null;
+        unset($_SESSION['flash']);
+
         return $this->view->render($response, 'rides.twig', [
-            'grouped_rides' => $grouped
+            'grouped_rides' => array_filter($grouped),
+            'flash'         => $flash,
+            'error'         => $error,
         ]);
     }
 
@@ -287,46 +306,20 @@ class RideController
         }
     }
 
-    /*--------------------------------------------------------------------
-      cancelRide()
-      FR : Passager annule sa demande → rembourse crédits
-      EN : Passenger cancels request → refund credits
-    --------------------------------------------------------------------*/
-    public function cancelRide(Request $request, Response $response, array $args): Response
+    /**
+     * Le passager annule sa réservation et récupère ses crédits.
+     * EN: the passenger cancels their booking and is refunded.
+     */
+    public function cancelBooking(Request $request, Response $response, array $args): Response
     {
-        $rideId = (int)$args['id'];
-        $userId = $_SESSION['user']['id'];
-
-        // 1. Récupère demande
-        $stmt = $this->db->prepare("
-            SELECT * FROM ride_requests
-            WHERE id = ? AND passenger_id = ?
-        ");
-        $stmt->execute([$rideId, $userId]);
-        $ride = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$ride || $ride['status'] !== 'pending') {
-            // Simple redirection si déjà traité
-            return $response->withHeader('Location', '/rides')->withStatus(302);
+        try {
+            $refund = $this->service->cancelBooking((int) $args['id'], (int) $_SESSION['user']['id']);
+        } catch (Refusal $refusal) {
+            return $this->renderPassengerHistory($response, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
         }
 
-        // 2. Annule
-        $this->db->prepare("UPDATE ride_requests SET status='canceled' WHERE id=?")
-            ->execute([$rideId]);
-
-        // 3. Rembourse ce qui a été payé : le prix figé dans la réservation
-        $refund = $ride['passenger_count'] * $ride['price_per_seat'];
-        $this->db->prepare("UPDATE users SET credits = credits + ? WHERE id = ?")
-            ->execute([$refund, $userId]);
-
-        // 4. Libère sièges s’il y avait carpool
-        if (!empty($ride['carpool_id'])) {
-            $this->db->prepare("
-                UPDATE carpools
-                   SET occupied_seats = occupied_seats - ?
-                 WHERE id = ?
-            ")->execute([$ride['passenger_count'], $ride['carpool_id']]);
-        }
+        $_SESSION['flash'] = "Réservation annulée : {$refund} crédits remboursés.";
 
         return $response->withHeader('Location', '/rides')->withStatus(302);
     }

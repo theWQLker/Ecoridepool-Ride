@@ -197,6 +197,16 @@ class Carpool
     }
 
     /**
+     * Rend des places annulées. L'appelant tient le verrou.
+     * EN: gives cancelled seats back. The caller holds the lock.
+     */
+    public function releaseSeats(int $id, int $seats): void
+    {
+        $this->db->prepare('UPDATE carpools SET occupied_seats = occupied_seats - ? WHERE id = ?')
+            ->execute([$seats, $id]);
+    }
+
+    /**
      * Fait passer un trajet d'un statut au suivant, pour son conducteur.
      *
      * Les conditions sont dans l'UPDATE, pas dans une lecture faite avant :
@@ -340,29 +350,6 @@ class Carpool
         if ($carpoolId !== null) {
             $this->decrementOccupiedSeats($carpoolId, (int)$rideInfo['passenger_count']);
             // checkAndMarkAsCompleted appelé dans decrementOccupiedSeats
-        }
-    }
-
-    /*--------------------------------------------------------------------
-      decrementSeatsByRide()
-      FR : Libère des sièges suite à l’annulation d’un ride.
-      EN : Free seats when a ride is cancelled.
-    --------------------------------------------------------------------*/
-    public function decrementSeatsByRide(int $rideId): void
-    {
-        $stmt = $this->db->prepare("
-            SELECT r.driver_id, rr.passenger_count
-            FROM rides r
-            JOIN ride_requests rr ON r.passenger_id = rr.passenger_id
-            WHERE r.id = :ride_id
-        ");
-        $stmt->execute(['ride_id' => $rideId]);
-        $info = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$info) return;
-
-        $carpoolId = $this->getActiveCarpoolId($info['driver_id']);
-        if ($carpoolId !== null) {
-            $this->decrementOccupiedSeats($carpoolId, (int)$info['passenger_count']);
         }
     }
 }

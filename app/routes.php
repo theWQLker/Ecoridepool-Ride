@@ -83,6 +83,7 @@ return function (App $app) {
         $group->post('/profile/top-up', [ProfileController::class, 'topUp']);
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
+        $group->post('/rides/{id}/cancel', [RideController::class, 'cancelBooking']);
         $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
         $group->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
         $group->post('/review/submit', [ReviewController::class, 'submit']);
@@ -105,15 +106,6 @@ return function (App $app) {
         $group->post('/vehicles', [DriverController::class, 'addVehicle']);
         $group->post('/vehicles/{id}/delete', [DriverController::class, 'deleteVehicle']);
     })->add(new RoleMiddleware($container, ['driver']));
-
-    // =========================
-    // PASSENGER ROUTES
-    // =========================
-    // complete-ride et cancel-ride retirées (5 routes) : aucun template rendu ni
-    // aucun JS ne les appelait (seul carpool.twig, que rien n'affiche), et
-    // completeRide lit la table rides, absente des dumps. Une route supprimée
-    // ne peut plus être attaquée ; cancelRide sera rebranché par
-    // feature/cycle-de-vie-trajet avec la règle d'annulation.
 
     // =========================
     // CARPOOL BROWSING (PASSENGER)

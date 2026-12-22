@@ -181,6 +181,74 @@ class CarpoolService
     }
 
     /**
+     * Le passager annule sa réservation tant que le trajet n'a pas démarré.
+     * Tout lui est rendu, commission comprise : la plateforme ne la gagne qu'à
+     * la clôture.
+     *
+     * EN: a passenger cancels their booking before the trip starts and gets a
+     * full refund. The platform only earns its fee when the trip is closed.
+     *
+     * @return int Crédits remboursés.
+     * @throws Refusal
+     */
+    public function cancelBooking(int $bookingId, int $passengerId): int
+    {
+        return Transaction::run($this->db, function () use ($bookingId, $passengerId): int {
+            [$carpool, $booking] = $this->lockOwnBooking($bookingId, $passengerId);
+
+            if ($carpool['status'] !== 'upcoming') {
+                throw new Refusal("Annulation impossible : ce trajet n'est plus à venir.");
+            }
+            if ($booking['status'] !== 'accepted') {
+                throw new Refusal('Cette réservation est déjà annulée.');
+            }
+
+            $this->carpools->releaseSeats((int) $carpool['id'], (int) $booking['passenger_count']);
+
+            return $this->refund($booking);
+        });
+    }
+
+    /**
+     * Verrouille le trajet puis la réservation de ce passager, dans cet ordre.
+     * EN: locks the carpool, then this passenger's own booking.
+     *
+     * @return array{0: array, 1: array} Le trajet et la réservation.
+     * @throws Refusal
+     */
+    private function lockOwnBooking(int $bookingId, int $passengerId): array
+    {
+        // Première lecture sans verrou, pour savoir quel trajet verrouiller. Le
+        // trajet et le passager d'une réservation ne changent jamais.
+        $booking = $this->bookings->find($bookingId);
+        if ($booking === null) {
+            throw new Refusal("Cette réservation n'existe pas.", 404);
+        }
+        if ((int) $booking['passenger_id'] !== $passengerId) {
+            throw new Refusal('Action refusée : cette réservation appartient à un autre passager.', 403);
+        }
+
+        $carpool = $this->carpools->lock((int) $booking['carpool_id']);
+
+        // Relue sous verrou : le statut, les places et le prix ont pu changer
+        // pendant l'attente.
+        return [$carpool, $this->bookings->lock($bookingId)];
+    }
+
+    /**
+     * Annule une réservation et rend ce qui a été payé. L'appelant tient les
+     * verrous et s'occupe des places.
+     */
+    private function refund(array $booking): int
+    {
+        $amount = self::paid($booking);
+        $this->bookings->setStatus((int) $booking['id'], 'canceled');
+        $this->movements->record((int) $booking['passenger_id'], 'refund', $amount, (int) $booking['id']);
+
+        return $amount;
+    }
+
+    /**
      * Le conducteur démarre son trajet (upcoming → in progress).
      * EN: the driver starts their own carpool.
      *
