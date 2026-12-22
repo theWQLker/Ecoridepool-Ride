@@ -188,125 +188,43 @@ erDiagram
   }
 ```
 
-## 6. Le trajet d'une réservation
+## 6. Les décisions principales
 
-1. `POST /carpools/{id}/join` : le contrôleur vérifie les places, le solde et
-   l'absence de réservation, comme avant.
-2. Il écrit la réservation, les places, puis le débit. La base contrôle chaque
-   écriture : unicité (passager, trajet), `occupied_seats <= total_seats`, solde
-   jamais négatif.
-3. Si une autre requête est passée entre l'étape 1 et l'étape 2, la base refuse.
-   Le contrôleur défait ce qui était écrit et répond 409 avec un message.
+| Décision | Pourquoi |
+|---|---|
+| **Refuser la suppression d'un compte qui a un historique** | Effacer un conducteur effaçait ses trajets et les réservations de ses passagers, sans les rembourser. L'admin le suspend à la place. |
+| **Une ligne par mouvement de crédits** | Le solde dit combien, l'historique dit pourquoi. Un compte est juste si son solde est égal à la somme de ses mouvements. |
+| **Prix figé dans la réservation** | Le conducteur peut changer son prix. Le remboursement doit rendre ce qui a été payé. |
+| **Une seule réservation par passager et par trajet** | Un double clic ne doit pas faire payer deux fois. |
+| **Listes fermées pour les statuts et l'énergie** | `canceled` et `cancelled` cohabitaient, et le filtre « essence » ne trouvait pas toutes les voitures. |
+| **Plateforme sans compte (`user_id` NULL)** | Elle n'a ni email ni mot de passe. Un faux compte apparaîtrait dans la liste de l'admin. |
 
-L'étape 3 défait à la main, sans transaction. Si le serveur s'arrête au milieu,
-il peut rester une réservation non payée : la transaction viendra avec la
-couche modèle.
+Les autres choix sont expliqués en commentaire dans `schema.sql`.
 
-## 7. Les décisions et leur justification
+## 7. Le point de sécurité
 
-| Décision | Pourquoi | Écarté |
-|---|---|---|
-| **Une ligne par mouvement** en plus du solde | Le solde seul dit combien, pas pourquoi. Avec l'historique, un écart se voit et s'explique. | Le solde seul ; ou supprimer `users.credits`, que toute l'application lit. |
-| **Plateforme = `user_id` NULL** | Elle n'a ni email ni mot de passe. Un faux compte apparaîtrait dans la liste de l'admin et pourrait se connecter. | Un compte « plateforme » ; une table à part, qui empêcherait de tout additionner en une requête. |
-| **Un trajet terminé s'équilibre à 0** | 24 payés = 22 au conducteur + 2 à la plateforme. Un bonus s'écrit en deux lignes, + et −. Aucun crédit ne se crée en route. | N'écrire que les lignes des comptes : le gain de la plateforme ne serait pas vérifiable. |
-| **Kilomètres offerts une seule fois : colonne calculée + UNIQUE** | La base remplit `one_time_type` pour les deux cadeaux, NULL sinon. UNIQUE accepte plusieurs NULL, donc seuls les cadeaux sont limités. Deux clics au même moment ne passent pas. | Une case « déjà activé » dans `users`, à lire puis écrire : deux requêtes peuvent lire en même temps. UNIQUE (compte, type) : interdirait une deuxième recharge. |
-| **RESTRICT dès qu'il y a un historique** | Avec CASCADE, effacer un passager efface ses réservations et fausse les comptes du conducteur. | CASCADE partout, comme en 2025. |
-| **CASCADE pour les véhicules seulement** | Une voiture sans propriétaire n'a pas de sens. Si elle a servi, la clé du trajet bloque l'ensemble. | |
-| **Prix figé dans la réservation** | Le conducteur peut changer son prix : le remboursement doit rendre ce qui a été payé. | Relire le prix du trajet. |
-| **UNSIGNED pour les quantités** | Le refus du négatif vient du type, aucun réglage du serveur ne le désactive. | CHECK seul, que TiDB peut ignorer. |
-| **ENUM pour les statuts et l'énergie** | `canceled` et `cancelled` cohabitaient, comme `petrol` et `gasoline`. Une valeur hors liste est refusée. | Texte libre ; tables de référence, trop pour des listes de quatre à huit valeurs qui changent avec le code. |
-| **Distance et durée NULL** | Le formulaire ne les demande pas encore. NULL dit « inconnue », 0 serait faux. | 0 par défaut. |
-| **`utf8mb4_unicode_ci` écrit partout** | Chaque serveur a sa collation par défaut. En `utf8mb4_bin`, chercher « lyon » ne trouve pas « Lyon ». | Laisser le défaut : la recherche se comporterait autrement en ligne. |
-| **`suspended`, pas `status`** | La base en ligne a les deux. Le code ne lit que `suspended`. | |
-| **Pas de statut `pending` pour une réservation** | Aucun code accessible ne l'écrit : une réservation est acceptée tout de suite. | |
+Une règle dans la base tient même si le code se trompe. Le contrôleur vérifie
+qu'il reste une place, puis écrit : entre les deux, un autre passager peut
+réserver. La base refuse alors la deuxième écriture et l'application répond par
+un message.
 
-### Annuler puis réserver de nouveau
+TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
+[deploiement.md](../deploiement.md), section 9, en tient compte.
 
-L'unicité (passager, trajet) vaut aussi pour une réservation annulée. Réserver
-de nouveau devra donc remettre la même ligne à `accepted`, pas en créer une.
-L'annulation n'existe pas encore dans l'application : c'est la règle à suivre
-quand elle sera codée. Les mouvements, eux, gardent la trace des deux fois.
-
-### Supprimer un compte
-
-`DELETE /admin/delete-user/{id}` efface un compte sans historique (la ligne de
-cadeau d'inscription part avec lui) et répond 409 dès qu'il a un trajet, une
-réservation, un avis ou un autre mouvement : l'admin peut alors le suspendre.
-Avant, les réservations du compte étaient annulées **avant** l'échec de la
-suppression, et le restaient.
-
-## 8. MySQL en local, TiDB en ligne
-
-TiDB parle le même langage que MySQL, avec des écarts. Voici ce qui est établi
-par la documentation et par des essais sur des TiDB locaux, dont la version de
-l'instance en ligne (v8.5.3).
-
-| Point | Certain | Source |
-|---|---|---|
-| Clés étrangères | Appliquées, actives par défaut, stables depuis v8.5.0 | [doc](https://docs.pingcap.com/tidb/stable/foreign-key), essai |
-| CHECK | **Ignorées par défaut**, avec un simple avertissement. Il faut `tidb_enable_check_constraint = ON` avant de créer les tables | [doc](https://docs.pingcap.com/tidb/stable/constraints), essai |
-| UNIQUE, ENUM, UNSIGNED, colonne calculée | Appliqués dans tous les cas | essai |
-| CHECK et `ON DELETE` écrit sur la même colonne | Table refusée, erreur 3823. Le schéma n'écrit donc pas la clause sur `credit_movements` : la suppression est refusée pareil | essai |
-| `mysqldump --single-transaction` | Échoue, erreur 1305 | essai |
-
-**À vérifier sur l'instance en ligne** : si l'offre gratuite permet le
-`SET GLOBAL`. La documentation ne le dit pas. La procédure de remplacement
-([deploiement.md](../deploiement.md), section 9) contrôle ce point et dit quoi
-faire s'il est refusé.
-
-## 9. Le point de sécurité
-
-- **Une règle dans la base tient même si le code se trompe.** Le contrôleur
-  vérifie les places puis écrit : entre les deux, une autre requête peut passer.
-  15 essais, 8 passagers sur une seule place en même temps :
-
-  | Base | Essais où le trajet a été vendu en trop |
-  |---|---|
-  | MySQL 8.0 | 0 sur 15 |
-  | TiDB 8.5.3, CHECK actives | 0 sur 15 |
-  | TiDB 8.5.3, CHECK ignorées (réglage par défaut) | 14 sur 15 |
-
-- **Les hashes de `seed.sql` sont publics**, et les mots de passe passager et
-  conducteur sont dans le README. C'est voulu en local. En ligne, les comptes
-  admin et employé changent de mot de passe avant l'ouverture de la base.
-- **Aucun identifiant dans les scripts.** Le mot de passe passe par un fichier
-  temporaire lisible par son seul propriétaire, pas en argument, où il serait
-  visible dans la liste des processus.
-- **`backups/` est ignoré par Git et par l'image** : une sauvegarde contient des
-  données personnelles.
-
-## 10. Comment on a vérifié
+## 8. Vérifications
 
 | Vérification | Résultat |
 |---|---|
-| Clone neuf, `cp .env.example .env`, `docker compose up` | `/health` 200, une connexion par rôle |
-| 33 écritures interdites (place en trop, solde négatif, note 0 et 6, `cancelled`, deuxième cadeau, suppressions…) | MySQL 33 refus ; TiDB CHECK actives 33 ; TiDB CHECK ignorées 16 |
-| `checks.sql` après chargement | 0 partout ; commissions 24, bonus 3, net 21 |
-| Réserver, démarrer, clôturer, noter, signaler, résoudre | fonctionne ; la clôture répondait 500 avant sur une base neuve |
-| Suppression d'un compte avec historique | 409, réservations inchangées |
-| Suppression d'un compte neuf avec son véhicule | 200, plus aucune ligne |
-| 10 réservations du même passager en même temps, 15 essais | une seule réservation à chaque fois |
-| Solde de 12, 6 trajets à 5 réservés en même temps, 15 essais | jamais de solde négatif |
-| Sauvegarder, supprimer le volume, restaurer, sauvegarder de nouveau (MySQL) | données identiques |
-| Même aller-retour sur TiDB 8.5.3 | données identiques, 13 CHECK et 11 clés étrangères présentes |
-| Fichier coupé, base déjà remplie, base vide | refusés avec un message |
+| Clone neuf puis `docker compose up` | l'application démarre, une connexion par rôle |
+| 33 écritures interdites sur MySQL 8 | 33 refus |
+| 8 passagers en même temps pour une place | une seule réservation |
+| Suppression d'un compte avec historique | refusée, réservations intactes |
+| Sauvegarde puis restauration | données identiques |
 
-Après une restauration, deux sauvegardes ne sont pas identiques au caractère
-près : MySQL ajoute la mention `CHARACTER SET utf8mb4`, TiDB des parenthèses
-dans les CHECK et un autre compteur d'identifiants. Les lignes de données, elles,
-sont les mêmes.
+## 9. Limites
 
-## 11. Ce qui reste, hors de cette tranche
-
-- **L'application n'écrit pas encore dans `credit_movements`.** Dès la première
-  réservation, `checks.sql` signale donc un écart entre soldes et mouvements.
-- **Elle débite toujours 5 crédits par place**, même si le trajet affiche un
-  autre prix en base. Clôturer un trajet de test à 24 crédits paie donc trop peu
-  le conducteur.
-- **Pas d'anonymisation.** Un compte avec historique ne peut pas être effacé. Le
-  RGPD donne un droit à l'effacement : la réponse serait de remplacer nom, email
-  et téléphone en gardant les lignes. C'est une limite connue, pas codée.
-- **Les préférences MongoDB d'un compte supprimé restent** : aucune clé
-  étrangère ne relie les deux bases.
-- `/register-driver` renvoie encore l'erreur SQL brute, et publier un trajet ne
-  vérifie pas que le véhicule appartient au conducteur.
+- L'application n'écrit pas encore l'historique des crédits et débite toujours
+  5 crédits par place, quel que soit le prix en base.
+- La réservation n'est pas encore une transaction : un arrêt du serveur au
+  milieu peut laisser une réservation non payée.
+- L'anonymisation d'un compte (RGPD) n'est pas codée.
