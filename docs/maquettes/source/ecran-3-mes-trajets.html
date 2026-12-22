@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes trajets | EcoRide</title>
+<meta name="description" content="Vos réservations EcoRide : trajets à venir, trajets à valider et historique.">
+<link rel="stylesheet" href="css/maquettes.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 48 48"><path d="M6 31v-6l4-1 5-6h13l6 6h5c2 0 3 1 3 3v4h-3M12 31h18" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="14" cy="32" r="3.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="33" cy="32" r="3.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M33 16c0-7 6-11 12-11 0 7-4 12-11 12" fill="currentColor"/><path d="M5 39h38" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-recherche" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-accueil" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trajets" viewBox="0 0 24 24"><path d="M3 15v-3l2-1 3-4h8l3 4h1a1 1 0 0 1 1 1v3h-2M7 15h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7" cy="16" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="16" r="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-compte" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-etoile" viewBox="0 0 20 20"><path d="m10 1.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" fill="currentColor"/></symbol>
+  <symbol id="i-eclair" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-goutte" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+</svg>
+
+<a class="evitement" href="#contenu">Aller au contenu</a>
+
+<header class="marque">
+  <div class="marque__in">
+    <a class="logo" href="#"><svg aria-hidden="true"><use href="#i-logo"/></svg>EcoRide</a>
+    <nav class="nav-haut" aria-label="Navigation principale">
+      <a href="#">Accueil</a>
+      <a href="#">Covoiturages</a>
+      <a href="#" aria-current="page">Mes trajets</a>
+      <a href="#">Contact</a>
+    </nav>
+    <div class="compte">
+      <span class="solde">Solde : <strong>13 crédits</strong></span>
+      <a class="btn btn--secondaire btn--petit" href="#">Mon compte</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenu">
+  <div class="entete-trajets">
+    <div>
+      <h1 class="titre-page">Mes trajets</h1>
+      <p class="sous-titre">Camille Martin · passagère</p>
+    </div>
+    <div class="bilan">
+      <div class="carte"><strong>13</strong><span>crédits disponibles</span></div>
+      <div class="carte"><strong>7</strong><span>trajets effectués</span></div>
+    </div>
+  </div>
+
+  <section aria-labelledby="t-a-valider">
+    <h2 class="section-titre" id="t-a-valider">À valider <span class="compteur">1 trajet</span></h2>
+    <article class="carte reservation-ligne a-valider" aria-labelledby="r-valence">
+      <div>
+        <div class="reservation-ligne__titre"><h3 id="r-valence" style="font-size:inherit">Lyon → Valence</h3><span class="statut statut--ambre">Arrivé, à valider</span></div>
+        <p class="sous-titre">Samedi 9 janvier 2027 · 14:00 → 15:10 · 1 place · avec Karim B.</p>
+      </div>
+      <a class="btn btn--discret" href="#">Détail<span class="visuellement-cache"> du trajet Lyon → Valence</span></a>
+      <div class="a-valider__question">
+        <p><strong>Le trajet s'est-il bien passé ?</strong> <span class="discret">Votre réponse libère le paiement du conducteur.</span></p>
+        <div class="reservation-ligne__actions">
+          <a class="btn btn--secondaire" href="#">Signaler un problème</a>
+          <a class="btn btn--principal" href="#">Oui, valider et noter</a>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section aria-labelledby="t-a-venir">
+    <h2 class="section-titre" id="t-a-venir">À venir <span class="compteur">2 trajets</span></h2>
+    <div class="pile">
+      <article class="carte reservation-ligne reservation-ligne--nouvelle" aria-labelledby="r-grenoble">
+        <div>
+          <div class="reservation-ligne__titre"><h3 id="r-grenoble" style="font-size:inherit">Lyon → Grenoble</h3><span class="statut statut--neutre">À venir</span><span class="nouveau">Réservé à l'instant</span></div>
+          <p class="sous-titre">Jeudi 14 janvier 2027 · 07:40 → 09:05 · 1 place · avec Sophie R.</p>
+          <p class="aide" style="margin-top:4px"><span class="etiquette"><svg aria-hidden="true"><use href="#i-eclair"/></svg>Électrique</span> · 5 crédits débités</p>
+        </div>
+        <div class="reservation-ligne__actions">
+          <a class="btn btn--secondaire" href="#">Annuler<span class="visuellement-cache"> ma participation au trajet Lyon → Grenoble</span></a>
+          <a class="btn btn--discret" href="#">Détail<span class="visuellement-cache"> du trajet Lyon → Grenoble</span></a>
+        </div>
+      </article>
+      <article class="carte reservation-ligne" aria-labelledby="r-annecy">
+        <div>
+          <div class="reservation-ligne__titre"><h3 id="r-annecy" style="font-size:inherit">Grenoble → Annecy</h3><span class="statut statut--neutre">À venir</span></div>
+          <p class="sous-titre">Samedi 23 janvier 2027 · 10:15 → 12:00 · 2 places · avec Lucas P.</p>
+          <p class="aide" style="margin-top:4px"><span class="etiquette"><svg aria-hidden="true"><use href="#i-goutte"/></svg>Hybride</span> · 10 crédits débités</p>
+        </div>
+        <div class="reservation-ligne__actions">
+          <a class="btn btn--secondaire" href="#">Annuler<span class="visuellement-cache"> ma participation au trajet Grenoble → Annecy</span></a>
+          <a class="btn btn--discret" href="#">Détail<span class="visuellement-cache"> du trajet Grenoble → Annecy</span></a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-historique">
+    <h2 class="section-titre" id="t-historique">Historique <span class="compteur">4 derniers trajets</span></h2>
+    <ul class="historique">
+      <li><div><strong>Valence → Lyon</strong><br><span class="historique__date">Dimanche 20 décembre 2026 · avec Karim B.</span></div><span class="statut statut--neutre">Terminé</span><span class="note"><svg aria-hidden="true"><use href="#i-etoile"/></svg>5 <span class="discret">votre note</span></span></li>
+      <li><div><strong>Lyon → Chambéry</strong><br><span class="historique__date">Samedi 12 décembre 2026 · avec Inès T.</span></div><span class="statut statut--rouge">Annulé</span><span class="discret">5 crédits remboursés</span></li>
+      <li><div><strong>Annecy → Lyon</strong><br><span class="historique__date">Samedi 28 novembre 2026 · avec Thomas L.</span></div><span class="statut statut--rouge">Problème signalé</span><span class="discret">En cours d'examen par EcoRide</span></li>
+      <li><div><strong>Lyon → Grenoble</strong><br><span class="historique__date">Vendredi 13 novembre 2026 · avec Sophie R.</span></div><span class="statut statut--neutre">Terminé</span><span class="note"><svg aria-hidden="true"><use href="#i-etoile"/></svg>4 <span class="discret">votre note</span></span></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="pied__in">
+    <span class="pied__nom">EcoRide</span>
+    <a href="mailto:contact@ecoride.com">contact@ecoride.com</a>
+    <a href="#">Mentions légales</a>
+  </div>
+</footer>
+
+<nav class="barre-bas" aria-label="Navigation principale">
+  <a href="#"><svg aria-hidden="true"><use href="#i-accueil"/></svg>Accueil</a>
+  <a href="#"><svg aria-hidden="true"><use href="#i-recherche"/></svg>Covoiturages</a>
+  <a href="#" aria-current="page"><svg aria-hidden="true"><use href="#i-trajets"/></svg>Mes trajets</a>
+  <a href="#"><svg aria-hidden="true"><use href="#i-compte"/></svg>Compte</a>
+</nav>
+<script src="js/etat.js"></script>
+</body>
+</html>
