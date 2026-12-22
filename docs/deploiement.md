@@ -279,7 +279,7 @@ listes de valeurs et les colonnes `UNSIGNED` protègent quand même. Le nombre d
 places, la note, le prix minimum et le signe des mouvements ne sont plus gardés
 que par le code. Il le fait depuis que la réservation est une transaction avec
 verrou : essayé sur un TiDB local avec les `CHECK` ignorées
-([model-layer.md](technique/model-layer.md), section 5). On peut donc basculer,
+([model-layer.md](technique/model-layer.md), sections 4 et 5). On peut donc basculer,
 à condition de déployer aussi le nouveau code (étape 8).
 
 ### 3. Créer les tables et charger les données

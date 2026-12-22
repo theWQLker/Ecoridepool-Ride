@@ -195,7 +195,7 @@ erDiagram
 | **Refuser la suppression d'un compte qui a un historique** | Effacer un conducteur effaçait ses trajets et les réservations de ses passagers, sans les rembourser. L'admin le suspend à la place. |
 | **Une ligne par mouvement de crédits** | Le solde dit combien, l'historique dit pourquoi. Un compte est juste si son solde est égal à la somme de ses mouvements. |
 | **Prix figé dans la réservation** | Le conducteur peut changer son prix. Le remboursement doit rendre ce qui a été payé. |
-| **Une seule réservation par passager et par trajet** | Un double clic ne doit pas faire payer deux fois. |
+| **Une seule réservation par passager et par trajet** | Deux demandes envoyées en même temps ne doivent pas faire payer deux fois. |
 | **Listes fermées pour les statuts et l'énergie** | `canceled` et `cancelled` cohabitaient, et le filtre « essence » ne trouvait pas toutes les voitures. |
 | **Plateforme sans compte (`user_id` NULL)** | Elle n'a ni email ni mot de passe. Un faux compte apparaîtrait dans la liste de l'admin. |
 
