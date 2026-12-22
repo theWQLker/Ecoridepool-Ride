@@ -81,6 +81,9 @@ return function (App $app) {
         $group->post('/profile', [ProfileController::class, 'update']);
         $group->post('/profile/free-km', [ProfileController::class, 'activateFreeKm']);
         $group->post('/profile/top-up', [ProfileController::class, 'topUp']);
+        // Hors du groupe /driver, réservé aux conducteurs : c'est ici qu'un
+        // passager le devient.
+        $group->post('/profile/become-driver', [ProfileController::class, 'becomeDriver']);
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
         $group->post('/rides/{id}/cancel', [RideController::class, 'cancelBooking']);

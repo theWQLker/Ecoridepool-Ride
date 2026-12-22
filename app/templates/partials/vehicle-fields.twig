@@ -1,0 +1,20 @@
+{# Champs d'un véhicule, les mêmes pour en ajouter un et pour devenir conducteur.
+   EN: vehicle fields, shared by both forms. #}
+<label class="block">Marque
+	<input name="make" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
+<label class="block">Modèle
+	<input name="model" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
+<label class="block">Année
+	<input name="year" type="number" required min="1980" max="{{ 'now'|date('Y') + 1 }}" class="w-full border border-gray-300 p-2 rounded"></label>
+<label class="block">Plaque
+	<input name="plate" required maxlength="15" class="w-full border border-gray-300 p-2 rounded"></label>
+<label class="block">Places
+	<input name="seats" type="number" required min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" class="w-full border border-gray-300 p-2 rounded"></label>
+<label class="block">Énergie
+	<select name="energy_type" required class="w-full border border-gray-300 p-2 rounded">
+		<option value="electric">Électrique</option>
+		<option value="hybrid">Hybride</option>
+		<option value="gasoline">Essence</option>
+		<option value="diesel">Diesel</option>
+	</select>
+</label>

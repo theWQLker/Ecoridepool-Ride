@@ -130,25 +130,22 @@
 				<details>
 					<summary class="cursor-pointer text-blue-600">Ajouter un véhicule</summary>
 					<form method="POST" action="/driver/vehicles" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
-						<label class="block">Marque
-							<input name="make" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Modèle
-							<input name="model" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Année
-							<input name="year" type="number" required min="1980" max="{{ 'now'|date('Y') + 1 }}" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Plaque
-							<input name="plate" required maxlength="15" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Places
-							<input name="seats" type="number" required min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Énergie
-							<select name="energy_type" required class="w-full border border-gray-300 p-2 rounded">
-								<option value="electric">Électrique</option>
-								<option value="hybrid">Hybride</option>
-								<option value="gasoline">Essence</option>
-								<option value="diesel">Diesel</option>
-							</select>
-						</label>
+						{% include 'partials/vehicle-fields.twig' only %}
 						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Ajouter</button>
+					</form>
+				</details>
+			</section>
+		{% elseif user.role == 'user' %}
+			<section class="mt-6 space-y-3 text-sm text-gray-700">
+				<h3 class="text-lg font-semibold">Devenir conducteur</h3>
+				<p>Ajoutez votre permis et un premier véhicule pour publier des trajets. Vous gardez vos crédits et vos réservations, et vous pourrez toujours réserver.</p>
+				<details>
+					<summary class="cursor-pointer text-blue-600">Remplir la demande</summary>
+					<form method="POST" action="/profile/become-driver" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
+						<label class="block">Numéro de permis
+							<input name="license_number" required minlength="5" maxlength="20" pattern="[A-Za-z0-9]+" title="Lettres et chiffres, sans espace" class="w-full border border-gray-300 p-2 rounded"></label>
+						{% include 'partials/vehicle-fields.twig' only %}
+						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Devenir conducteur</button>
 					</form>
 				</details>
 			</section>
