@@ -21,10 +21,11 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 ## Features
 
 - **Authentication** — registration, login, session management
-- **Trip management** — drivers create trips, edit them while nobody has booked, start, complete or cancel them
+- **Trip management** — drivers create trips, edit them while nobody has booked, start them, confirm arrival or cancel
 - **Booking system** — passengers search, filter, and join trips; booking runs in one locked transaction
 - **Cancellation** — a passenger or the driver cancels before the trip starts, every passenger gets a full refund
-- **Disputes** — passengers report a problem on a completed trip, employees resolve it
+- **Passenger validation** — the driver is paid once the passenger confirms the trip went well; if there was a problem, credits stay on hold until an employee pays the driver or refunds the passenger
+- **Email notifications** — passengers are notified on arrival and when the driver cancels (SMTP, optional)
 - **Credits** — 20 at sign-up, free kilometres, simulated top-up, history of every movement, eco bonus on electric trips
 - **Vehicles** — drivers add several vehicles and delete unused ones
 - **Role-based dashboards** — separate views for Admin, Driver, and Passenger
@@ -47,8 +48,8 @@ Ecoridepool-Ride/
 ├── public/
 │   ├── index.php       # Slim entry point
 │   └── js/             # Frontend scripts
-├── database/           # schema.sql, seed.sql (test data), checks.sql (consistency), backup.sh, restore.sh
-├── compose.yaml        # Local environment: app, MySQL, MongoDB
+├── database/           # schema.sql, seed.sql (test data), checks.sql (consistency), backup.sh, restore.sh, migration for an existing database
+├── compose.yaml        # Local environment: app, MySQL, MongoDB, Mailpit
 ├── Dockerfile          # Image used both locally and on Render
 └── .env.example        # Local values to copy into .env
 ```
@@ -69,8 +70,9 @@ docker compose up
 Then open http://localhost:8080. `http://localhost:8080/health` should answer `{"status":"ok","mysql":"ok","mongodb":"ok"}`.
 
 - The app container is built from the same `Dockerfile` as production (Apache + PHP 8.2), so local and production run the identical image.
-- `app/` and `public/` are mounted: code changes show without a rebuild. After a `composer.json` change, run `docker compose build`.
-- MySQL is created on first start from `database/schema.sql`, then filled by `database/seed.sql`. Trip dates are relative to that day. To reset the database: `docker compose down -v`, then `docker compose up`.
+- Emails sent by the app are caught by Mailpit and never delivered: read them at http://localhost:8025.
+- `app/` and `public/` are mounted: code changes show without a rebuild. After a `composer.json` change (PHPMailer was added in December 2026), run `docker compose up --build`.
+- MySQL is created on first start from `database/schema.sql`, then filled by `database/seed.sql`. Trip dates are relative to that day. To reset the database, for example after a schema change: `docker compose down -v`, then `docker compose up`.
 - `.env` holds local-only values and is never committed.
 
 The seeded local database already contains the demo accounts listed below.
@@ -115,7 +117,9 @@ docker compose run --rm db-tools backup.sh
 docker compose run --rm db-tools restore.sh <file> --ecraser
 ```
 
-The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses, cancellation and disputes in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md) (in French).
+The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md) (in French).
+
+A database created before passenger validation is updated with `database/migration-validation-passager.sql`; follow section 10 of [docs/deploiement.md](docs/deploiement.md).
 
 ---
 
@@ -132,5 +136,4 @@ The checks also hold after using the application: every balance change writes it
 ## Roadmap
 
 - PHPUnit test coverage
-- Email notifications via SMTP
 - Stripe payment integration
