@@ -23,6 +23,11 @@ return function (App $app) {
 
     if (session_status() === PHP_SESSION_NONE) session_start();
 
+    // Sur toutes les pages, publiques comprises : un compte suspendu ou
+    // supprimé est déconnecté dès sa requête suivante, où qu'il soit.
+    // EN: on every page, a suspended or deleted account is logged out.
+    $app->add(RoleMiddleware::sessionValide($container));
+
     // =========================
     // HOME & LANDING – Page d'accueil générale
     // =========================
@@ -41,7 +46,13 @@ return function (App $app) {
     // =========================
     // AUTHENTICATION
     // =========================
-    $app->get('/login', fn($req, $res) => Twig::fromRequest($req)->render($res, 'login.twig'));
+    // ?compte=suspendu : posé par RoleMiddleware après une déconnexion
+    // forcée ; la page dit pourquoi et quoi faire, au lieu d'un renvoi muet.
+    $app->get('/login', fn($req, $res) => Twig::fromRequest($req)->render($res, 'login.twig', [
+        'message_suspension' => ($req->getQueryParams()['compte'] ?? '') === 'suspendu'
+            ? UserController::MESSAGE_SUSPENSION
+            : null,
+    ]));
     $app->post('/login', [UserController::class, 'login']);
     // Pas de GET /logout : une action qui change l'état se fait en POST, avec
     // jeton CSRF ; un simple lien ou une image ne doit pas déconnecter.
