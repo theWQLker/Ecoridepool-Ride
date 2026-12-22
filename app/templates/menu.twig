@@ -16,7 +16,9 @@
 			</li>
 
 			<li>
-				<a href="{{ user.role == 'driver' ? '/driver/ride-history' : '/ride-history' }}" class="block text-lg font-medium text-green-700 hover:underline">
+				{# Les deux historiques existent sous ces adresses : /driver/dashboard
+				   pour le conducteur, /rides pour le passager (comme « My Trips »). #}
+				<a href="{{ user.role == 'driver' ? '/driver/dashboard' : '/rides' }}" class="block text-lg font-medium text-green-700 hover:underline">
 					Ride History
 				</a>
 			</li>
