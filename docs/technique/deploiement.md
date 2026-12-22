@@ -97,7 +97,7 @@ un `PDO`. Seul le moment de la connexion a bougé.
 |---|---|
 | Image `php:8.2-apache` (Debian) plutôt qu'alpine + php-fpm + nginx | Render gratuit fait tourner un seul processus. La variante Debian contient déjà les outils de compilation : `pecl install mongodb` y réussit, alors qu'il échouait sur alpine. |
 | Composer tourne dans la même image que l'exécution | Composer vérifie que `ext-mongodb` est présente ; dans l'image `composer:2` seule, elle manquait et l'installation échouait. |
-| Extension `mongodb` épinglée en 1.20.1 | La bibliothèque `mongodb/mongodb` 1.19 exige `ext-mongodb ^1.18` ; la branche 2.x serait refusée. |
+| Extension `mongodb` épinglée en 1.21.16 | La bibliothèque `mongodb/mongodb` 1.21 exige `ext-mongodb ^1.21` ; la branche 2.x serait refusée. |
 | `libssl-dev` installé avant la compilation | Sans lui, l'extension se compile sans TLS et ne peut pas joindre Atlas. |
 | Apache sur `${PORT}` | Render choisit le port. Un port 80 en dur ferait échouer le déploiement. |
 | `DB_PORT` lu dans l'environnement | TiDB Cloud écoute sur 4000, un MySQL classique sur 3306. |

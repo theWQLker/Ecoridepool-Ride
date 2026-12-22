@@ -13,9 +13,9 @@ FROM php:8.2-apache AS base
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libssl-dev pkg-config unzip \
  && docker-php-ext-install pdo_mysql \
- # Version 1.x épinglée : mongodb/mongodb 1.19 exige ext-mongodb ^1.18,
+ # Version 1.x épinglée : mongodb/mongodb 1.21 exige ext-mongodb ^1.21,
  # la branche 2.x de l'extension serait refusée par Composer.
- && pecl install mongodb-1.20.1 \
+ && pecl install mongodb-1.21.16 \
  && docker-php-ext-enable mongodb \
  && rm -rf /var/lib/apt/lists/* /tmp/pear
 
