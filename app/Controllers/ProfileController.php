@@ -113,8 +113,17 @@ class ProfileController
             $vehicle = $stmt->fetch(PDO::FETCH_ASSOC);
         }
 
-        /* 6) Rendu de la vue profil ----------------------------------- */
+        /* 6) Message laissé par update() -----------------------------
+           FR : update() redirige vers cette page ; le message n'était
+                jamais transmis à la vue. On le lit puis on le retire, pour
+                qu'il ne s'affiche qu'une fois.
+           EN : read once then removed, so it shows a single time. ----- */
+        $flash = $_SESSION['flash'] ?? null;
+        unset($_SESSION['flash']);
+
+        /* 7) Rendu de la vue profil ----------------------------------- */
         return $this->view->render($response, 'profile.twig', [
+            'flash'             => $flash,
             'user'              => $user,
             'preferences'       => $preferences,
             'prefs_unavailable' => $prefsUnavailable,

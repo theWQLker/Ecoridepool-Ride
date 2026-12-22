@@ -12,6 +12,15 @@ use PDOException;
 
 class UserController
 {
+    /**
+     * Texte montré à un compte suspendu, à la connexion et après une
+     * déconnexion forcée : la raison, puis ce qu'il peut faire.
+     */
+    public const MESSAGE_SUSPENSION = "Votre compte a été suspendu par un administrateur d'EcoRide. "
+        . "Vous ne pouvez plus réserver, noter ni modifier votre profil. "
+        . "Pour connaître le motif ou demander la réactivation, écrivez à contact@ecoride.com "
+        . "depuis l'adresse de votre compte.";
+
     private PDO $db;
     private User $userModel;
     private Vehicle $vehicleModel;
@@ -145,16 +154,6 @@ class UserController
                 ], 404);
             }
 
-            // Check if account is suspended
-            // Vérifie si le compte est suspendu
-            if (!empty($user['suspended']) && $user['suspended']) {
-                error_log("Login attempt by suspended user: " . $data['email']);
-                return $this->jsonResponse($response, [
-                    'error' => 'Account is suspended. Please contact support.',
-                    'fr' => 'Votre compte est suspendu. Veuillez contacter le support.'
-                ], 403);
-            }
-
             //Validate password
             //Vérifie le mot de passe
             if (!password_verify($data['password'], $user['password'])) {
@@ -163,6 +162,20 @@ class UserController
                     'error' => 'Invalid credentials',
                     'fr' => 'Identifiants invalides'
                 ], 401);
+            }
+
+            // La suspension est annoncée APRÈS le mot de passe : seul le
+            // titulaire du compte apprend qu'il est suspendu, et il a droit à
+            // la raison et à la marche à suivre. Avant, la réponse disait à
+            // n'importe qui, sans mot de passe, qu'un compte existait.
+            // EN: suspension is disclosed only after a correct password, with
+            // the reason and the steps to follow.
+            if (!empty($user['suspended'])) {
+                error_log("Login attempt by suspended user id " . $user['id']);
+                return $this->jsonResponse($response, [
+                    'error' => self::MESSAGE_SUSPENSION,
+                    'suspended' => true
+                ], 403);
             }
 
             // Start session if not already started

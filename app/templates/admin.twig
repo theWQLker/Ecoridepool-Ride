@@ -13,6 +13,11 @@
 			{# FR : Titre de la page. | EN : Page heading. #}
 		</h2>
 
+		{% if flash %}
+			{# Résultat de la dernière action (suspension, création de compte). #}
+			<div class="mb-6 p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</div>
+		{% endif %}
+
 		<!-- Navigation Buttons -->
 		<div
 			class="flex justify-center space-x-4 mb-8">
@@ -42,7 +47,7 @@
 					class="sm:hidden space-y-4"> {# FR : Affichage cartes (mobile), ne montre que 6+ cachés. | EN : Card view for mobile; hides beyond 6th card. #}
 					{% for user in users %}
 						{# FR : Boucle sur tous les utilisateurs. | EN : Loop through all users. #}
-						<div class="bg-gray-50 border border-gray-200 rounded-xl shadow p-4 space-y-2 {% if loop.index > 6 %}hidden sm:block{% endif %}">
+						<div data-user-row class="bg-gray-50 border border-gray-200 rounded-xl shadow p-4 space-y-2 {% if loop.index > 6 %}hidden sm:block{% endif %}">
 							<p class="text-sm">
 								<strong>Name:</strong>
 								{{ user.name }}</p>
@@ -56,17 +61,17 @@
 								<select class="role-select w-full border rounded text-sm px-2 py-1 mt-1" data-user-id="{{ user.id }}">
 									<option value="user" {% if user.role == 'user' %} selected {% endif %}>User</option>
 									<option value="driver" {% if user.role == 'driver' %} selected {% endif %}>Driver</option>
+									<option value="employee" {% if user.role == 'employee' %} selected {% endif %}>Employee</option>
 									<option value="admin" {% if user.role == 'admin' %} selected {% endif %}>Admin</option>
 								</select>
 							</div>
 
-							{% if user.role == 'driver' %}
-								{# FR : Champ permis visible seulement pour un conducteur. | EN : License field shown only for drivers. #}
-								<div>
-									<label class="text-sm font-medium">License #:</label>
-									<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm mt-1" data-user-id="{{ user.id }}" value="{{ user.license_number }}">
-								</div>
-							{% endif %}
+							{# Champ permis toujours présent, désactivé hors conducteur : admin.js
+							   doit pouvoir le remplir quand on promeut un passager. #}
+							<div>
+								<label class="text-sm font-medium">License #:</label>
+								<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm mt-1" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
+							</div>
 
 							<!-- Action buttons -->
 							<div class="flex gap-2">
@@ -78,6 +83,8 @@
 								{% if user.role != 'admin' %}
 									{# FR : Un admin ne peut pas se suspendre lui-même. | EN : Prevent self-suspension for admins. #}
 									<form method="POST" action="/admin/user/{{ user.id }}/suspend" class="w-full">{% include 'partials/csrf.twig' %}
+										{# État voulu, pas une bascule : un double envoi ne défait rien. #}
+										<input type="hidden" name="suspended" value="{{ user.suspended ? 0 : 1 }}">
 										<button type="submit" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded text-sm">
 											{% if user.suspended %}Unsuspend{% else %}Suspend
 											{% endif %}
@@ -103,7 +110,7 @@
 						</thead>
 						<tbody id="userTable">
 							{% for user in users %}
-								<tr class="hover:bg-gray-50 border-t">
+								<tr data-user-row class="hover:bg-gray-50 border-t">
 									<td class="p-2 border">{{ user.name }}</td>
 									<td class="p-2 border break-all">{{ user.email }}</td>
 
@@ -112,15 +119,14 @@
 										<select class="role-select w-full border rounded text-sm px-2 py-1" data-user-id="{{ user.id }}">
 											<option value="user" {% if user.role == 'user' %} selected {% endif %}>User</option>
 											<option value="driver" {% if user.role == 'driver' %} selected {% endif %}>Driver</option>
+									<option value="employee" {% if user.role == 'employee' %} selected {% endif %}>Employee</option>
 											<option value="admin" {% if user.role == 'admin' %} selected {% endif %}>Admin</option>
 										</select>
 									</td>
 
 									<!-- License field (desktop) -->
 									<td class="p-2 border">
-										{% if user.role == 'driver' %}
-											<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm" data-user-id="{{ user.id }}" value="{{ user.license_number }}">
-										{% endif %}
+										<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
 									</td>
 
 									<!-- Actions -->
@@ -131,6 +137,8 @@
 											</button>
 											{% if user.role != 'admin' %}
 												<form method="POST" action="/admin/user/{{ user.id }}/suspend">{% include 'partials/csrf.twig' %}
+										{# État voulu, pas une bascule : un double envoi ne défait rien. #}
+										<input type="hidden" name="suspended" value="{{ user.suspended ? 0 : 1 }}">
 													<button type="submit" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded text-xs">
 														{% if user.suspended %}Unsuspend{% else %}Suspend
 														{% endif %}
@@ -148,6 +156,27 @@
 			{# /Scrollable user list #}
 		</div>
 		{# /Users section #}
+
+		<!-- Création d'un compte employé -->
+		<div id="employeeSection" class="scroll-mt-20 bg-white rounded-lg shadow-md p-4 mb-8">
+			<h3 class="text-lg font-semibold mb-4">Créer un compte employé</h3>
+			{# Le rôle n'est pas un champ : le serveur crée toujours un employé. #}
+			<form method="POST" action="/admin/employees" class="grid gap-3 sm:grid-cols-2">{% include 'partials/csrf.twig' %}
+				<label class="text-sm">Nom
+					<input type="text" name="name" required class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<label class="text-sm">Email
+					<input type="email" name="email" required class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<label class="text-sm">Mot de passe (8 caractères minimum)
+					<input type="password" name="password" required minlength="8" autocomplete="new-password" class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<label class="text-sm">Téléphone (facultatif)
+					<input type="tel" name="phone_number" class="w-full border rounded px-2 py-1 mt-1">
+				</label>
+				<button type="submit" class="sm:col-span-2 bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded text-sm">Créer le compte employé</button>
+			</form>
+		</div>
 
 		<!-- Statistics Section -->
 		<div id="statsSection" class="scroll-mt-20 bg-white rounded-lg shadow-md p-4 space-y-6 mb-10">

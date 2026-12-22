@@ -16,25 +16,16 @@
 			</li>
 
 			<li>
-				<a href="{{ user.role == 'driver' ? '/driver/ride-history' : '/ride-history' }}" class="block text-lg font-medium text-green-700 hover:underline">
+				{# Les deux historiques existent sous ces adresses : /driver/dashboard
+				   pour le conducteur, /rides pour le passager (comme « My Trips »). #}
+				<a href="{{ user.role == 'driver' ? '/driver/dashboard' : '/rides' }}" class="block text-lg font-medium text-green-700 hover:underline">
 					Ride History
 				</a>
 			</li>
 
-			{# Lien supplémentaire pour les conducteurs / Extra link for drivers #}
-			{% if user.role == 'driver' %}
-				<li>
-					<a href="/driver/requests" class="block text-lg font-medium text-green-700 hover:underline">
-						View Ride Requests
-					</a>
-				</li>
-			{% endif %}
-
-			<li>
-				<a href="/support" class="block text-lg font-medium text-green-700 hover:underline">
-					Support
-				</a>
-			</li>
+			{# Liens /driver/requests et /support retirés : aucune route ne leur
+			   répondait (404). Les demandes de l'ancien modèle n'existent plus,
+			   le contact est dans le panneau d'information de l'en-tête. #}
 		</ul>
 
 		{# Bouton déconnexion / Logout button #}

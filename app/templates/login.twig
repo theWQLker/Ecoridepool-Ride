@@ -7,6 +7,11 @@
 		{# Titre de la page / Page heading #}
 		<h2 class="text-xl font-semibold text-center">Login</h2>
 
+		{# Compte suspendu pendant la session : raison et marche à suivre. #}
+		{% if message_suspension %}
+			<p class="mt-4 p-3 rounded bg-yellow-100 text-yellow-900 text-sm" role="alert">{{ message_suspension }}</p>
+		{% endif %}
+
 		{# Formulaire d’authentification / Authentication form #}
 		<form
 			id="login-form" class="mt-4">
@@ -32,7 +37,7 @@
 		{# Lien vers l’inscription / Link to registration #}
 		<p class="text-center text-sm mt-4">
 			Don't have an account?
-			<a href="/register" class="text-green-600 hover:underline">Register here</a>
+			<a href="/register" id="register-link" class="text-green-600 hover:underline">Register here</a>
 		</p>
 
 		{# Message d’erreur caché / Hidden error message #}

@@ -4,6 +4,11 @@
 	<div
 		class="max-w-md mx-auto bg-white px-3 py-6 rounded-lg shadow-md mt-6 space-y-6">
 
+		{# Résultat de l'enregistrement des préférences | Preferences save result #}
+		{% if flash %}
+			<div class="p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</div>
+		{% endif %}
+
 		{# Titre + résumé utilisateur | User heading + summary #}
 		<div class="text-center space-y-1">
 			{# Pastille d'initiale rendue ici : l'ancien avatar distant recevait l'email de l'utilisateur dans son URL (RGPD).
