@@ -18,6 +18,42 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Certificat des bases de données non vérifié
+
+- **Date** : 2026-12-22
+- **Source** : CWE-295 (Improper Certificate Validation) —
+  https://cwe.mitre.org/data/definitions/295.html ; OWASP Top 10 2021 A02
+  (Cryptographic Failures) — https://owasp.org/Top10/A02_2021-Cryptographic_Failures/
+- **Impact EcoRide** : les connexions à TiDB et à Atlas étaient chiffrées, mais
+  le certificat du serveur n'était pas vérifié (`VERIFY_SERVER_CERT` à `false`,
+  `tlsInsecure` à `true`). Un serveur intercalé sur le réseau aurait été accepté
+  et aurait reçu les identifiants des deux bases. Vérifié en local : l'ancien
+  code se connecte à un MySQL au certificat auto-signé.
+- **Correction** : vérification activée des deux côtés, contre le bundle CA du
+  système (`app/Services/Database.php`, `app/Services/PrefsService.php`). Le
+  même MySQL est désormais refusé (`[2002] Cannot connect to MySQL using SSL`).
+  Reste à prouver, avant la fusion, que TiDB et Atlas sont acceptés.
+
+---
+
+## 2026-12-22 — Données serveur insérées par innerHTML
+
+- **Date** : 2026-12-22
+- **Source** : CWE-79 (Cross-site Scripting) —
+  https://cwe.mitre.org/data/definitions/79.html ; OWASP DOM based XSS
+  Prevention Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html
+- **Impact EcoRide** : `driver-history.js` et `ride-history.js` inséraient des
+  champs venus du serveur (lieux, message d'erreur) par `innerHTML`, sans
+  échappement : un lieu contenant du HTML aurait été exécuté. Risque nul en
+  pratique, car aucun gabarit ne chargeait ces scripts.
+- **Correction** : les deux scripts morts sont supprimés. Plus aucun `innerHTML`
+  dans `public/` ni `app/templates/`. L'affichage passe par Twig, dont
+  l'échappement automatique est actif (aucun `|raw`). Règle pour la suite :
+  `textContent` pour insérer du texte venu du serveur.
+
+---
+
 ## 2026-12-21 — Contrôle d'accès absent sur /driver, /employee et /admin
 
 - **Date** : 2026-12-21
