@@ -79,6 +79,8 @@ return function (App $app) {
     $app->group('', function ($group) {
         $group->get('/profile', [ProfileController::class, 'show']);
         $group->post('/profile', [ProfileController::class, 'update']);
+        $group->post('/profile/free-km', [ProfileController::class, 'activateFreeKm']);
+        $group->post('/profile/top-up', [ProfileController::class, 'topUp']);
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
         $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');

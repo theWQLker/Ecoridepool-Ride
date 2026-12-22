@@ -6,7 +6,10 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
+use App\Models\CreditMovement;
+use App\Services\AccountService;
 use App\Services\PrefsService;
+use App\Services\Refusal;
 use PDO;
 
 class ProfileController
@@ -121,6 +124,11 @@ class ProfileController
         $flash = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
 
+        /* Crédits : seulement pour un compte qui voyage. */
+        $history = AccountService::travels($user['role'])
+            ? (new CreditMovement($this->db))->historyOf((int) $userId)
+            : [];
+
         /* 7) Rendu de la vue profil ----------------------------------- */
         return $this->view->render($response, 'profile.twig', [
             'flash'             => $flash,
@@ -131,6 +139,9 @@ class ProfileController
             'reviews_written'   => $reviewsWritten,
             'reviews_received'  => $reviewsReceived,
             'vehicle'           => $vehicle,
+            'has_credits'       => AccountService::travels($user['role']),
+            'history'           => $history,
+            'free_km_used'      => in_array('free_km', array_column($history, 'type'), true),
         ]);
     }
 
@@ -171,5 +182,54 @@ class ProfileController
 
         return $response->withHeader('Location', '/profile')
             ->withStatus(302);
+    }
+
+    /**
+     * Bouton « Activer mes 1 600 km offerts ».
+     * EN: activates the free kilometres.
+     */
+    public function activateFreeKm(Request $request, Response $response): Response
+    {
+        return $this->creditAction($response, function (AccountService $accounts, int $userId, string $role): string {
+            $accounts->activateFreeKm($userId, $role);
+            return 'Vos kilomètres offerts sont activés.';
+        });
+    }
+
+    /**
+     * Recharge simulée.
+     * EN: simulated top-up.
+     */
+    public function topUp(Request $request, Response $response): Response
+    {
+        $data = (array) $request->getParsedBody();
+        // Une valeur qui n'est pas un entier donne 0, que la règle refuse.
+        $amount = (int) filter_var($data['amount'] ?? 0, FILTER_VALIDATE_INT);
+
+        return $this->creditAction($response, function (AccountService $accounts, int $userId, string $role) use ($amount): string {
+            $accounts->topUp($userId, $role, $amount);
+            return "Recharge simulée : {$amount} crédits ajoutés.";
+        });
+    }
+
+    /**
+     * Fait l'action pour le compte connecté, puis revient au profil avec le
+     * résultat. Une redirection : recharger la page ne renvoie pas la demande.
+     *
+     * @param callable(AccountService, int, string): string $action
+     */
+    private function creditAction(Response $response, callable $action): Response
+    {
+        // Le compte vient de la session, jamais du formulaire : personne ne
+        // peut agir sur le solde d'un autre.
+        $account = $_SESSION['user'];
+
+        try {
+            $_SESSION['flash'] = $action(new AccountService($this->db), (int) $account['id'], $account['role']);
+        } catch (Refusal $refusal) {
+            $_SESSION['flash'] = $refusal->getMessage();
+        }
+
+        return $response->withHeader('Location', '/profile')->withStatus(302);
     }
 }

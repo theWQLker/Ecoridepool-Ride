@@ -60,6 +60,25 @@ class CreditMovement
         $this->insert(null, $type, $amount, $rideRequestId);
     }
 
+    /**
+     * Historique d'un compte, le plus récent en premier, avec le trajet
+     * concerné quand il y en a un.
+     * EN: account history, latest first, with the related trip if any.
+     */
+    public function historyOf(int $userId): array
+    {
+        $stmt = $this->db->prepare('
+            SELECT m.type, m.amount, m.created_at, r.pickup_location, r.dropoff_location
+              FROM credit_movements m
+              LEFT JOIN ride_requests r ON r.id = m.ride_request_id
+             WHERE m.user_id = ?
+             ORDER BY m.created_at DESC, m.id DESC
+        ');
+        $stmt->execute([$userId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     private function insert(?int $userId, string $type, int $amount, ?int $rideRequestId): void
     {
         $this->db->prepare('

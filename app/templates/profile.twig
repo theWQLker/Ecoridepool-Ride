@@ -51,6 +51,62 @@
 			</div>
 		</div>
 
+		{# Crédits : solde, offre, recharge simulée, historique | Credits #}
+		{% if has_credits %}
+			<section id="credits" class="space-y-3">
+				<h3 class="text-lg font-semibold">Mes crédits</h3>
+				<p class="text-sm">Solde : <strong>{{ user.credits }}</strong> crédits. Un crédit vaut {{ constant('App\\Services\\CreditRules::KM_PER_CREDIT') }} km partagés.</p>
+
+				{% if not free_km_used %}
+					<form method="POST" action="/profile/free-km">{% include 'partials/csrf.twig' %}
+						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700 text-sm">
+							Activer mes {{ (constant('App\\Services\\CreditRules::FREE_KM_CREDITS') * constant('App\\Services\\CreditRules::KM_PER_CREDIT'))|number_format(0, ',', ' ') }} km offerts
+						</button>
+					</form>
+				{% endif %}
+
+				{# Aucun champ de carte : rien n'est payé, et c'est écrit. #}
+				<form method="POST" action="/profile/top-up" class="text-sm space-y-2">{% include 'partials/csrf.twig' %}
+					<p>Recharger (paiement simulé, rien n'est débité) :</p>
+					<div class="flex gap-2">
+						{% for amount in constant('App\\Services\\CreditRules::TOP_UP_AMOUNTS') %}
+							<button type="submit" name="amount" value="{{ amount }}" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 rounded">+{{ amount }}</button>
+						{% endfor %}
+					</div>
+				</form>
+
+				{% set movement_labels = {
+					'signup': 'Inscription',
+					'free_km': 'Kilomètres offerts',
+					'topup': 'Recharge simulée',
+					'booking': 'Réservation',
+					'earning': 'Gain conducteur',
+					'eco_bonus': 'Bonus éco',
+					'refund': 'Remboursement'
+				} %}
+				<table class="w-full text-sm">
+					<caption class="text-left font-medium mb-1">Historique</caption>
+					<thead>
+						<tr class="text-left">
+							<th scope="col">Date</th>
+							<th scope="col">Mouvement</th>
+							<th scope="col" class="text-right">Crédits</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for movement in history %}
+							<tr class="border-t">
+								<td>{{ movement.created_at|date('d/m/Y') }}</td>
+								<td>{{ movement_labels[movement.type] }}{% if movement.pickup_location %}
+									({{ movement.pickup_location }} → {{ movement.dropoff_location }}){% endif %}</td>
+								<td class="text-right">{{ movement.amount > 0 ? '+' }}{{ movement.amount }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</section>
+		{% endif %}
+
 		{# Détails véhicule (affiché si existant) | Vehicle details (if provided) #}
 		{% if vehicle %}
 			<div class="mt-6">
