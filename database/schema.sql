@@ -96,6 +96,9 @@ CREATE TABLE carpools (
   -- Copie du total des réservations actives, pour trier et filtrer la liste
   -- sans recalculer. checks.sql vérifie que la copie est juste.
   occupied_seats   TINYINT UNSIGNED  NOT NULL DEFAULT 0,
+  -- completed : arrivé ; disputed : au moins un signalement attend un employé ;
+  -- resolved : il y en a eu, il n'en reste aucun. Le paiement se suit dans
+  -- chaque réservation, pas ici.
   status           ENUM('upcoming', 'in progress', 'completed', 'disputed',
                         'resolved', 'canceled') NOT NULL DEFAULT 'upcoming',
   created_at       TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -136,11 +139,26 @@ CREATE TABLE ride_requests (
   price_per_seat   SMALLINT UNSIGNED NOT NULL DEFAULT 5,
   -- Part de la plateforme pour toute la réservation (2 crédits par place).
   commission       INT UNSIGNED      NOT NULL DEFAULT 0,
-  status           ENUM('accepted', 'completed', 'disputed', 'canceled')
+  -- Le statut dit où sont les crédits du passager :
+  --   accepted  : retenus (avant, pendant, puis après le trajet tant que le
+  --               passager n'a pas répondu) ;
+  --   disputed  : retenus, le passager a signalé un problème ;
+  --   completed : partagés entre le conducteur et la plateforme ;
+  --   canceled  : rendus, annulation avant le départ ;
+  --   refunded  : rendus par un employé après le trajet.
+  status           ENUM('accepted', 'completed', 'disputed', 'canceled', 'refunded')
                                      NOT NULL DEFAULT 'accepted',
   created_at       TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  -- Écrite par la clôture du trajet, vide avant.
+  -- Heure d'arrivée, écrite quand le conducteur clôt le trajet, vide avant. Le
+  -- délai de 7 jours laissé au passager part d'ici.
   completed_at     DATETIME          NULL,
+  -- Ce que le passager a signalé. Il reste après la décision : l'historique
+  -- montre les deux. NULL : aucun signalement.
+  report_comment   VARCHAR(500)      NULL,
+  -- L'employé qui a tranché, et quand. Le choix lui-même se lit dans le statut :
+  -- completed (conducteur payé) ou refunded (passager remboursé).
+  decided_by       INT UNSIGNED      NULL,
+  decided_at       DATETIME          NULL,
   PRIMARY KEY (id),
   -- Une seule ligne par passager et par trajet, même après une annulation :
   -- réserver de nouveau remet cette ligne à « accepted », au prix du jour.
@@ -153,6 +171,9 @@ CREATE TABLE ride_requests (
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_ride_requests_carpool FOREIGN KEY (carpool_id)
     REFERENCES carpools (id) ON DELETE RESTRICT,
+  -- Pas d'index à écrire : MySQL et TiDB le créent avec la clé étrangère.
+  CONSTRAINT fk_ride_requests_decided_by FOREIGN KEY (decided_by)
+    REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT chk_ride_requests_passenger_count CHECK (passenger_count BETWEEN 1 AND 8),
   CONSTRAINT chk_ride_requests_price CHECK (price_per_seat >= 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -191,7 +212,7 @@ CREATE TABLE ride_reviews (
 -- bonus qu'elle rend (-). Le NULL ne peut pas venir d'un compte effacé : la
 -- clé étrangère refuse d'effacer un compte qui a des mouvements.
 --
--- Un trajet terminé s'équilibre : ce que paie le passager (-) est égal à ce
+-- Une réservation close (payée ou remboursée) s'équilibre : ce que paie le passager (-) est égal à ce
 -- que reçoivent le conducteur (+) et la plateforme (+). Un bonus s'écrit en
 -- deux lignes, + pour le passager et - pour la plateforme.
 CREATE TABLE credit_movements (
