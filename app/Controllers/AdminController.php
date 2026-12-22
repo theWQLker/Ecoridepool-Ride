@@ -63,8 +63,14 @@ class AdminController
     ");
         $total = $totalQuery->fetch(PDO::FETCH_ASSOC);
 
+        // Message laissé par l'action précédente (suspension, création de
+        // compte), affiché une seule fois : on le retire de la session.
+        $flash = $_SESSION['flash_admin'] ?? null;
+        unset($_SESSION['flash_admin']);
+
         // Render the admin dashboard with all required data
         return $this->view->render($response, 'admin.twig', [
+            'flash' => $flash,
             'users' => $users,
             'rides' => $rideRequests,
             'total_credits' => $total['total_credits'] ?? 0
@@ -129,6 +135,50 @@ class AdminController
             $this->db->rollBack();
             return $this->jsonResponse($response, ['error' => 'Error deleting user'], 500);
         }
+    }
+
+    /**
+     * Suspendre ou réactiver un compte.
+     *
+     * Le formulaire envoie l'état voulu (suspended = 1 ou 0) plutôt qu'un
+     * « inverser » : deux clics ou un formulaire resté ouvert dans un autre
+     * onglet donnent le même résultat, au lieu d'annuler la suspension.
+     * L'effet est immédiat : RoleMiddleware relit suspended en base à chaque
+     * requête, la session ouverte du compte suspendu ne sert plus à rien.
+     *
+     * EN: sets the requested state (idempotent, no toggle). The effect is
+     * immediate, since RoleMiddleware re-reads `suspended` on every request.
+     */
+    public function suspendUser(Request $request, Response $response, array $args): Response
+    {
+        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
+        $userId = (int) $args['id'];
+        $data = (array) $request->getParsedBody();
+        $suspendre = ($data['suspended'] ?? '1') === '1';
+
+        $stmt = $this->db->prepare('SELECT role FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $cible = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($cible === false) {
+            return $this->jsonResponse($response, ['error' => 'Compte introuvable'], 404);
+        }
+
+        // Un admin ne se suspend pas et ne suspend pas un autre admin : sinon
+        // un seul compte admin volé pourrait verrouiller tous les autres.
+        // Le bouton est déjà masqué pour les admins ; ce contrôle vaut pour
+        // une requête envoyée sans passer par la page.
+        // EN: admins cannot be suspended, checked server-side, not only hidden.
+        if ($cible['role'] === 'admin') {
+            return $this->jsonResponse($response, ['error' => 'Un compte administrateur ne peut pas être suspendu'], 403);
+        }
+
+        $update = $this->db->prepare('UPDATE users SET suspended = ? WHERE id = ?');
+        $update->execute([$suspendre ? 1 : 0, $userId]);
+
+        $_SESSION['flash_admin'] = $suspendre ? 'Compte suspendu.' : 'Compte réactivé.';
+
+        return $response->withHeader('Location', '/admin')->withStatus(302);
     }
 
     /**

@@ -13,6 +13,11 @@
 			{# FR : Titre de la page. | EN : Page heading. #}
 		</h2>
 
+		{% if flash %}
+			{# Résultat de la dernière action (suspension, création de compte). #}
+			<div class="mb-6 p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</div>
+		{% endif %}
+
 		<!-- Navigation Buttons -->
 		<div
 			class="flex justify-center space-x-4 mb-8">
@@ -78,6 +83,8 @@
 								{% if user.role != 'admin' %}
 									{# FR : Un admin ne peut pas se suspendre lui-même. | EN : Prevent self-suspension for admins. #}
 									<form method="POST" action="/admin/user/{{ user.id }}/suspend" class="w-full">{% include 'partials/csrf.twig' %}
+										{# État voulu, pas une bascule : un double envoi ne défait rien. #}
+										<input type="hidden" name="suspended" value="{{ user.suspended ? 0 : 1 }}">
 										<button type="submit" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded text-sm">
 											{% if user.suspended %}Unsuspend{% else %}Suspend
 											{% endif %}
@@ -131,6 +138,8 @@
 											</button>
 											{% if user.role != 'admin' %}
 												<form method="POST" action="/admin/user/{{ user.id }}/suspend">{% include 'partials/csrf.twig' %}
+										{# État voulu, pas une bascule : un double envoi ne défait rien. #}
+										<input type="hidden" name="suspended" value="{{ user.suspended ? 0 : 1 }}">
 													<button type="submit" class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded text-xs">
 														{% if user.suspended %}Unsuspend{% else %}Suspend
 														{% endif %}
