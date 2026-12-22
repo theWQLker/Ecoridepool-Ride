@@ -18,6 +18,24 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Suspension non relue hors des espaces protégés
+
+- **Date** : 2026-12-22
+- **Source** : OWASP Top 10 2021 A01 (Broken Access Control) —
+  https://owasp.org/Top10/A01_2021-Broken_Access_Control/ ; CWE-613
+  (Insufficient Session Expiration) — https://cwe.mitre.org/data/definitions/613.html
+- **Impact EcoRide** : la suspension n'était relue en base que sur `/driver`,
+  `/employee` et `/admin`. Sur `/profile`, `/carpools/{id}/join`, `/review/*`
+  et `/dispute/{id}`, seule la session comptait. Vérifié en local : un passager
+  suspendu pendant sa session réservait encore (crédits débités, réservation
+  créée), notait un trajet et modifiait ses préférences. Le bouton de
+  suspension de `/admin` renvoyait en plus une 500 (`suspendUser` absente).
+- **Correction** : `RoleMiddleware::compteActif()` (même classe, sans liste de
+  rôles) posé sur un groupe sans préfixe qui couvre ces routes (543c08e,
+  8f585ab) ; `AdminController::suspendUser` écrit l'état voulu (69c934e).
+  Test : même scénario, chaque action répond 302 `/login`, session détruite,
+  base inchangée.
+
 ## 2026-12-22 — Certificat des bases de données non vérifié
 
 - **Date** : 2026-12-22
