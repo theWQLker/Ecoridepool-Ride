@@ -1,19 +1,17 @@
 document.addEventListener("DOMContentLoaded", function () {
   // Update User Role & License Number
+  // Chaque compte apparaît deux fois (carte mobile et ligne de tableau) : on
+  // lit le rôle et le permis dans le bloc du bouton cliqué, pas le premier
+  // élément trouvé dans la page, qui est la carte mobile cachée.
+  // EN: read the fields inside the clicked button's own row or card.
   document.querySelectorAll(".update-user").forEach((button) => {
     button.addEventListener("click", async function () {
       const userId = this.dataset.userId;
-      const role = document.querySelector(
-        `.role-select[data-user-id='${userId}']`
-      ).value;
-      const licenseInput = document.querySelector(
-        `.license-input[data-user-id='${userId}']`
-      );
+      const bloc = this.closest("[data-user-row]");
+      const role = bloc.querySelector(".role-select").value;
+      const licenseInput = bloc.querySelector(".license-input");
 
-      let license = null;
-      if (role === "driver") {
-        license = licenseInput.value.trim();
-      }
+      const license = role === "driver" ? licenseInput.value.trim() : null;
 
       const response = await fetch(`/admin/update-user/${userId}`, {
         method: "PUT",
@@ -21,7 +19,12 @@ document.addEventListener("DOMContentLoaded", function () {
         body: JSON.stringify({ role, license_number: license }),
       });
 
-      const data = await response.json();
+      // Le serveur décide : on affiche son refus au lieu d'un faux succès.
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        alert(data.error || "Échec de la mise à jour / Update failed");
+        return;
+      }
       alert(data.message || "User updated successfully");
 
       if (role !== "driver") {
@@ -66,9 +69,8 @@ document.addEventListener("DOMContentLoaded", function () {
   // Enable/Disable license field on role change
   document.querySelectorAll(".role-select").forEach((select) => {
     select.addEventListener("change", function () {
-      const userId = this.dataset.userId;
-      const licenseInput = document.querySelector(
-        `.license-input[data-user-id='${userId}']`
+      const licenseInput = this.closest("[data-user-row]").querySelector(
+        ".license-input"
       );
       if (licenseInput) {
         if (this.value === "driver") {

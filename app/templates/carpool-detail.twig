@@ -98,6 +98,7 @@
 			{# FR : Zone d’action (réserver / retour) | EN : Action area (join / back) #}
 
 			<!-- Join Form -->
+				{% if user %}
 				<div id="joinSection" class="space-y-2"> <form id="joinForm" method="POST" action="/carpools/{{ carpool.id }}/join" class="text-center">{% include 'partials/csrf.twig' %}
 					<input
 					type="number" id="passengerCount" name="passenger_count" value="1" min="1" class="border rounded px-3 py-2 w-20 text-center" required oninput="updateCost()" onchange="updateCost()">
@@ -116,6 +117,18 @@
 					{# FR : Message de succès / erreur | EN : Success / error message #}
 				{% endif %}
 			</div>
+				{% else %}
+					{# Visiteur : pas de formulaire de réservation (il coûterait des
+					   crédits qu'il n'a pas) mais les deux entrées du parcours.
+					   redirect ramène ici après la connexion ou l'inscription. #}
+					<div id="joinVisitor" class="space-y-2 text-sm">
+						<p>Pour réserver ce trajet, connectez-vous ou créez un compte (20 crédits offerts).</p>
+						<div class="flex justify-center gap-2">
+							<a href="/login?redirect={{ ('/carpools/' ~ carpool.id)|url_encode }}" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded">Se connecter</a>
+							<a href="/register?redirect={{ ('/carpools/' ~ carpool.id)|url_encode }}" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded">Créer un compte</a>
+						</div>
+					</div>
+				{% endif %}
 
 			<!-- Back Button -->
 			<a href="/carpools" class="inline-block bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-medium px-4 py-2 rounded">
@@ -146,8 +159,10 @@ const total = count * 5;
 return confirm (`This ride will cost you ${total} credits. Do you want to continue?`);
 }
 
-// Initial render
+// Initial render (le visiteur n'a pas de formulaire : rien à calculer)
+if (seatInput) {
 updateCost();
+}
 	</script>
 
 {% endblock %}

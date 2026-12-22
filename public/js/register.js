@@ -55,7 +55,11 @@ document.addEventListener("DOMContentLoaded", function () {
       if (response.ok) {
         console.log("%cRegistration succeeded:", "color: green;", data || raw);
         alert("Registration successful!\nYou may now log in.");
-        window.location.href = "/login";
+        // La page d'origine suit (?redirect=…) ; login.js la vérifie.
+        const retour = new URLSearchParams(window.location.search).get("redirect");
+        window.location.href = retour
+          ? "/login?redirect=" + encodeURIComponent(retour)
+          : "/login";
       } else {
         // Build a user-friendly error
         const errMsg = data?.error || raw || `HTTP ${response.status}`;

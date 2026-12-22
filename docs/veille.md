@@ -18,6 +18,51 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Utilisateur copié dans localStorage à la connexion
+
+- **Date** : 2026-12-22
+- **Source** : OWASP HTML5 Security Cheat Sheet, section Local Storage —
+  https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#local-storage
+- **Impact EcoRide** : `public/js/login.js` écrivait `id`, nom, email et rôle
+  dans `localStorage`. Tout script de la page peut lire ce stockage, qui ne
+  suit ni la suspension ni la fin de la session. Aucun script ne le relisait :
+  la copie ne servait à rien. Vérifié dans le navigateur : la clé `user`
+  existait après connexion.
+- **Correction** : la copie est supprimée (48c6fed) ; le vidage à la
+  déconnexion reste, pour effacer les copies déjà présentes. Test : après
+  connexion, `localStorage.getItem('user')` vaut `null`.
+
+## 2026-12-22 — GET /rides sans contrôle de connexion
+
+- **Date** : 2026-12-22
+- **Source** : CWE-862 (Missing Authorization) —
+  https://cwe.mitre.org/data/definitions/862.html
+- **Impact EcoRide** : `RideController::getPassengerRideHistory` lisait
+  `$_SESSION['user']['id']` sans vérifier qu'il existait. Sans session, la page
+  répondait 200 avec deux avertissements PHP (en local, `APP_ENV=development`)
+  et une liste vide. Pas de fuite de données, mais une route d'un compte
+  ouverte à tous.
+- **Correction** : `/rides` est dans le groupe « compte actif » (8f585ab).
+  Test : `curl` sans session → 302 `/login`.
+
+## 2026-12-22 — Suspension non relue hors des espaces protégés
+
+- **Date** : 2026-12-22
+- **Source** : OWASP Top 10 2021 A01 (Broken Access Control) —
+  https://owasp.org/Top10/A01_2021-Broken_Access_Control/ ; CWE-613
+  (Insufficient Session Expiration) — https://cwe.mitre.org/data/definitions/613.html
+- **Impact EcoRide** : la suspension n'était relue en base que sur `/driver`,
+  `/employee` et `/admin`. Sur `/profile`, `/carpools/{id}/join`, `/review/*`
+  et `/dispute/{id}`, seule la session comptait. Vérifié en local : un passager
+  suspendu pendant sa session réservait encore (crédits débités, réservation
+  créée), notait un trajet et modifiait ses préférences. Le bouton de
+  suspension de `/admin` renvoyait en plus une 500 (`suspendUser` absente).
+- **Correction** : `RoleMiddleware::compteActif()` (même classe, sans liste de
+  rôles) posé sur un groupe sans préfixe qui couvre ces routes (543c08e,
+  8f585ab) ; `AdminController::suspendUser` écrit l'état voulu (69c934e).
+  Test : même scénario, chaque action répond 302 `/login`, session détruite,
+  base inchangée.
+
 ## 2026-12-22 — Certificat des bases de données non vérifié
 
 - **Date** : 2026-12-22

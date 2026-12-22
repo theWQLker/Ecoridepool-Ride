@@ -23,6 +23,11 @@ return function (App $app) {
 
     if (session_status() === PHP_SESSION_NONE) session_start();
 
+    // Sur toutes les pages, publiques comprises : un compte suspendu ou
+    // supprimé est déconnecté dès sa requête suivante, où qu'il soit.
+    // EN: on every page, a suspended or deleted account is logged out.
+    $app->add(RoleMiddleware::sessionValide($container));
+
     // =========================
     // HOME & LANDING – Page d'accueil générale
     // =========================
@@ -41,7 +46,13 @@ return function (App $app) {
     // =========================
     // AUTHENTICATION
     // =========================
-    $app->get('/login', fn($req, $res) => Twig::fromRequest($req)->render($res, 'login.twig'));
+    // ?compte=suspendu : posé par RoleMiddleware après une déconnexion
+    // forcée ; la page dit pourquoi et quoi faire, au lieu d'un renvoi muet.
+    $app->get('/login', fn($req, $res) => Twig::fromRequest($req)->render($res, 'login.twig', [
+        'message_suspension' => ($req->getQueryParams()['compte'] ?? '') === 'suspendu'
+            ? UserController::MESSAGE_SUSPENSION
+            : null,
+    ]));
     $app->post('/login', [UserController::class, 'login']);
     // Pas de GET /logout : une action qui change l'état se fait en POST, avec
     // jeton CSRF ; un simple lien ou une image ne doit pas déconnecter.
@@ -57,10 +68,24 @@ return function (App $app) {
     $app->post('/register-driver', [DriverController::class, 'registerDriver']);
 
     // =========================
-    // PROFILE MANAGEMENT
+    // COMPTE CONNECTÉ ET ACTIF – profil, historique, réservation, avis
     // =========================
-    $app->get('/profile', [ProfileController::class, 'show']);
-    $app->post('/profile', [ProfileController::class, 'update']);
+    // Toutes ces routes agissent au nom d'un compte : elles exigent une
+    // session ET un compte non suspendu, relu en base à chaque requête. Un
+    // compte suspendu pendant sa session ne peut donc plus réserver, modifier
+    // son profil ni noter. Groupe sans préfixe : les URL ne changent pas.
+    // EN: every route acting on behalf of an account requires a session and a
+    // non-suspended account, re-read from the database on each request.
+    $app->group('', function ($group) {
+        $group->get('/profile', [ProfileController::class, 'show']);
+        $group->post('/profile', [ProfileController::class, 'update']);
+        // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
+        $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
+        $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
+        $group->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
+        $group->post('/review/submit', [ReviewController::class, 'submit']);
+        $group->post('/dispute/{id}', [ReviewController::class, 'dispute']);
+    })->add(RoleMiddleware::compteActif($container));
 
     // =========================
     // DRIVER ROUTES
@@ -80,7 +105,6 @@ return function (App $app) {
     // =========================
     // PASSENGER ROUTES
     // =========================
-    $app->get('/rides', [RideController::class, 'getPassengerRideHistory']);
     // complete-ride et cancel-ride retirées (5 routes) : aucun template rendu ni
     // aucun JS ne les appelait (seul carpool.twig, que rien n'affiche), et
     // completeRide lit la table rides, absente des dumps. Une route supprimée
@@ -92,14 +116,6 @@ return function (App $app) {
     // =========================
     $app->get('/carpools', CarpoolController::class . ':listAvailable');
     $app->get('/carpools/{id}', CarpoolController::class . ':viewDetail');
-    $app->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
-
-    // =========================
-    // REVIEW & DISPUTES
-    // =========================
-    $app->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
-    $app->post('/review/submit', [ReviewController::class, 'submit']);
-    $app->post('/dispute/{id}', [ReviewController::class, 'dispute']);
 
     // =========================
     // EMPLOYEE (MODERATION PANEL)
@@ -120,8 +136,11 @@ return function (App $app) {
         $group->get('', [AdminController::class, 'dashboard']);
         $group->put('/update-user/{id}', [AdminController::class, 'updateUser']);
         $group->delete('/delete-user/{id}', [AdminController::class, 'deleteUser']);
-        $group->delete('/delete-ride/{id}', [AdminController::class, 'deleteRide']);
+        // delete-ride retirée : deleteRide n'a jamais existé (500), aucun
+        // bouton ni script ne l'appelait, et le sujet ne donne pas à l'admin
+        // la suppression de trajets. Une route absente ne peut pas planter.
         $group->post('/user/{id}/suspend', AdminController::class . ':suspendUser');
+        $group->post('/employees', [AdminController::class, 'createEmployee']);
         $group->get('/graph-data', AdminController::class . ':getGraphData');
     })->add(new RoleMiddleware($container, ['admin']));
 
@@ -129,6 +148,7 @@ return function (App $app) {
     // STATIC PAGES
     // =========================
     $app->get('/menu', fn($req, $res) => $container->get('view')->render($res, 'menu.twig', ['user' => $_SESSION['user'] ?? null]));
-    $app->get('/maps/route', [RideController::class, 'getRouteData']);
+    // /maps/route retirée : getRouteData n'a jamais existé (500) et aucune
+    // page n'y menait. Le tracé d'itinéraire ne fait pas partie du sujet.
     $app->get('/legal', fn($req, $res) => $container->get('view')->render($res, 'legal.twig'));
 };
