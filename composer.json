@@ -3,7 +3,7 @@
         "slim/slim": "^4.0",
         "slim/psr7": "^1.7",
         "mongodb/mongodb": "^1.19",
-        "firebase/php-jwt": "^6.11",
+        "firebase/php-jwt": "^7.0",
         "php-di/php-di": "^7.0",
         "slim/twig-view": "^3.4",
         "slim/csrf": "^1.0",

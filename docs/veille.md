@@ -18,6 +18,42 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Slim : une petite requête XML remplit la mémoire
+
+- **Date** : 2026-12-22
+- **Source** : avis de sécurité Slim —
+  https://github.com/slimphp/Slim/security/advisories/GHSA-h797-3cr3-pc3x et
+  https://github.com/slimphp/Slim/security/advisories/GHSA-jjw6-p6v3-7mc7 ; Slim-Psr7 —
+  https://github.com/slimphp/Slim-Psr7/security/advisories/GHSA-v5c2-ff5f-p98x
+- **Impact EcoRide** : concerné. `addBodyParsingMiddleware()`
+  (`public/index.php`) lit le corps de chaque requête avant le contrôle CSRF, et
+  c'est le client qui choisit d'envoyer du XML. Reproduit en local : 40 Ko de XML sur
+  `/login`, sans compte ni jeton, font monter un processus de 30 à 118 Mo. Avec un
+  compte, 106 Ko sur `/profile/top-up` l'occupent 11 secondes, jusqu'à une erreur
+  fatale. Des fichiers imbriqués coûtent aussi 330 ms par requête. Aucune donnée
+  n'est lue, mais le site peut devenir indisponible.
+- **Correction** : `slim/slim` 4.16.3, `slim/psr7` 1.9.0 et `slim/csrf` 1.5.2
+  (01317d6). Mêmes requêtes : la mémoire reste à 30 Mo, 0,04 seconde, et 31 ms pour les
+  fichiers. Leçon : le jeton CSRF n'arrête pas ce qui est lu avant lui.
+
+## 2026-12-22 — Twig, MongoDB, php-jwt : des alertes qui ne nous touchent pas
+
+- **Date** : 2026-12-22
+- **Source** : CVE-2026-46633 (Twig, critique) — https://symfony.com/cve-2026-46633 ;
+  CVE-2026-46640 (Twig) — https://symfony.com/cve-2026-46640 ; CVE-2026-81525
+  (MongoDB) —
+  https://github.com/mongodb/mongo-php-library/security/advisories/GHSA-65fr-j4p9-vc33 ;
+  CVE-2025-45769 (php-jwt) — https://github.com/advisories/GHSA-2x45-7fc3-mxwq
+- **Impact EcoRide** : non concerné par la critique ni par les hautes. Celles de Twig
+  demandent d'écrire le code d'un template ou d'utiliser le mode `sandbox` : nos
+  templates sont des fichiers du dépôt et ce mode est absent. Celle de MongoDB
+  demande un nom de base ou de collection venu de l'utilisateur : ils sont écrits en
+  dur dans `app/Services/PrefsService.php`. Aucun fichier n'utilise `php-jwt`.
+- **Correction** : mise à jour quand même, Twig 3.32.1 (6817c47), MongoDB 1.21.6 avec
+  l'extension 1.21.16 (91bc1b4), php-jwt 7.3.1 (77d1b7e). `composer audit` passe de
+  39 alertes à 0. Détail : `docs/technique/dependances.md`. Leçon : la gravité
+  annoncée est celle de la bibliothèque, pas celle de l'application.
+
 ## 2026-12-22 — Interblocage : deux actions qui s'attendent
 
 - **Date** : 2026-12-22
