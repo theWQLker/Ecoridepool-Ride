@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1130" viewBox="0 0 1400 1130" role="img" aria-label="Diagramme de cas d'utilisation d'EcoRide" font-family="Inter, system-ui, sans-serif" fill="#1f2937">
+<rect width="1400" height="1130" fill="#ffffff"/>
+<defs><marker id="f" orient="auto" markerWidth="10" markerHeight="10" refX="8" refY="5" markerUnits="userSpaceOnUse"><path d="M1 1L8 5L1 9" fill="none" stroke="#4b5563" stroke-width="1.4"/></marker></defs>
+<text x="40" y="46" font-size="24" font-weight="600">Cas d'utilisation</text>
+<rect x="225" y="75" width="960" height="1030" rx="12" fill="#f7f6f4" stroke="#4b5563"/>
+<text x="705" y="104" text-anchor="middle" font-size="15" font-weight="600">EcoRide</text>
+<line x1="114" y1="667" x2="875" y2="560" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="114" y1="667" x2="875" y2="625" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="875" y1="350" x2="777" y2="398" stroke="#4b5563" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#f)"/><text x="798" y="364" text-anchor="middle" font-size="12" fill="#4b5563">«include»</text>
+<line x1="875" y1="480" x2="777" y2="432" stroke="#4b5563" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#f)"/><text x="798" y="478" text-anchor="middle" font-size="12" fill="#4b5563">«include»</text>
+<line x1="535" y1="710" x2="600" y2="710" stroke="#4b5563" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#f)"/><text x="567" y="701" text-anchor="middle" font-size="12" fill="#4b5563">«include»</text>
+<line x1="600" y1="840" x2="537" y2="840" stroke="#4b5563" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#f)"/><text x="567" y="831" text-anchor="middle" font-size="12" fill="#4b5563">«extend»</text>
+<line x1="114" y1="252" x2="265" y2="150" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="114" y1="252" x2="265" y2="215" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="114" y1="252" x2="265" y2="280" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="114" y1="252" x2="265" y2="345" stroke="#6b7280" stroke-width="1.2"/>
+<ellipse cx="400" cy="150" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="155" text-anchor="middle" font-size="14">Rechercher un trajet</text>
+<ellipse cx="400" cy="215" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="220" text-anchor="middle" font-size="14">Voir le détail d'un trajet</text>
+<ellipse cx="400" cy="280" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="285" text-anchor="middle" font-size="14">Créer un compte</text>
+<ellipse cx="400" cy="345" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="350" text-anchor="middle" font-size="14">Se connecter</text>
+<g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="90" cy="222" r="11" fill="#ffffff"/><path d="M90 233V264M72 245H108M90 264L76 286M90 264L104 286"/></g><text x="90" y="306" text-anchor="middle" font-size="14" font-weight="600">Visiteur</text>
+<line x1="114" y1="667" x2="265" y2="710" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="114" y1="667" x2="265" y2="775" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="114" y1="667" x2="265" y2="840" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="114" y1="667" x2="265" y2="905" stroke="#6b7280" stroke-width="1.2"/>
+<ellipse cx="400" cy="710" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="715" text-anchor="middle" font-size="14">Réserver des places</text>
+<ellipse cx="400" cy="775" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="780" text-anchor="middle" font-size="14">Annuler sa réservation</text>
+<ellipse cx="400" cy="840" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="845" text-anchor="middle" font-size="14">Valider le trajet</text>
+<ellipse cx="400" cy="905" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="910" text-anchor="middle" font-size="14">Signaler un problème</text>
+<g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="90" cy="637" r="11" fill="#ffffff"/><path d="M90 648V679M72 660H108M90 679L76 701M90 679L104 701"/></g><text x="90" y="721" text-anchor="middle" font-size="14" font-weight="600">Passager</text>
+<line x1="1286" y1="382" x2="1145" y2="150" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="382" x2="1145" y2="215" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="382" x2="1145" y2="280" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="382" x2="1145" y2="345" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="382" x2="1145" y2="410" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="382" x2="1145" y2="475" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="382" x2="1145" y2="560" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="382" x2="1145" y2="625" stroke="#6b7280" stroke-width="1.2"/>
+<ellipse cx="1010" cy="150" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="155" text-anchor="middle" font-size="14">Gérer ses véhicules</text>
+<ellipse cx="1010" cy="215" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="220" text-anchor="middle" font-size="14">Publier un trajet</text>
+<ellipse cx="1010" cy="280" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="285" text-anchor="middle" font-size="14">Modifier un trajet</text>
+<ellipse cx="1010" cy="345" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="350" text-anchor="middle" font-size="14">Annuler un trajet</text>
+<ellipse cx="1010" cy="410" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="415" text-anchor="middle" font-size="14">Démarrer un trajet</text>
+<ellipse cx="1010" cy="475" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="480" text-anchor="middle" font-size="14">Indiquer l'arrivée</text>
+<ellipse cx="1010" cy="560" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="565" text-anchor="middle" font-size="14">Gérer son profil</text>
+<ellipse cx="1010" cy="625" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="630" text-anchor="middle" font-size="14">Recharger ses crédits</text>
+<g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="1310" cy="352" r="11" fill="#ffffff"/><path d="M1310 363V394M1292 375H1328M1310 394L1296 416M1310 394L1324 416"/></g><text x="1310" y="436" text-anchor="middle" font-size="14" font-weight="600">Conducteur</text>
+<line x1="1286" y1="742" x2="1145" y2="720" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="742" x2="1145" y2="785" stroke="#6b7280" stroke-width="1.2"/>
+<ellipse cx="1010" cy="720" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="725" text-anchor="middle" font-size="14">Relire un avis</text>
+<ellipse cx="1010" cy="785" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="790" text-anchor="middle" font-size="14">Décider : payer ou rembourser</text>
+<g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="1310" cy="712" r="11" fill="#ffffff"/><path d="M1310 723V754M1292 735H1328M1310 754L1296 776M1310 754L1324 776"/></g><text x="1310" y="796" text-anchor="middle" font-size="14" font-weight="600">Employé</text>
+<line x1="1286" y1="952" x2="1145" y2="870" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="952" x2="1145" y2="935" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="952" x2="1145" y2="1000" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="952" x2="1145" y2="1065" stroke="#6b7280" stroke-width="1.2"/>
+<ellipse cx="1010" cy="870" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="875" text-anchor="middle" font-size="14">Voir les statistiques</text>
+<ellipse cx="1010" cy="935" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="940" text-anchor="middle" font-size="14">Créer un compte employé</text>
+<ellipse cx="1010" cy="1000" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="1005" text-anchor="middle" font-size="14">Suspendre un compte</text>
+<ellipse cx="1010" cy="1065" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="1070" text-anchor="middle" font-size="14">Changer un rôle</text>
+<g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="1310" cy="922" r="11" fill="#ffffff"/><path d="M1310 933V964M1292 945H1328M1310 964L1296 986M1310 964L1324 986"/></g><text x="1310" y="1006" text-anchor="middle" font-size="14" font-weight="600">Administrateur</text>
+<ellipse cx="705" cy="415" rx="105" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="705" y="420" text-anchor="middle" font-size="14">Prévenir par mail</text>
+<ellipse cx="705" cy="710" rx="105" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="705" y="715" text-anchor="middle" font-size="14">Vérifier le solde</text>
+<ellipse cx="705" cy="840" rx="105" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="705" y="845" text-anchor="middle" font-size="14">Laisser un avis</text>
+<text x="255" y="1010" font-size="12" fill="#4b5563">Passager, conducteur, employé et administrateur se connectent</text><text x="255" y="1028" font-size="12" fill="#4b5563">d'abord : chaque action vérifie la session et le rôle.</text><text x="255" y="1052" font-size="12" fill="#4b5563">«include» : toujours fait avec. «extend» : possible ensuite,</text><text x="255" y="1070" font-size="12" fill="#4b5563">une fois le conducteur payé.</text>
+</svg>
