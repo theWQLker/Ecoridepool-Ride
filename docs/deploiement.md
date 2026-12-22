@@ -366,7 +366,8 @@ sauvegarde vérifiée par une restauration.
 
 ### Les dates vieillissent
 
-Les trajets « à venir » vont jusqu'à 45 jours après le chargement. Avant une
+Les trajets « à venir » vont jusqu'à 45 jours après le chargement. Une fois leur
+départ passé, ils disparaissent de la recherche, qui finit donc vide. Avant une
 démonstration, refaire les étapes 1 à 7 avec un nouveau nom de base.
 
 ### Ce qui a été essayé
