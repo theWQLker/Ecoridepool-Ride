@@ -9,20 +9,21 @@
 <script src="wireframe.js"></script>
 </head>
 <body class="">
-<div class="espace"><nav class="cote" aria-label="Espace interne"><a class="logo" href="10-accueil.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a><a href="11-litiges.html" aria-current=page>Litiges ouverts<span>4</span></a><a href="12-avis.html">Avis à relire<span>2</span></a><a href="#resolus">Litiges résolus<span>1</span></a>
+<div class="espace"><nav class="cote" aria-label="Espace interne"><a class="logo" href="10-accueil.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a><a href="11-litiges.html" aria-current=page>Litiges ouverts<span>4</span></a><a href="#sans-reponse">Sans réponse<span>1</span></a><a href="12-avis.html">Avis à relire<span>2</span></a><a href="#decisions">Décisions prises<span>1</span></a>
 <div class="qui"><b>Julie F.</b><div class="sec">Employée</div></div></nav>
 <main class="travail">
-<section><h1>Litiges ouverts</h1><p class="intro">Le plus ancien en premier. Un litige se clôt depuis son dossier.</p>
+<section><h1>Litiges ouverts</h1><p class="intro">Le plus ancien en premier. Les crédits restent retenus jusqu'à votre décision.</p>
 <table><thead><tr><th scope="col">Trajet</th><th scope="col">Date</th><th scope="col">Conducteur</th><th scope="col">Signalé par</th><th scope="col">Statut</th></tr></thead>
 <tbody><tr class=choisie><th scope="row"><a href="#litige-0">Strasbourg → Nancy</a></th><td>lun. 4 janv.</td><td>Marc D.</td><td>Hugo P.</td><td><span class="attente"><span class="pastille"></span>Ouvert</span></td></tr><tr><th scope="row"><a href="#litige-1">Nantes → Tours</a></th><td>mar. 5 janv.</td><td>Nadia T.</td><td>Emma V.</td><td><span class="attente"><span class="pastille"></span>Ouvert</span></td></tr><tr><th scope="row"><a href="#litige-2">Paris → Lille</a></th><td>mer. 6 janv.</td><td>Karim B.</td><td>Lucas N.</td><td><span class="attente"><span class="pastille"></span>Ouvert</span></td></tr><tr><th scope="row"><a href="#litige-3">Nice → Marseille</a></th><td>ven. 8 janv.</td><td>Sofia R.</td><td>Emma V.</td><td><span class="attente"><span class="pastille"></span>Ouvert</span></td></tr></tbody></table></section>
 <aside class="carte"><p class="attente petit"><span class="pastille"></span>Litige ouvert</p>
-<h2 style="font-size:20px;margin-top:8px">Strasbourg → Nancy</h2><p class="petit sec">Trajet du lun. 4 janv., 08:00</p>
+<h2 style="font-size:20px;margin-top:8px">Strasbourg → Nancy</h2><p class="petit sec">Covoiturage n° 14, lun. 4 janv.<br>Départ 08:00, arrivée 10:25</p>
 <dl class="lignes" style="margin-top:10px"><div><dt>Conducteur</dt><dd>Marc D.<br>marc.d@exemple.fr</dd></div>
-<div><dt>Signalé par</dt><dd>Hugo P.<br>hugo.p@exemple.fr</dd></div><div><dt>Crédits payés</dt><dd>8</dd></div></dl>
+<div><dt>Signalé par</dt><dd>Hugo P.<br>hugo.p@exemple.fr</dd></div><div><dt>Crédits retenus</dt><dd>8</dd></div></dl>
 <p class="petit sec" style="margin:12px 0 6px">Message du passager</p>
 <blockquote>Le conducteur est parti 40 minutes en retard sans prévenir.</blockquote>
-<div class="champ" style="margin-top:14px"><label for="dec">Décision (visible dans l'historique)</label>
-<textarea id="dec" rows="3" placeholder="Écrire ce qui a été décidé…"></textarea></div>
-<div class="paire"><a class="bouton" href="02-detail.html">Voir le trajet</a><button type="button" class="bouton principal">Marquer résolu</button></div></aside></main></div>
+<p class="petit sec" style="margin:14px 0 8px">Votre décision est définitive.</p>
+<button type="button" class="bouton principal large">Payer le conducteur</button>
+<button type="button" class="bouton large" style="margin-top:8px">Rembourser le passager</button>
+<a class="lien" href="02-detail.html">Voir le trajet</a></aside></main></div>
 </body>
 </html>

@@ -224,7 +224,7 @@ def espace(liens, actif, qui, role, contenu):
 <main class="travail">{contenu}</main></div>"""
 
 
-EMPLOYE = [("Litiges ouverts", "11-litiges.html", 4), ("Avis à relire", "12-avis.html", 2), ("Litiges résolus", "#resolus", 1)]
+EMPLOYE = [("Litiges ouverts", "11-litiges.html", 4), ("Sans réponse", "#sans-reponse", 1), ("Avis à relire", "12-avis.html", 2), ("Décisions prises", "#decisions", 1)]
 ADMIN = [("Statistiques", "14-statistiques.html", ""), ("Utilisateurs", "13-utilisateurs.html", 11), ("Employés", "#employes", 2)]
 OUVERT = '<span class="attente"><span class="pastille"></span>Ouvert</span>'
 
@@ -234,22 +234,23 @@ lignes = "".join(
     f'<tr{" class=choisie" if i == 0 else ""}><th scope="row"><a href="#litige-{i}">{t}</a></th><td>{d}</td><td>{c}</td><td>{p}</td><td>{OUVERT}</td></tr>'
     for i, (t, d, c, p) in enumerate(litiges))
 ecrire("11-litiges.html", "Litiges ouverts", espace(EMPLOYE, "Litiges ouverts", "Julie F.", "Employée", f"""
-<section><h1>Litiges ouverts</h1><p class="intro">Le plus ancien en premier. Un litige se clôt depuis son dossier.</p>
+<section><h1>Litiges ouverts</h1><p class="intro">Le plus ancien en premier. Les crédits restent retenus jusqu'à votre décision.</p>
 <table><thead><tr><th scope="col">Trajet</th><th scope="col">Date</th><th scope="col">Conducteur</th><th scope="col">Signalé par</th><th scope="col">Statut</th></tr></thead>
 <tbody>{lignes}</tbody></table></section>
 <aside class="carte"><p class="attente petit"><span class="pastille"></span>Litige ouvert</p>
-<h2 style="font-size:20px;margin-top:8px">Strasbourg → Nancy</h2><p class="petit sec">Trajet du lun. 4 janv., 08:00</p>
+<h2 style="font-size:20px;margin-top:8px">Strasbourg → Nancy</h2><p class="petit sec">Covoiturage n° 14, lun. 4 janv.<br>Départ 08:00, arrivée 10:25</p>
 <dl class="lignes" style="margin-top:10px"><div><dt>Conducteur</dt><dd>Marc D.<br>marc.d@exemple.fr</dd></div>
-<div><dt>Signalé par</dt><dd>Hugo P.<br>hugo.p@exemple.fr</dd></div><div><dt>Crédits payés</dt><dd>8</dd></div></dl>
+<div><dt>Signalé par</dt><dd>Hugo P.<br>hugo.p@exemple.fr</dd></div><div><dt>Crédits retenus</dt><dd>8</dd></div></dl>
 <p class="petit sec" style="margin:12px 0 6px">Message du passager</p>
 <blockquote>Le conducteur est parti 40 minutes en retard sans prévenir.</blockquote>
-<div class="champ" style="margin-top:14px"><label for="dec">Décision (visible dans l'historique)</label>
-<textarea id="dec" rows="3" placeholder="Écrire ce qui a été décidé…"></textarea></div>
-<div class="paire"><a class="bouton" href="02-detail.html">Voir le trajet</a><button type="button" class="bouton principal">Marquer résolu</button></div></aside>"""))
+<p class="petit sec" style="margin:14px 0 8px">Votre décision est définitive.</p>
+<button type="button" class="bouton principal large">Payer le conducteur</button>
+<button type="button" class="bouton large" style="margin-top:8px">Rembourser le passager</button>
+<a class="lien" href="02-detail.html">Voir le trajet</a></aside>"""))
 
 ecrire("12-avis.html", "Avis à relire", f"""<div class="page">
 <header class="entete">{LOGO}<span class="petit sec">Julie F., employée</span></header>
-<nav class="onglets" aria-label="Espace employé"><a href="11-litiges.html">Litiges 4</a><a href="12-avis.html" aria-current="page">Avis 2</a><a href="#resolus">Résolus 1</a></nav>
+<nav class="onglets" aria-label="Espace employé"><a href="11-litiges.html">Litiges 4</a><a href="12-avis.html" aria-current="page">Avis 2</a><a href="#decisions">Décisions 1</a></nav>
 <main class="mobile"><p class="attente petit"><span class="pastille"></span>À relire</p>
 <h1>Avis sur Karim B.</h1><p class="petit sec">Par Hugo P. · trajet Lyon → Paris du mar. 5 janv.</p>
 <p class="etoiles" role="img" aria-label="Note : 5 sur 5">★★★★★</p>
@@ -323,9 +324,10 @@ def passage(titre, quand, qui, prix, etat, actions):
 mes = ('<div class="mobile"><h1>Mes trajets</h1><h2>À venir</h2>'
        + passage("Lyon → Paris", "Mar. 12 janv., 08:00", "Karim B.", 24, "Réservation confirmée",
                  '<div class="paire"><a class="bouton" href="02-detail.html">Voir le détail</a><button type="button" class="bouton">Annuler la réservation</button></div>')
+       + '<h2>À valider</h2>'
+       + passage("Grenoble → Lyon", "Dim. 20 déc.", "Sofia R.", 6, "Comment s'est passé ce trajet ?",
+                 '<button type="button" class="bouton principal large">Tout s\'est bien passé</button><a class="lien" href="#probleme">Il y a eu un problème</a>')
        + '<h2>Passés</h2>'
-       + passage("Grenoble → Lyon", "Dim. 20 déc.", "Sofia R.", 6, "Terminé",
-                 '<a class="bouton principal large" href="#avis">Donner mon avis</a><a class="lien" href="#litige">Signaler un problème</a>')
        + passage("Lyon → Grenoble", "Ven. 18 déc.", "Nadia T.", 6, "Terminé, avis envoyé", "")
        + "</div>")
 ecrire("15-mes-trajets.html", "Mes trajets", public(mes, "Mes trajets", onglet="Mes trajets"))
@@ -400,8 +402,8 @@ def schema():
     boite(390, 460, "Solde insuffisant", "il manque des crédits", True)
     boite(60, 460, "Connexion", "si aucune session", porte=True)
     boite(60, 560, "Double confirmation", "rien n'est encore débité", True)
-    boite(60, 660, "Réservation confirmée", "24 crédits débités", True)
-    boite(60, 760, "Mes trajets", "annuler, avis, signaler", True)
+    boite(60, 660, "Réservation confirmée", "crédits débités et retenus", True)
+    boite(60, 760, "Mes trajets", "annuler, valider ou signaler, avis", True)
     boite(660, 460, "Mes crédits", "activer 1 600 km ou recharger", True)
     boite(660, 360, "Mon compte", "profil et menu", True)
     fleche("170,220 170,256")
@@ -421,8 +423,8 @@ def schema():
     boite(960, 160, "Connexion", "rôle conducteur", porte=True)
     boite(960, 260, "Mes trajets", "côté conducteur", True)
     boite(960, 360, "Publier un trajet", "distance, prix conseillé", True)
-    boite(960, 460, "Démarrer puis arriver", "depuis mes trajets", True)
-    boite(960, 560, "Passager : valider", "avis ou signalement", True)
+    boite(960, 460, "Démarrer puis arriver", "aucun crédit versé", True)
+    boite(960, 560, "Le passager répond", "valider ou signaler", True)
     fleche("1070,220 1070,256")
     fleche("1070,320 1070,356", "Publier", 1080, 342)
     fleche("960,390 920,390 920,230 300,230 300,275 284,275", "le trajet apparaît dans la liste", 610, 222, "middle")
@@ -431,10 +433,11 @@ def schema():
 
     titre(960, 680, "EMPLOYÉ")
     boite(960, 700, "Avis à relire", "publier ou refuser", True)
-    boite(660, 700, "Litiges ouverts", "marquer résolu", True)
+    boite(660, 700, "Litiges ouverts", "payer ou rembourser", True)
     boite(810, 800, "Connexion", "rôle employé", porte=True)
-    fleche("1070,620 1070,696", "avis envoyé", 1080, 662)
-    fleche("960,590 770,590 770,696", "problème signalé", 780, 662)
+    fleche("1070,620 1070,696", "tout va bien : conducteur payé, puis avis", 1064, 640, "end")
+    fleche("960,605 770,605 770,696", "problème signalé", 780, 682)
+    fleche("280,790 625,790 625,575 956,575", "après l'arrivée", 640, 566)
     fleche("870,800 810,764", "", 0, 0)
     fleche("970,800 1030,764", "", 0, 0)
 

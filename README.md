@@ -106,7 +106,7 @@ docker compose exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_D
 
 ## Database
 
-Six tables, with foreign keys and constraints. Design, diagrams and decisions (in French): [docs/technique/bdd-schema.md](docs/technique/bdd-schema.md).
+Six tables, with foreign keys and constraints. Design, diagrams and decisions (in French): [docs/technique/bdd-schema.md](docs/technique/bdd-schema.md). Use cases and sequence diagrams: [docs/conception/README.md](docs/conception/README.md).
 
 ```bash
 # Consistency checks, 0 expected on every line of the first two tables
