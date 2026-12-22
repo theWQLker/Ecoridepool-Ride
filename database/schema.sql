@@ -18,6 +18,12 @@
 --      du type, il ne dépend pas d'un réglage du serveur. Un CHECK s'ajoute
 --      quand la règle est plus précise (un minimum, deux colonnes à comparer).
 --   3. ON DELETE RESTRICT dès que la ligne appartient à un historique.
+--
+-- La collation (la règle de comparaison des textes) est écrite sur chaque
+-- table. Sans elle, chaque serveur prend la sienne : utf8mb4_0900_ai_ci sur
+-- MySQL 8, utf8mb4_bin sur TiDB. Chercher « lyon » trouvait donc « Lyon » en
+-- local et rien en ligne. utf8mb4_unicode_ci ignore la casse et les accents, et
+-- existe sur les deux.
 
 SET NAMES utf8mb4;
 
