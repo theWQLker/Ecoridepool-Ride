@@ -43,8 +43,7 @@ Ecoridepool-Ride/
 ├── public/
 │   ├── index.php       # Slim entry point
 │   └── js/             # Frontend scripts
-├── data/data2/22253/   # MySQL dumps loaded by the local database on first start
-├── docker/mysql/       # Extra MySQL init script (commission column)
+├── database/           # schema.sql (structure), seed.sql (test data), checks.sql (consistency)
 ├── compose.yaml        # Local environment: app, MySQL, MongoDB
 ├── Dockerfile          # Image used both locally and on Render
 └── .env.example        # Local values to copy into .env
@@ -67,7 +66,7 @@ Then open http://localhost:8080. `http://localhost:8080/health` should answer `{
 
 - The app container is built from the same `Dockerfile` as production (Apache + PHP 8.2), so local and production run the identical image.
 - `app/` and `public/` are mounted: code changes show without a rebuild. After a `composer.json` change, run `docker compose build`.
-- MySQL is seeded on first start from the dumps in `data/data2/22253/`. To reset the database: `docker compose down -v`, then `docker compose up`.
+- MySQL is created on first start from `database/schema.sql`, then filled by `database/seed.sql`. Trip dates are relative to that day. To reset the database: `docker compose down -v`, then `docker compose up`.
 - `.env` holds local-only values and is never committed.
 
 The seeded local database already contains the demo accounts listed below.

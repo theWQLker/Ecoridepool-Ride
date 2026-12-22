@@ -44,17 +44,12 @@ services:
       - db_data:/var/lib/mysql
       # Exécutés par ordre alphabétique, au tout premier démarrage seulement
       # (volume db_data vide). Pour repartir de zéro : docker compose down -v.
-      # Ces dumps seront remplacés par le schéma de feature/bdd-schema :
-      # ce montage et le README changeront dans la même tranche.
-      - ./data/data2/22253/ecoridepool_users.sql:/docker-entrypoint-initdb.d/01-users.sql:ro
-      - ./data/data2/22253/ecoridepool_vehicles.sql:/docker-entrypoint-initdb.d/02-vehicles.sql:ro
-      - ./data/data2/22253/ecoridepool_carpools.sql:/docker-entrypoint-initdb.d/03-carpools.sql:ro
-      - ./data/data2/22253/ecoridepool_ride_requests.sql:/docker-entrypoint-initdb.d/04-ride_requests.sql:ro
-      - ./data/data2/22253/ecoridepool_ride_reviews.sql:/docker-entrypoint-initdb.d/05-ride_reviews.sql:ro
-      - ./docker/mysql/10-commission.sql:/docker-entrypoint-initdb.d/10-commission.sql:ro
+      # Le schéma d'abord, les données de test ensuite.
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
       # L'application attend que MySQL accepte les connexions, sinon les
-      # premières requêtes échoueraient pendant l'import des dumps.
+      # premières requêtes échoueraient pendant le chargement des données.
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 3s
