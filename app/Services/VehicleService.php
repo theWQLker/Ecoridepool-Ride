@@ -82,7 +82,11 @@ class VehicleService
      */
     public static function check(array $form): array
     {
-        $text = fn (string $field): string => is_scalar($form[$field] ?? null) ? trim((string) $form[$field]) : '';
+        // Un texte mal encodé compte comme vide : la base le refuserait par une
+        // erreur 500.
+        $text = fn (string $field): string => is_scalar($form[$field] ?? null) && mb_check_encoding((string) $form[$field], 'UTF-8')
+            ? trim((string) $form[$field])
+            : '';
         $integer = fn (string $field, int $min, int $max) => filter_var(
             $form[$field] ?? null,
             FILTER_VALIDATE_INT,
