@@ -84,10 +84,11 @@ return function (App $app) {
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
         $group->post('/rides/{id}/cancel', [RideController::class, 'cancelBooking']);
+        $group->post('/rides/{id}/validate', [RideController::class, 'validateBooking']);
+        $group->post('/rides/{id}/report', [RideController::class, 'reportBooking']);
         $group->post('/carpools/{id}/join', CarpoolController::class . ':joinCarpool');
         $group->get('/review/{id}', [ReviewController::class, 'showReviewForm']);
         $group->post('/review/submit', [ReviewController::class, 'submit']);
-        $group->post('/dispute/{id}', [RideController::class, 'dispute']);
     })->add(RoleMiddleware::compteActif($container));
 
     // =========================
@@ -121,8 +122,8 @@ return function (App $app) {
     // =========================
     $app->group('/employee', function ($group) {
         $group->get('', EmployeeController::class . ':index');
-        $group->post('/resolve/{id}', EmployeeController::class . ':resolve');
-        $group->get('/dispute/{id}', EmployeeController::class . ':viewDispute');
+        $group->post('/bookings/{id}/pay', EmployeeController::class . ':payDriver');
+        $group->post('/bookings/{id}/refund', EmployeeController::class . ':refundPassenger');
         $group->map(['POST', 'DELETE'], '/reviews/delete/{id}', [ReviewController::class, 'delete']);
         $group->post('/reviews/{id}/approve', EmployeeController::class . ':approveReview');
         $group->post('/reviews/{id}/reject', EmployeeController::class . ':rejectReview');

@@ -25,10 +25,10 @@ final class Transaction
         // READ COMMITTED, pour cette transaction seulement : chaque lecture voit
         // le dernier état validé, et seules les lignes lues sont verrouillées.
         // Le réglage par défaut de MySQL verrouille aussi l'espace entre les
-        // lignes : clôturer un trajet bloquait les réservations d'un autre, et
+        // lignes : payer un trajet bloquait les réservations d'un autre, et
         // MySQL en annulait une (erreur 1213, interblocage).
         // EN: READ COMMITTED avoids gap locks, which caused deadlocks between
-        // closing one carpool and booking another.
+        // paying one carpool and booking another.
         $db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
         $db->beginTransaction();
 

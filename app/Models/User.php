@@ -67,6 +67,35 @@ class User
     }
 
     /**
+     * Verrouille plusieurs comptes, toujours du plus petit id au plus grand.
+     *
+     * Un même compte peut voyager avec un conducteur pendant qu'un autre le
+     * paie. Si une action verrouillait « passager puis conducteur » et l'autre
+     * l'inverse, chacune attendrait l'autre sans fin (interblocage). L'ordre des
+     * id ne dépend pas du rôle : il est le même pour tout le monde.
+     * Un par un : l'ordre des verrous est alors sûr, quel que soit le plan choisi
+     * par la base.
+     *
+     * EN: locks several accounts, always by ascending id, so that two actions
+     * sharing accounts never wait for each other in a cycle.
+     *
+     * @param int[] $ids
+     * @return array<int, int> Le solde de chaque compte, par id.
+     */
+    public function lockBalances(array $ids): array
+    {
+        $ids = array_unique($ids);
+        sort($ids);
+
+        $balances = [];
+        foreach ($ids as $id) {
+            $balances[$id] = $this->lockBalance($id);
+        }
+
+        return $balances;
+    }
+
+    /**
      * Créer un compte, avec un solde de 0. Les crédits d'inscription arrivent
      * ensuite par un mouvement (AccountService::register) : écrits ici, ils
      * n'auraient aucune ligne d'historique.

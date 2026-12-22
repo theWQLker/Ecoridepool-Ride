@@ -5,115 +5,60 @@
 		class="max-w-3xl mx-auto mt-10 px-4">
 
 		{# Titre tableau de bord | Dashboard title #}
-		<h2 class="text-2xl font-bold text-green-800 text-center mb-6">Employee Dashboard</h2>
+		<h2 class="text-2xl font-bold text-green-800 text-center mb-6">Espace employé</h2>
 
+		{% if flash %}
+			<p class="mb-6 p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</p>
+		{% endif %}
 		{% if error %}
 			<p class="mb-6 p-3 rounded bg-red-100 text-red-800 text-center text-sm" role="alert">{{ error }}</p>
 		{% endif %}
 
 		{# Barre de navigation fixe | Sticky navigation bar #}
 		<div class="sticky top-16 bg-gray-100 bg-opacity-95 py-3 z-20 mb-6" style="backdrop-filter: blur(4px);">
-			<div class="flex justify-center space-x-4">
-				<button class="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm" onclick="document.getElementById('disputedSection').scrollIntoView({ behavior:'smooth', block:'start' })">
-					Disputes
-				</button>
-				<button class="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm" onclick="document.getElementById('resolvedSection').scrollIntoView({ behavior:'smooth', block:'start' })">
-					Resolved
-				</button>
-				<button class="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm" onclick="document.getElementById('reviewsSection').scrollIntoView({ behavior:'smooth', block:'start' })">
-					Pending Reviews
-				</button>
+			<div class="flex flex-wrap justify-center gap-2">
+				{% for id, label in {'reportsSection': 'Signalements', 'unansweredSection': 'Sans réponse', 'decidedSection': 'Décisions', 'reviewsSection': 'Avis à relire'} %}
+					<a href="#{{ id }}" class="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm">{{ label }}</a>
+				{% endfor %}
 			</div>
 		</div>
 
-		{# Covoiturages signalés | Disputed carpools #}
-		<section id="disputedSection" class="scroll-mt-20 space-y-4 mb-10">
-			<h3 class="text-xl font-semibold text-green-800">Disputed Carpools</h3>
-
-			{% if disputes is empty %}
-				<p class="text-center text-gray-600">No disputes found.</p>
+		{# Signalements ouverts | Reports waiting for a decision #}
+		<section id="reportsSection" class="scroll-mt-32 space-y-4 mb-10">
+			<h3 class="text-xl font-semibold text-green-800">Trajets signalés</h3>
+			{% for case in reports %}
+				{% include 'partials/booking-case.twig' with {case: case, open: true} %}
 			{% else %}
-				<div class="space-y-4">
-					{% for carpool in disputes %}
-						<div
-							class="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-3">
-
-							{# Trajet | Route #}
-							<div class="flex justify-between items-center text-sm text-gray-700">
-								<div class="font-semibold">{{ carpool.pickup_location }}</div>
-								<div class="text-gray-400">→</div>
-								<div class="font-semibold">{{ carpool.dropoff_location }}</div>
-							</div>
-
-							{# Infos supplémentaires | Additional info #}
-							<div class="flex flex-wrap justify-between items-center text-xs gap-2">
-								<div class="text-red-600">
-									<strong>Flagged by:</strong>
-									{{ carpool.flagged_by ?? 'N/A' }}</div>
-								<div>
-									<strong>Driver:</strong>
-									{{ carpool.driver_name }}</div>
-								<div class="text-red-600 font-semibold">{{ carpool.status|capitalize }}</div>
-							</div>
-
-							{# Actions | Actions #}
-							<div class="flex justify-between items-center pt-2">
-								<form method="POST" action="/employee/resolve/{{ carpool.id }}">{% include 'partials/csrf.twig' %}
-									<button class="bg-green-600 hover:bg-green-700 text-white text-xs px-4 py-1 rounded">
-										Mark Resolved
-									</button>
-								</form>
-								<a href="/employee/dispute/{{ carpool.id }}" class="text-blue-600 hover:underline text-xs">
-									View Details
-								</a>
-							</div>
-						</div>
-					{% endfor %}
-				</div>
-			{% endif %}
+				<p class="text-center text-gray-600">Aucun signalement à traiter.</p>
+			{% endfor %}
 		</section>
 
-		{# Covoiturages résolus | Resolved carpools #}
-		<section id="resolvedSection" class="scroll-mt-20 space-y-4 mb-10">
-			<h3 class="text-xl font-semibold text-green-800">Resolved Carpools</h3>
-
-			{% if resolved is empty %}
-				<p class="text-center text-gray-600">No resolved disputes.</p>
+		{# Passagers sans réponse | Passengers who never answered #}
+		<section id="unansweredSection" class="scroll-mt-32 space-y-4 mb-10">
+			<h3 class="text-xl font-semibold text-green-800">Sans réponse du passager depuis {{ answer_days }} jours</h3>
+			{% for case in unanswered %}
+				{% include 'partials/booking-case.twig' with {case: case, open: true} %}
 			{% else %}
-				<div class="space-y-4">
-					{% for carpool in resolved %}
-						<div class="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-3">
-							<div class="flex justify-between items-center text-sm text-gray-700">
-								<div class="font-semibold">{{ carpool.pickup_location }}</div>
-								<div class="text-gray-400">→</div>
-								<div class="font-semibold">{{ carpool.dropoff_location }}</div>
-							</div>
-							<div class="flex flex-wrap justify-between items-center text-xs gap-2">
-								<div class="text-red-600">
-									<strong>Flagged by:</strong>
-									{{ carpool.flagged_by ?? 'N/A' }}</div>
-								<div>
-									<strong>Driver:</strong>
-									{{ carpool.driver_name }}</div>
-								<div class="text-gray-600 font-semibold">{{ carpool.status|capitalize }}</div>
-							</div>
-							<div class="flex justify-end pt-2">
-								<a href="/employee/dispute/{{ carpool.id }}" class="text-blue-600 hover:underline text-xs">
-									View Details
-								</a>
-							</div>
-						</div>
-					{% endfor %}
-				</div>
-			{% endif %}
+				<p class="text-center text-gray-600">Aucun trajet sans réponse.</p>
+			{% endfor %}
+		</section>
+
+		{# Décisions prises | Past decisions #}
+		<section id="decidedSection" class="scroll-mt-32 space-y-4 mb-10">
+			<h3 class="text-xl font-semibold text-green-800">Décisions prises</h3>
+			{% for case in decided %}
+				{% include 'partials/booking-case.twig' with {case: case, open: false} %}
+			{% else %}
+				<p class="text-center text-gray-600">Aucune décision.</p>
+			{% endfor %}
 		</section>
 
 		{# Avis en attente | Pending reviews #}
-		<section id="reviewsSection" class="scroll-mt-20 space-y-4 mb-10">
-			<h3 class="text-xl font-semibold text-green-800">Pending Reviews</h3>
+		<section id="reviewsSection" class="scroll-mt-32 space-y-4 mb-10">
+			<h3 class="text-xl font-semibold text-green-800">Avis à relire</h3>
 
 			{% if reviews is empty %}
-				<p class="text-center text-gray-600">No reviews available.</p>
+				<p class="text-center text-gray-600">Aucun avis à relire.</p>
 			{% else %}
 				{# Regroupement par conducteur | Group reviews by driver #}
 				{% set grouped = {} %}
@@ -132,7 +77,7 @@
 							<summary class="cursor-pointer px-4 py-2 font-semibold text-green-800">
 								{{ driver }}
 								({{ driver_reviews|length }}
-								review{{ driver_reviews|length > 1 ? 's' : '' }})
+								avis)
 							</summary>
 							<div class="p-4 space-y-4">
 								{% for review in driver_reviews %}
@@ -142,10 +87,10 @@
 										{# Note et auteur | Rating and author #}
 										<div class="flex justify-between items-center text-xs text-gray-700 gap-2">
 											<div>
-												<strong>Author:</strong>
+												<strong>Auteur :</strong>
 												{{ review.author_name }}</div>
 											<div>
-												<strong>Rating:</strong>
+												<strong>Note :</strong>
 												{{ review.rating }}/5</div>
 										</div>
 
@@ -157,17 +102,17 @@
 										</div>
 
 										{# Commentaire | Comment #}
-										<div class="text-xs text-gray-600 italic">"{{ review.comment }}"</div>
+										<div class="text-xs text-gray-600 italic break-words">« {{ review.comment }} »</div>
 
 										{# Boutons approbation/rejet | Approve / reject buttons #}
 										<div class="flex justify-end items-center text-xs text-gray-500 gap-2 pt-2">
-											<div class="whitespace-nowrap">On
-												{{ review.created_at|date("M j, \\a\\t H:i") }}</div>
+											<div class="whitespace-nowrap">Le
+												{{ review.created_at|date("d/m/Y H:i", "Europe/Paris") }}</div>
 											<form method="POST" action="/employee/reviews/{{ review.id }}/approve">{% include 'partials/csrf.twig' %}
-												<button class="bg-green-600 text-white px-2 py-1 rounded text-xs">Approve</button>
+												<button class="bg-green-600 text-white px-2 py-1 rounded text-xs">Approuver</button>
 											</form>
 											<form method="POST" action="/employee/reviews/{{ review.id }}/reject">{% include 'partials/csrf.twig' %}
-												<button class="bg-red-600 text-white px-2 py-1 rounded text-xs">Reject</button>
+												<button class="bg-red-600 text-white px-2 py-1 rounded text-xs">Refuser</button>
 											</form>
 										</div>
 									</div>

@@ -61,6 +61,18 @@ class CreditMovement
     }
 
     /**
+     * Le conducteur a-t-il déjà reçu le gain de cette réservation ?
+     * EN: has the driver already been paid for this booking?
+     */
+    public function isPaid(int $rideRequestId): bool
+    {
+        $stmt = $this->db->prepare("SELECT 1 FROM credit_movements WHERE ride_request_id = ? AND type = 'earning' LIMIT 1");
+        $stmt->execute([$rideRequestId]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
      * Historique d'un compte, le plus récent en premier, avec le trajet
      * concerné quand il y en a un.
      * EN: account history, latest first, with the related trip if any.
@@ -107,7 +119,7 @@ class CreditMovement
 
     /**
      * Total par jour d'un type de mouvement. Le jour est celui du paiement,
-     * à la fin du trajet, et non celui de la réservation.
+     * quand le passager valide ou qu'un employé décide, et non celui du trajet.
      * EN: daily total of one movement type, by payment day.
      *
      * @return array<array{date: string, total: int}>

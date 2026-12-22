@@ -1,0 +1,47 @@
+{# Une réservation à étudier par un employé, ou déjà tranchée (open = false).
+   Affiche les noms et mails des deux personnes : à n'inclure que dans l'espace
+   employé.
+   L'arrivée est enregistrée par le serveur en UTC, le départ est déjà en heure
+   de Paris : seule la première est convertie.
+   EN: one booking to settle, or already settled. Shows names and emails, so
+   employee pages only. Arrival is stored in UTC, departure in Paris time. #}
+<article class="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-3 text-sm text-gray-700">
+	<div class="flex flex-wrap justify-between gap-2">
+		<strong>Covoiturage n° {{ case.carpool_id }}</strong>
+		<span>{{ case.passenger_count }} place{{ case.passenger_count > 1 ? 's' }}, {{ case.passenger_count * case.price_per_seat }} crédits</span>
+	</div>
+	<div class="grid sm:grid-cols-2 gap-3">
+		<p>
+			<strong>Départ :</strong>
+			{{ case.pickup_location }}<br>{{ case.departure_time|date("d/m/Y H:i") }}</p>
+		<p>
+			<strong>Arrivée :</strong>
+			{{ case.dropoff_location }}<br>{{ case.completed_at|date("d/m/Y H:i", "Europe/Paris") }}</p>
+		<p class="break-words">
+			<strong>Passager :</strong>
+			{{ case.passenger_name }}<br><a href="mailto:{{ case.passenger_email }}" class="text-blue-600 hover:underline">{{ case.passenger_email }}</a></p>
+		<p class="break-words">
+			<strong>Conducteur :</strong>
+			{{ case.driver_name }}<br><a href="mailto:{{ case.driver_email }}" class="text-blue-600 hover:underline">{{ case.driver_email }}</a></p>
+	</div>
+	<p class="p-3 bg-gray-50 rounded break-words">
+		<strong>Commentaire du passager :</strong>
+		{{ case.report_comment ?? 'aucune réponse du passager.' }}</p>
+
+	{% if open %}
+		<div class="flex flex-col sm:flex-row gap-2">
+			<form method="POST" action="/employee/bookings/{{ case.id }}/pay" class="flex-1" onsubmit="return confirm('Payer le conducteur ? Cette décision est définitive.')">{% include 'partials/csrf.twig' %}
+				<button class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">Payer le conducteur</button>
+			</form>
+			<form method="POST" action="/employee/bookings/{{ case.id }}/refund" class="flex-1" onsubmit="return confirm('Rembourser le passager en entier ? Cette décision est définitive.')">{% include 'partials/csrf.twig' %}
+				<button class="w-full bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded">Rembourser le passager</button>
+			</form>
+		</div>
+	{% else %}
+		<p>
+			<strong>Décision :</strong>
+			{{ case.status == 'refunded' ? 'passager remboursé' : 'conducteur payé' }},
+			le {{ case.decided_at|date("d/m/Y H:i", "Europe/Paris") }}{% if case.decided_by_name %} par {{ case.decided_by_name }}{% else %}, reprise des anciennes données{% endif %}.
+		</p>
+	{% endif %}
+</article>

@@ -39,14 +39,18 @@ class Carpool
     /**
      * Trajets d'un conducteur pour son tableau de bord : en cours d'abord, puis
      * ceux qui ont des passagers, puis les autres à venir, puis les passés
-     * (terminés, en litige, résolus, annulés).
+     * (terminés, en litige, résolus, annulés). unpaid_bookings compte les
+     * réservations dont les crédits sont encore retenus.
      * EN: a driver's trips, the ones needing attention first.
      */
     public function findByDriver(int $driverId): array
     {
         $stmt = $this->db->prepare("
             SELECT id, pickup_location, dropoff_location, departure_time,
-                   total_seats, occupied_seats, status
+                   total_seats, occupied_seats, status,
+                   (SELECT COUNT(*) FROM ride_requests r
+                     WHERE r.carpool_id = carpools.id
+                       AND r.status IN ('accepted', 'disputed')) AS unpaid_bookings
               FROM carpools
              WHERE driver_id = ?
              ORDER BY CASE
@@ -246,36 +250,12 @@ class Carpool
     }
 
     /**
-     * Trajets en litige ou résolus, avec tous les passagers qui ont signalé.
-     * Les noms viennent d'une sous-requête : avec une jointure, un trajet
-     * signalé par deux passagers s'affichait deux fois.
-     * EN: disputed or resolved carpools, one row each, with every reporter.
-     */
-    public function findDisputes(string $status): array
-    {
-        $stmt = $this->db->prepare("
-            SELECT c.id, c.pickup_location, c.dropoff_location, c.status, d.name AS driver_name,
-                   (SELECT GROUP_CONCAT(p.name ORDER BY p.name SEPARATOR ', ')
-                      FROM ride_requests r
-                      JOIN users p ON p.id = r.passenger_id
-                     WHERE r.carpool_id = c.id AND r.status = 'disputed') AS flagged_by
-              FROM carpools c
-              JOIN users d ON d.id = c.driver_id
-             WHERE c.status = ?
-             ORDER BY c.departure_time DESC
-        ");
-        $stmt->execute([$status]);
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
      * Fait passer un trajet d'un statut au suivant, pour son conducteur.
      *
      * Les conditions sont dans l'UPDATE, pas dans une lecture faite avant :
      * entre les deux, une autre requête pourrait changer le statut. La réponse
-     * dit si c'est CETTE requête qui a changé le trajet : sur dix clôtures
-     * simultanées, une seule obtient true, et elle seule paie.
+     * dit si c'est CETTE requête qui a changé le trajet : sur dix arrivées
+     * simultanées, une seule obtient true.
      *
      * EN: moves a carpool to its next status. The conditions live in the UPDATE
      * itself; only the request that really changed the row gets true.
