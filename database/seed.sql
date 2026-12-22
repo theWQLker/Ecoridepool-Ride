@@ -37,10 +37,10 @@ VALUES
    'admin', '06 39 98 00 02', NULL, NULL, 0, @jour - INTERVAL 45 DAY),
   (3, 'Karim Benali', 'driver1@ecoride.com',
    '$2y$10$1npVnIHW4IkmfEssiCSEvuvMJ61ZVW9NWyc/ndeKI2EZyACwoSFQS',
-   'driver', '06 39 98 00 03', 'DRV1001', 5.00, 86, @jour - INTERVAL 40 DAY),
+   'driver', '06 39 98 00 03', 'DRV1001', 5.00, 94, @jour - INTERVAL 40 DAY),
   (4, 'Nadia Toussaint', 'driver2@ecoride.com',
    '$2y$10$Ul40up/armGo7rRE.5qejey56HT3qYZfCjRvhpxPRY/9pt0iVJySS',
-   'driver', '06 39 98 00 04', 'DRV1002', 4.00, 32, @jour - INTERVAL 38 DAY),
+   'driver', '06 39 98 00 04', 'DRV1002', 4.00, 28, @jour - INTERVAL 38 DAY),
   (5, 'Sofia Rossi', 'driver3@ecoride.com',
    '$2y$10$qJVTq/Hdp1jYxBnGLK8dOubtRvsE1dOcPBw0d9qNFeK4KS9dXOpWG',
    'driver', '06 39 98 00 05', 'DRV1003', 4.50, 50, @jour - INTERVAL 36 DAY),
@@ -49,10 +49,10 @@ VALUES
    'driver', '06 39 98 00 06', 'DRV1004', 4.00, 35, @jour - INTERVAL 35 DAY),
   (7, 'Léa Martin', 'user1@ecoride.com',
    '$2y$10$QD3JMJoHNivmMiL63/5LfOawpoKw9tNLpcVaHRFzVqdz1Y7QTqdMi',
-   'user', '06 39 98 00 07', NULL, NULL, 54, @jour - INTERVAL 30 DAY),
+   'user', '06 39 98 00 07', NULL, NULL, 34, @jour - INTERVAL 30 DAY),
   (8, 'Hugo Petit', 'user2@ecoride.com',
    '$2y$10$/XRAMVEIKvGOD8IJR77kDuZTzYfrG4lbUg6YEavPmts5jxuRaZMSu',
-   'user', '06 39 98 00 08', NULL, NULL, 53, @jour - INTERVAL 30 DAY),
+   'user', '06 39 98 00 08', NULL, NULL, 38, @jour - INTERVAL 30 DAY),
   (9, 'Lucas Noël', 'user3@ecoride.com',
    '$2y$10$jiFT3owvzzCVMnLXvwze2OQ2CT5EoBP4MpsqWKgOiIy3UodVXQwbW',
    'user', '06 39 98 00 09', NULL, NULL, 8, @jour - INTERVAL 28 DAY),
@@ -121,13 +121,21 @@ VALUES
    225, 150, 12, 3, 2, 'completed', @jour - INTERVAL 16 DAY),
   (13, 6, 4, 'Paris Porte Maillot', 'Rouen gare', TIMESTAMP(@jour - INTERVAL 10 DAY, '09:00:00'),
    135, 105, 7, 3, 3, 'completed', @jour - INTERVAL 14 DAY),
-  -- Un litige ouvert, un litige résolu, un trajet annulé par son conducteur.
+  -- Un signalement ouvert, un litige résolu, un trajet annulé par son conducteur.
   (14, 4, 2, 'Grenoble gare', 'Lyon Perrache', TIMESTAMP(@jour - INTERVAL 13 DAY, '18:30:00'),
    110, 75, 6, 4, 1, 'disputed', @jour - INTERVAL 19 DAY),
   (15, 5, 3, 'Lille Flandres', 'Paris Porte de la Chapelle', TIMESTAMP(@jour - INTERVAL 9 DAY, '17:00:00'),
    225, 150, 12, 3, 1, 'resolved', @jour - INTERVAL 16 DAY),
   (16, 6, 4, 'Rouen gare', 'Paris Porte Maillot', TIMESTAMP(@jour - INTERVAL 5 DAY, '18:00:00'),
-   135, 105, 7, 3, 0, 'canceled', @jour - INTERVAL 14 DAY);
+   135, 105, 7, 3, 0, 'canceled', @jour - INTERVAL 14 DAY),
+  -- Arrivés : le 17 attend la réponse d'une passagère sur deux, le 18 n'a pas de
+  -- réponse depuis plus de 7 jours, le 19 a été remboursé par un employé.
+  (17, 3, 1, 'Lyon Part-Dieu', 'Dijon gare', TIMESTAMP(@jour - INTERVAL 1 DAY, '09:00:00'),
+   195, 125, 10, 3, 3, 'completed', @jour - INTERVAL 7 DAY),
+  (18, 6, 4, 'Paris Porte Maillot', 'Évreux gare', TIMESTAMP(@jour - INTERVAL 11 DAY, '08:30:00'),
+   100, 75, 5, 3, 1, 'completed', @jour - INTERVAL 15 DAY),
+  (19, 5, 3, 'Rennes gare', 'Nantes gare', TIMESTAMP(@jour - INTERVAL 7 DAY, '10:00:00'),
+   110, 80, 6, 3, 1, 'resolved', @jour - INTERVAL 10 DAY);
 
 -- ── Réservations ───────────────────────────────────────────────────────────
 -- Départ, arrivée, conducteur et prix sont recopiés du trajet par la jointure :
@@ -138,7 +146,7 @@ INSERT INTO ride_requests
 SELECT r.id, r.passenger_id, c.driver_id, c.id, c.pickup_location, c.dropoff_location,
        r.places, c.price_per_seat, r.places * 2, r.statut,
        @jour - INTERVAL r.jours DAY,
-       CASE WHEN r.statut IN ('completed', 'disputed')
+       CASE WHEN c.status IN ('completed', 'disputed', 'resolved')
             THEN c.departure_time + INTERVAL c.duration_min MINUTE END
   FROM (
     --     réservation      passager            trajet           places       statut                  faite il y a (jours)
@@ -152,7 +160,7 @@ SELECT r.id, r.passenger_id, c.driver_id, c.id, c.pickup_location, c.dropoff_loc
     UNION ALL SELECT  8,  9, 14, 1, 'disputed',  14
     UNION ALL SELECT  9, 13, 13, 2, 'completed', 12
     UNION ALL SELECT 10, 14, 13, 1, 'completed', 11
-    UNION ALL SELECT 11, 10, 15, 1, 'disputed',  11
+    UNION ALL SELECT 11, 10, 15, 1, 'completed', 11
     UNION ALL SELECT 12, 13, 16, 1, 'canceled',   8
     UNION ALL SELECT 13,  8,  1, 1, 'accepted',   4
     UNION ALL SELECT 14, 11,  3, 2, 'accepted',   4
@@ -161,12 +169,28 @@ SELECT r.id, r.passenger_id, c.driver_id, c.id, c.pickup_location, c.dropoff_loc
     UNION ALL SELECT 17, 10,  4, 1, 'accepted',   2
     UNION ALL SELECT 18, 13,  6, 1, 'accepted',   2
     UNION ALL SELECT 19, 14,  8, 1, 'accepted',   1
+    UNION ALL SELECT 20,  7, 17, 2, 'accepted',   6
+    UNION ALL SELECT 21,  8, 17, 1, 'completed',  5
+    UNION ALL SELECT 22,  8, 18, 1, 'accepted',  14
+    UNION ALL SELECT 23, 12, 19, 1, 'refunded',   8
   ) AS r
   JOIN carpools c ON c.id = r.carpool_id;
 
+-- Signalements : le 8 attend un employé, les 11 et 23 sont tranchés, un dans
+-- chaque sens.
+UPDATE ride_requests SET report_comment = 'Le conducteur est arrivé avec une heure de retard, j''ai manqué ma correspondance.'
+ WHERE id = 8;
+UPDATE ride_requests SET report_comment = 'La voiture était en panne de chauffage pendant tout le trajet.',
+       decided_by = 15, decided_at = TIMESTAMP(@jour - INTERVAL 6 DAY, '10:00:00')
+ WHERE id = 11;
+UPDATE ride_requests SET report_comment = 'Le conducteur m''a déposé à 20 km de la gare prévue.',
+       decided_by = 16, decided_at = TIMESTAMP(@jour - INTERVAL 4 DAY, '11:00:00')
+ WHERE id = 23;
+
 -- ── Avis ───────────────────────────────────────────────────────────────────
 -- La réservation 3 est terminée mais reste sans avis, pour
--- pouvoir en écrire un pendant la démonstration (compte user1).
+-- pouvoir en écrire un pendant la démonstration (compte user1). La 20 attend
+-- sa validation, pour le même compte.
 INSERT INTO ride_reviews (ride_request_id, reviewer_id, target_id, rating, comment, status, created_at) VALUES
   (1,   7, 3, 5, 'Conducteur ponctuel, voiture très silencieuse.',             'approved', @jour - INTERVAL 19 DAY),
   (2,   8, 3, 4, 'Bon trajet, une pause un peu longue pour la recharge.',      'pending',  @jour - INTERVAL 1 DAY),
@@ -198,18 +222,21 @@ SELECT passenger_id, id, 'booking', -(passenger_count * CAST(price_per_seat AS S
 -- Annulation : remboursement complet.
 INSERT INTO credit_movements (user_id, ride_request_id, type, amount, created_at) VALUES
   (13, 12, 'refund', 7, @jour - INTERVAL 6 DAY),
-  (9,  16, 'refund', 6, @jour - INTERVAL 2 DAY);
+  (9,  16, 'refund', 6, @jour - INTERVAL 2 DAY),
+  -- Décision d'un employé après un signalement.
+  (12, 23, 'refund', 6, TIMESTAMP(@jour - INTERVAL 4 DAY, '11:00:00'));
 
--- Clôture : le conducteur reçoit le prix moins la commission, la plateforme
--- (user_id NULL) reçoit la commission. Un litige vient après la clôture : le
--- conducteur avait déjà été payé.
+-- Paiement, quand le passager valide ou qu'un employé décide : le conducteur
+-- reçoit le prix moins la commission, la plateforme (user_id NULL) reçoit la
+-- commission. Rien pour une réservation signalée ou sans réponse.
 INSERT INTO credit_movements (user_id, ride_request_id, type, amount, created_at)
-SELECT driver_id, id, 'earning', passenger_count * price_per_seat - commission, completed_at
-  FROM ride_requests WHERE status IN ('completed', 'disputed');
+SELECT driver_id, id, 'earning', passenger_count * price_per_seat - commission,
+       COALESCE(decided_at, completed_at)
+  FROM ride_requests WHERE status = 'completed';
 
 INSERT INTO credit_movements (user_id, ride_request_id, type, amount, created_at)
-SELECT NULL, id, 'commission', commission, completed_at
-  FROM ride_requests WHERE status IN ('completed', 'disputed');
+SELECT NULL, id, 'commission', commission, COALESCE(decided_at, completed_at)
+  FROM ride_requests WHERE status = 'completed';
 
 -- Bonus éco : 1 crédit rendu par tranche entière de 20 crédits payés pour une
 -- réservation en voiture électrique. Léa (7) : deux réservations à 24, donc 1
