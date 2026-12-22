@@ -18,6 +18,19 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — GET /rides sans contrôle de connexion
+
+- **Date** : 2026-12-22
+- **Source** : CWE-862 (Missing Authorization) —
+  https://cwe.mitre.org/data/definitions/862.html
+- **Impact EcoRide** : `RideController::getPassengerRideHistory` lisait
+  `$_SESSION['user']['id']` sans vérifier qu'il existait. Sans session, la page
+  répondait 200 avec deux avertissements PHP (en local, `APP_ENV=development`)
+  et une liste vide. Pas de fuite de données, mais une route d'un compte
+  ouverte à tous.
+- **Correction** : `/rides` est dans le groupe « compte actif » (8f585ab).
+  Test : `curl` sans session → 302 `/login`.
+
 ## 2026-12-22 — Suspension non relue hors des espaces protégés
 
 - **Date** : 2026-12-22
