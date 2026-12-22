@@ -157,7 +157,9 @@ certificat : `PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` était à `false` côté M
 secret à quelqu'un dont on ne connaît pas l'identité : un serveur intercalé
 aurait reçu les identifiants des bases. Les deux vérifications sont activées,
 contre le bundle CA du système (présent dans l'image Docker). Sans CA lisible,
-la connexion échoue : fermé par défaut.
+la connexion échoue : fermé par défaut. Les deux preuves se complètent : le
+certificat auto-signé montre que la vérification refuse un serveur inconnu,
+TiDB et Atlas montrent qu'elle accepte les vrais (section 4).
 
 **`innerHTML`.** Les deux seuls usages (`driver-history.js`, `ride-history.js`)
 inséraient des données du serveur sans échappement. Aucun gabarit ne chargeait
@@ -204,6 +206,8 @@ Guard) :
 | identifiant de session avant et après connexion | différent |
 | MySQL au certificat auto-signé, `DB_SSL=1` : ancien code | connexion acceptée |
 | même serveur : nouveau code | `[2002] Cannot connect to MySQL using SSL` |
+| nouveau code contre TiDB Cloud (`SELECT 1`, lecture seule, 22/12) | connexion acceptée, certificat vérifié |
+| nouveau code contre MongoDB Atlas (`ping`, lecture seule, 22/12) | connexion acceptée, certificat vérifié |
 | `innerHTML` dans `public/` et `app/templates/` | 0 occurrence |
 | `GET /logout` ; `POST /logout` avec jeton | 405 ; 200 |
 | en-têtes | `Server: Apache`, plus de `X-Powered-By` |
@@ -223,10 +227,6 @@ La quatrième, **depuis quel état ?**, est une autre tranche.
 
 ## 6. Ce qui reste, hors de cette tranche
 
-- **À faire avant la fusion** : lancer le contrôle TLS contre TiDB et Atlas
-  (un `SELECT 1` et un `ping`, lecture seule). Le certificat auto-signé prouve
-  que la vérification refuse ; seules les vraies bases prouvent qu'elle accepte.
-  Si l'une échoue, la fusion casserait la connexion de Render.
 - Liens du menu vers `/ride-history` et `/driver/ride-history` : aucune route,
   donc 404 : `feature/nettoyage`.
 - Transitions de statut (`resolve` seulement depuis `disputed`, démarrage
