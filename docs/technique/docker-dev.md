@@ -72,8 +72,9 @@ pas un diagramme UML.
 6. **`GET /health`** interroge les deux bases et répond 200 si elles sont
    prêtes.
 7. **Une réservation** suit le trajet normal de l'application : connexion
-   (avec le jeton CSRF du formulaire), page d'un trajet, `POST
-   /carpools/{id}/join`. Le contrôleur écrit dans `ride_requests`, met à jour
+   (le jeton CSRF part en en-têtes, ajouté par `layout.twig` à chaque `fetch`),
+   page d'un trajet, `POST /carpools/{id}/join` (le jeton part dans les champs
+   cachés du formulaire). Le contrôleur écrit dans `ride_requests`, met à jour
    les places du trajet et débite les crédits du passager.
 
 Pour repartir d'une base neuve : `docker compose down -v` (le `-v` supprime les
@@ -84,7 +85,7 @@ volumes), puis `docker compose up`.
 | Décision | Pourquoi |
 |---|---|
 | Le service `app` utilise le `Dockerfile` de la production | Développement et production tournent sur la même image : rien n'est découvert au déploiement qui n'était pas déjà visible en local. L'ancienne image alpine ne compilait pas `mongodb`, alors que l'image Debian de Render le fait. |
-| Apache avec PHP intégré, pas nginx + php-fpm | Parité avec Render, qui fait tourner un seul processus par service gratuit. Le trafic d'une application de démonstration ne demande pas de pool php-fpm. |
+| Apache avec PHP intégré, pas nginx + php-fpm | Parité avec la production : un seul conteneur, un seul processus à surveiller (Apache), là où nginx + php-fpm en demandent deux qui doivent se parler. Le trafic d'une application de démonstration ne justifie pas cette complexité. |
 | `compose.yaml` à la racine | `docker compose up` marche directement depuis la racine d'un clone, sans option ni chemin à connaître. |
 | Montage de `app/` et `public/` seulement | Le code modifié se voit tout de suite. Monter tout le dépôt cacherait le `vendor/` installé dans l'image, et un clone neuf, qui n'a pas de `vendor/`, planterait. Après un changement de `composer.json` : `docker compose build`. |
 | Base remplie au premier démarrage par les dumps de `data/data2/22253/` | C'est le seul jeu complet du dépôt (les dumps de `data/` n'ont que trois tables). Sans données, impossible de tester une recherche ou une réservation. |
@@ -131,9 +132,10 @@ Sur un volume MySQL neuf (`docker compose down -v`, puis `docker compose up`) :
 
 - **Aucun secret versionné.** `compose.yaml` lit `DB_NAME`, `DB_USER` et
   `DB_PASS` dans `.env`, ignoré par git. Seul `.env.example` est versionné,
-  avec des valeurs locales de modèle. Le hook pre-commit refuse toute ligne
-  qui donne une valeur à `PASSWORD`, `DB_PASS`, `SECRET`… ; `change-me` est le
-  gabarit qu'il tolère, et il sert tel quel de mot de passe du MySQL local.
+  avec des valeurs locales de modèle. Le hook pre-commit installé sur mon poste
+  refuse toute ligne qui donne une valeur à `PASSWORD`, `DB_PASS`, `SECRET`… ;
+  `change-me` est le gabarit qu'il tolère, et il sert tel quel de mot de passe
+  du MySQL local.
 - **Ces valeurs ne servent qu'en local.** La base locale contient des données
   fictives et n'est pas exposée sur Internet (seul le port 8080 de `app` est
   publié, pas ceux de MySQL ni de MongoDB). En ligne, les identifiants
