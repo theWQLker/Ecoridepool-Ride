@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes crédits | EcoRide</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="css/maquettes.css" rel="stylesheet">
+<script src="wireframe.js"></script>
+</head>
+<body class="">
+<div class="page">
+<header class="entete"><a class="logo" href="10-accueil.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a>
+<nav class="menu" aria-label="Navigation principale"><a href="10-accueil.html">Accueil</a><a href="01-liste.html">Covoiturages</a><a href="15-mes-trajets.html">Mes trajets</a><a href="#contact">Contact</a><a href="16-mes-credits.html" aria-current=page>Mon compte</a></nav>
+<a class="lien-compte" href="#compte">Mon compte</a></header>
+<main><div class="mobile"><h1>Mes crédits</h1>
+<section class="carte"><p class="petit sec">Votre solde</p><p class="gros">18 crédits</p><p class="petit sec">1 crédit = 20 km partagés</p></section>
+<section class="carte"><h2>1 600 km offerts</h2><p class="petit sec" style="margin:4px 0 12px">80 crédits ajoutés, une seule fois.</p>
+<button type="button" class="bouton principal large">Activer mes 1 600 km offerts</button></section>
+<section class="carte"><h2 id="rech">Recharger</h2><fieldset class="choix" aria-labelledby="rech"><label><input type="radio" name="montant">10 crédits</label><label><input type="radio" name="montant" checked>20 crédits</label><label><input type="radio" name="montant">50 crédits</label></fieldset>
+<button type="button" class="bouton large">Ajouter 20 crédits</button>
+<p class="petit sec" style="margin-top:8px">Paiement simulé : aucune carte n'est demandée.</p></section>
+<section class="carte"><h2>Historique</h2><ul class="mouvements"><li><span>Recharge (paiement simulé)</span><span class="montant">+10</span><span class="sec">Sam. 9 janv.</span><span class="sec solde">solde 18</span></li><li><span>Réservation Grenoble → Lyon</span><span class="montant">−6</span><span class="sec">Dim. 20 déc.</span><span class="sec solde">solde 8</span></li><li><span>Réservation Lyon → Grenoble</span><span class="montant">−6</span><span class="sec">Ven. 18 déc.</span><span class="sec solde">solde 14</span></li><li><span>Inscription</span><span class="montant">+20</span><span class="sec">Lun. 14 déc.</span><span class="sec solde">solde 20</span></li></ul></section></div></main>
+<footer class="pied" id="contact"><span>EcoRide, covoiturage entre villes</span>
+<a href="mailto:contact@ecoride.com">contact@ecoride.com</a><a href="#mentions">Mentions légales</a></footer>
+<nav class="barre-basse" aria-label="Navigation mobile"><a href="01-liste.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Recherche</span></a><a href="15-mes-trajets.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg><span>Mes trajets</span></a><a href="16-mes-credits.html" aria-current=page><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>Compte</span></a></nav>
+</div>
+</body>
+</html>

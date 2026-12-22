@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solde insuffisant | EcoRide</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="css/maquettes.css" rel="stylesheet">
+<script src="wireframe.js"></script>
+</head>
+<body class="">
+<div class="page">
+<header class="entete"><a class="logo" href="10-accueil.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a>
+<nav class="menu" aria-label="Navigation principale"><a href="10-accueil.html">Accueil</a><a href="01-liste.html" aria-current=page>Covoiturages</a><a href="15-mes-trajets.html">Mes trajets</a><a href="#contact">Contact</a><a href="16-mes-credits.html">Mon compte</a></nav>
+<a class="lien-compte" href="#compte">Mon compte</a></header>
+<main><div class="detail">
+<div class="tete"><a class="lien" href="01-liste.html">← Retour aux résultats</a>
+<h1>Lyon → Paris, mardi 12 janvier</h1></div>
+<section class="carte parcours" aria-label="Horaires"><ul class="etapes">
+<li><b>08:00</b><span>Lyon Part-Dieu<br><span class="petit sec">Parvis de la gare</span></span></li>
+<li><b>13:15</b><span>Paris, porte d'Orléans<br><span class="petit sec">Arrivée prévue</span></span></li></ul>
+<p class="petit sec">465 km · 5 h 15, une pause recharge comprise</p></section>
+<section class="carte reserver" aria-labelledby="r"><h2 id="r" class="masque">Réserver</h2>
+<p><span class="gros">24</span> <span class="sec">crédits par place</span></p>
+<div class="compteur"><label for="nb">Nombre de places (3 libres)</label><span class="valeurs">
+<button type="button" class="bouton" aria-label="Retirer une place">−</button><input id="nb" type="text" inputmode="numeric" value="1">
+<button type="button" class="bouton" aria-label="Ajouter une place">+</button></span></div>
+<dl class="lignes"><div><dt>Total</dt><dd>24 crédits</dd></div><div><dt>Votre solde</dt><dd>18 crédits</dd></div><div><dt>Il vous manque</dt><dd class="rouge">6 crédits</dd></div></dl><p class="rouge petit" role="alert">Solde insuffisant : ce trajet coûte 24 crédits.</p><a class="bouton principal large" href="16-mes-credits.html">Recharger</a></section>
+<div class="infos">
+<section class="carte"><h2>Conducteur</h2><dl class="lignes"><div><dt>Nom</dt><dd class="avec-avatar"><span class="avatar" aria-hidden="true">KB</span>Karim B.</dd></div>
+<div><dt>Note</dt><dd>4,8 sur 5 (12 avis)</dd></div></dl></section>
+<section class="carte"><h2>Véhicule</h2><dl class="lignes"><div><dt>Modèle</dt><dd>Renault Zoe</dd></div>
+<div><dt>Énergie</dt><dd>Électrique</dd></div><div><dt>Bonus éco</dt><dd>1 crédit rendu après le trajet</dd></div></dl></section>
+<section class="carte preferences"><h2>Préférences</h2><dl class="lignes"><div><dt>Tabac</dt><dd>Non fumeur</dd></div>
+<div><dt>Musique</dt><dd>Jazz, volume bas</dd></div><div><dt>Discussion</dt><dd>Selon l'envie</dd></div></dl></section>
+<section class="carte avis"><h2 class="derniers">Derniers avis</h2><ul>
+<li><b>5 sur 5</b> · Emma V., le 6 janvier<p>Conduite calme, départ à l'heure.</p></li>
+<li><b>4 sur 5</b> · Lucas N., le 28 décembre<p>Voiture propre, petit retard annoncé à l'avance.</p></li></ul></section>
+</div></div></main>
+<footer class="pied" id="contact"><span>EcoRide, covoiturage entre villes</span>
+<a href="mailto:contact@ecoride.com">contact@ecoride.com</a><a href="#mentions">Mentions légales</a></footer>
+<nav class="barre-basse" aria-label="Navigation mobile"><a href="01-liste.html" aria-current=page><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Recherche</span></a><a href="15-mes-trajets.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg><span>Mes trajets</span></a><a href="16-mes-credits.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>Compte</span></a></nav>
+</div>
+</body>
+</html>

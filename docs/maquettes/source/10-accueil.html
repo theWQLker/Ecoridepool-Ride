@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Covoiturage entre villes | EcoRide</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="css/maquettes.css" rel="stylesheet">
+<script src="wireframe.js"></script>
+</head>
+<body class="blanc">
+<div class="page">
+<header class="entete"><a class="logo" href="10-accueil.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a>
+<nav class="menu" aria-label="Navigation principale"><a href="10-accueil.html" aria-current=page>Accueil</a><a href="01-liste.html">Covoiturages</a><a href="15-mes-trajets.html">Mes trajets</a><a href="#contact">Contact</a><a href="#connexion">Connexion</a></nav>
+<a class="lien-compte" href="#compte">Connexion</a></header>
+<main><div class="hero"><div>
+<h1>Partagez la route<br>et le prix du plein.</h1>
+<p class="chapeau">Des trajets entre villes avec des conducteurs notés par leurs passagers. Filtrez les voitures électriques ou hybrides.</p>
+<form class="groupe" role="search"><div class="grille"><div class="cellule"><label for="dep">Départ</label><input id="dep" type="text" placeholder="Ville de départ"></div><div class="cellule"><label for="arr">Arrivée</label><input id="arr" type="text" placeholder="Ville d'arrivée"></div><div class="cellule"><label for="dat">Date</label><input id="dat" type="text" placeholder="jj/mm/aaaa"></div><div class="cellule"><label for="pla">Places</label><input id="pla" type="text" value="1"></div></div>
+<button type="button" class="bouton principal">Rechercher un trajet</button></form></div>
+<img src="img/accueil.webp" width="560" height="420" alt="Une voiture sur une avenue arborée, à côté d'une piste cyclable"></div>
+<div class="atouts"><div><h2>Moins cher que seul</h2><p>Vous payez en crédits, fixés à l'avance, sans surprise à l'arrivée.</p></div>
+<div><h2>Conducteurs notés</h2><p>Chaque avis est relu par l'équipe avant d'être publié.</p></div>
+<div><h2>L'électrique récompensé</h2><p>En voiture électrique, 5 % des crédits utilisés vous sont rendus après le trajet.</p></div></div></main>
+<footer class="pied" id="contact"><span>EcoRide, covoiturage entre villes</span>
+<a href="mailto:contact@ecoride.com">contact@ecoride.com</a><a href="#mentions">Mentions légales</a></footer>
+<nav class="barre-basse" aria-label="Navigation mobile"><a href="01-liste.html" aria-current=page><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Recherche</span></a><a href="15-mes-trajets.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg><span>Mes trajets</span></a><a href="16-mes-credits.html"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>Compte</span></a></nav>
+</div>
+</body>
+</html>
