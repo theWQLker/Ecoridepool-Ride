@@ -18,6 +18,8 @@
 			// chose (tout sauf GET et HEAD) vers notre propre domaine. Un seul
 			// endroit pour tous les scripts de l'application : un fetch oublié
 			// recevrait 400, et le jeton ne part jamais vers un autre site.
+			// EN: adds the CSRF token headers to every state-changing fetch to our
+			// own origin; the token is never sent to another site.
 			(function () {
 				const meta = (n) => document.querySelector('meta[name="' + n + '"]').content;
 				const fetchOrigine = window.fetch.bind(window);

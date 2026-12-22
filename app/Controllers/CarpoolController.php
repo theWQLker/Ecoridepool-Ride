@@ -320,6 +320,9 @@ class CarpoolController
 
     /**
      * Ce trajet appartient-il au conducteur connecté ?
+     *
+     * EN: does this ride belong to the logged-in driver? The role middleware
+     * only proves "a driver"; this check proves "the driver of THIS ride".
      */
     private function estAuConducteurConnecte(array $carpool): bool
     {

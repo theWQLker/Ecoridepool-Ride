@@ -13,6 +13,10 @@ use Twig\Extension\GlobalsInterface;
  * Pourquoi une extension plutôt qu'un addGlobal dans index.php : Twig ne lit
  * les globales d'une extension qu'au premier rendu, donc après que la Guard
  * a créé le jeton pour cette requête.
+ *
+ * EN: exposes the current CSRF token to the views as the `csrf` global.
+ * An extension is used because Twig reads its globals at first render,
+ * after the Guard has created the token for this request.
  */
 class CsrfExtension extends AbstractExtension implements GlobalsInterface
 {

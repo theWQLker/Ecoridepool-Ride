@@ -68,6 +68,7 @@ return function (App $app) {
     // Chaque groupe protégé reçoit la liste des rôles que la spécification
     // lui donne, ni plus ni moins (/employee : employé seulement, l'admin n'a
     // pas la modération dans ses droits).
+    // EN: each protected group gets exactly the roles the specification gives it.
     $app->group('/driver', function ($group) {
         $group->get('/dashboard', [RideController::class, 'getDriverRideHistory']);
         $group->get('/carpools/create', CarpoolController::class . ':createForm');

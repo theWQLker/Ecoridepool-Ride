@@ -38,6 +38,7 @@ RUN a2enmod rewrite
 # les en-têtes disent à un attaquant quelles failles connues essayer.
 # expose_php retire X-Powered-By ; ServerTokens Prod réduit Server à
 # « Apache » ; ServerSignature Off retire la version des pages d'erreur Apache.
+# EN: do not advertise Apache and PHP versions in headers and error pages.
 RUN echo "expose_php = Off" > /usr/local/etc/php/conf.d/zz-securite.ini \
  && sed -ri 's/^ServerTokens .*/ServerTokens Prod/; s/^ServerSignature .*/ServerSignature Off/' \
       /etc/apache2/conf-available/security.conf

@@ -174,6 +174,7 @@ class UserController
             // Nouvel identifiant de session au moment où les droits changent :
             // un identifiant connu d'un attaquant avant la connexion (fixation
             // de session) ne vaut plus rien après. true supprime l'ancien.
+            // EN: new session id at login, against session fixation.
             session_regenerate_id(true);
 
             // Save user data to session
