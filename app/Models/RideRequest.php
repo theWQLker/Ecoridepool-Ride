@@ -14,6 +14,46 @@ class RideRequest
     }
 
     /**
+     * Enregistre une réservation acceptée. Le prix et la commission sont
+     * recopiés : ils restent ceux du jour, même si le trajet change ensuite.
+     * EN: stores an accepted booking, with its price and commission frozen.
+     *
+     * @param array $carpool Ligne du trajet, lue sous verrou.
+     */
+    public function book(array $carpool, int $passengerId, int $seats, int $commission): int
+    {
+        $this->db->prepare("
+            INSERT INTO ride_requests
+                (passenger_id, driver_id, carpool_id, pickup_location, dropoff_location,
+                 passenger_count, price_per_seat, commission, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'accepted')
+        ")->execute([
+            $passengerId,
+            $carpool['driver_id'],
+            $carpool['id'],
+            $carpool['pickup_location'],
+            $carpool['dropoff_location'],
+            $seats,
+            $carpool['price_per_seat'],
+            $commission,
+        ]);
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    /**
+     * Ce passager a-t-il déjà une réservation sur ce trajet ?
+     * EN: does this passenger already have a booking on this carpool?
+     */
+    public function existsFor(int $passengerId, int $carpoolId): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM ride_requests WHERE passenger_id = ? AND carpool_id = ?');
+        $stmt->execute([$passengerId, $carpoolId]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
      * Store a new ride request (passenger)
      * Enregistrer une demande de trajet (passager)
      */

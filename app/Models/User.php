@@ -25,6 +25,20 @@ class User
     }
 
     /**
+     * Lit le solde et verrouille le compte jusqu'à la fin de la transaction :
+     * deux réservations du même passager sur deux trajets passent l'une après
+     * l'autre et ne comptent pas deux fois les mêmes crédits.
+     * EN: reads the balance and locks the account until the transaction ends.
+     */
+    public function lockBalance(int $id): int
+    {
+        $stmt = $this->db->prepare('SELECT credits FROM users WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
      * Créer un compte, avec un solde de 0. Les crédits d'inscription arrivent
      * ensuite par un mouvement (AccountService::register) : écrits ici, ils
      * n'auraient aucune ligne d'historique.
