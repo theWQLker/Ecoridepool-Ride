@@ -104,7 +104,7 @@ pour que les sommes du tableau de bord restent justes.
 ## 4. Comment on a vérifié
 
 Essais faits avec les exports de 2025, sur un volume MySQL neuf. Ceux du schéma
-actuel sont dans [`bdd-schema.md`](bdd-schema.md), section 10.
+actuel sont dans [`bdd-schema.md`](bdd-schema.md), section 8.
 
 | Vérification | Attendu | Obtenu |
 |---|---|---|
