@@ -40,7 +40,7 @@ flowchart TD
   COMPOSE --> APP["app : construite depuis le Dockerfile racine, la même image que Render (Apache + PHP 8.2)"]
   COMPOSE --> MO["mongo : MongoDB 7.0"]
   COMPOSE --> MAIL["mailpit : garde les mails, http://localhost:8025"]
-  MY --> DUMPS["Premier démarrage seulement : database/schema.sql, les six tables et leurs contraintes"]
+  MY --> DUMPS["Premier démarrage seulement : database/schema.sql, les sept tables et leurs contraintes"]
   DUMPS --> COM["database/seed.sql : données de test, dates calculées depuis ce jour-là"]
   COM --> VOL1["Volume db_data : la base survit aux redémarrages"]
   MO --> VOL2["Volume mongo_data : préférences vides au départ, l'application le tolère"]

@@ -6,8 +6,8 @@ test), `database/checks.sql` (contrôles), `database/backup.sh` et
 
 ## 1. Ce que ça fait
 
-Six tables décrivent les comptes, les véhicules, les trajets, les réservations,
-les avis et les mouvements de crédits. Un clone neuf crée la base et la remplit
+Sept tables décrivent les comptes, les demandes pour conduire, les véhicules, les
+trajets, les réservations, les avis et les mouvements de crédits. Un clone neuf crée la base et la remplit
 au premier `docker compose up`.
 
 Avant, la structure venait d'exports de 2025 : cinq fichiers séparés, sans lien
@@ -41,6 +41,7 @@ flowchart LR
   R["RÉSERVATION<br/>places, prix figé, commission, statut,<br/>heure d'arrivée, signalement, date de décision"]
   A["AVIS<br/>note, commentaire, statut"]
   M["MOUVEMENT<br/>type, montant, date"]
+  D["DEMANDE POUR CONDUIRE<br/>permis, véhicule déclaré, statut,<br/>date, motif du refus, date de décision"]
 
   C ---|0,n| L1(["possède"]) ---|1,1| V
   C ---|0,n| L2(["conduit"]) ---|1,1| T
@@ -51,6 +52,8 @@ flowchart LR
   R ---|0,n| L7(["provoque"]) ---|0,1| M
   C ---|0,n| L8(["reçoit ou dépense"]) ---|0,1| M
   C ---|0,n| L9(["décide"]) ---|0,1| R
+  C ---|0,n| L10(["envoie"]) ---|1,1| D
+  C ---|0,n| L11(["répond à"]) ---|0,1| D
 ```
 
 | Lien | Cardinalités | Pourquoi |
@@ -63,6 +66,8 @@ flowchart LR
 | RÉSERVATION est notée par AVIS | 0,1 / 1,1 | Noter est facultatif, et une seule fois par réservation. |
 | RÉSERVATION provoque MOUVEMENT | 0,n / 0,1 | Débit, gain, commission, bonus, remboursement. Une recharge ou un cadeau n'a pas de réservation. |
 | COMPTE décide RÉSERVATION | 0,n / 0,1 | Un employé tranche un signalement ou une réservation sans réponse. La plupart des réservations n'en ont pas besoin. |
+| COMPTE envoie DEMANDE | 0,n / 1,1 | Après un refus, une nouvelle demande est possible. Une seule attend à la fois. |
+| COMPTE répond à DEMANDE | 0,n / 0,1 | L'employé qui a décidé. Personne tant que la demande attend. |
 | COMPTE reçoit ou dépense MOUVEMENT | 0,n / 0,1 | 0 côté mouvement : les lignes de la plateforme n'ont pas de compte. |
 
 Entre COMPTE et TRAJET, le lien « réserve » est de plusieurs à plusieurs : un
@@ -82,6 +87,7 @@ Le MCD parle avec les mots du métier, les tables gardent les noms du code :
 | RÉSERVATION | `ride_requests` |
 | AVIS | `ride_reviews` |
 | MOUVEMENT | `credit_movements` |
+| DEMANDE POUR CONDUIRE | `driver_applications` |
 
 Clé primaire en **gras**, clé étrangère précédée de `#`.
 
@@ -91,6 +97,7 @@ Clé primaire en **gras**, clé étrangère précédée de `#`.
 - ride_requests (**id**, #passenger_id → users, #driver_id → users, #carpool_id → carpools, pickup_location, dropoff_location, passenger_count, price_per_seat, commission, status, created_at, completed_at, report_comment, #decided_by → users *facultatif*, decided_at), *unique (passenger_id, carpool_id)*
 - ride_reviews (**id**, #ride_request_id → ride_requests *unique*, #reviewer_id → users, #target_id → users, rating, comment, status, created_at)
 - credit_movements (**id**, #user_id → users *facultatif*, #ride_request_id → ride_requests *facultatif*, type, amount, created_at, one_time_type *calculé*), *unique (user_id, one_time_type)*
+- driver_applications (**id**, #user_id → users, license_number *seulement en attente*, make, model, year, plate, energy_type, seats, status, created_at, #decided_by → users *facultatif*, decided_at, decision_reason, is_pending *calculé*), *unique (user_id, is_pending)*
 
 Règle de passage : un lien `1,1` devient une clé étrangère obligatoire du côté
 du 1, un lien `0,1` une clé étrangère qui accepte NULL. « Une réservation, un
@@ -129,6 +136,8 @@ erDiagram
   users ||--o{ ride_reviews : "reviewer_id, target_id"
   users |o--o{ credit_movements : "user_id"
   ride_requests |o--o{ credit_movements : "ride_request_id"
+  users ||--o{ driver_applications : "user_id"
+  users |o--o{ driver_applications : "decided_by"
 
   users {
     INT_UNSIGNED id PK
@@ -206,6 +215,23 @@ erDiagram
     TIMESTAMP created_at
     VARCHAR_10 one_time_type "calculé"
   }
+  driver_applications {
+    INT_UNSIGNED id PK
+    INT_UNSIGNED user_id FK "CASCADE"
+    VARCHAR_20 license_number "NULL sauf en attente"
+    VARCHAR_255 make
+    VARCHAR_255 model
+    SMALLINT_UNSIGNED year
+    VARCHAR_20 plate "pas unique"
+    ENUM energy_type
+    TINYINT_UNSIGNED seats "1 à 8"
+    ENUM status "pending, approved, rejected"
+    TIMESTAMP created_at
+    INT_UNSIGNED decided_by FK "NULL, employé"
+    DATETIME decided_at "NULL"
+    VARCHAR_500 decision_reason "NULL sauf refus"
+    TINYINT_UNSIGNED is_pending "calculé"
+  }
 ```
 
 ## 6. Les décisions principales
@@ -217,6 +243,7 @@ erDiagram
 | **Prix figé dans la réservation** | Le conducteur peut changer son prix. Le remboursement doit rendre ce qui a été payé. |
 | **Une seule réservation par passager et par trajet** | Deux demandes envoyées en même temps ne doivent pas faire payer deux fois. Après une annulation, réserver de nouveau remet la même ligne en service. |
 | **Listes fermées pour les statuts et l'énergie** | `canceled` et `cancelled` cohabitaient, et le filtre « essence » ne trouvait pas toutes les voitures. |
+| **Une demande pour conduire a sa propre table** | Un compte peut avoir plusieurs demandes, avec une réponse chacune. Des colonnes dans `users` n'en garderaient qu'une, et un véhicule non accepté n'a rien à faire dans `vehicles`. |
 | **Plateforme sans compte (`user_id` NULL)** | Elle n'a ni email ni mot de passe. Un faux compte apparaîtrait dans la liste de l'admin. |
 
 Les autres choix sont expliqués en commentaire dans `schema.sql`.
@@ -248,4 +275,6 @@ TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
 - Le signalement et la décision d'un employé : voir
   [validation-passager.md](validation-passager.md), avec la migration d'une base
   déjà remplie.
+- La demande pour conduire : voir
+  [validation-conducteur.md](validation-conducteur.md).
 - L'anonymisation d'un compte (RGPD) n'est pas codée.
