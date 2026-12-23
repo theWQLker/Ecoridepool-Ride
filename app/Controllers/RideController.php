@@ -6,6 +6,7 @@ use App\Models\Ride;
 use App\Models\RideRequest;
 use App\Models\Carpool;
 use App\Models\Review;
+use App\Models\User;
 use App\Services\CarpoolService;
 use App\Services\Refusal;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -55,6 +56,38 @@ class RideController
     public function getPassengerRideHistory(Request $request, Response $response): Response
     {
         return $this->renderPassengerHistory($response);
+    }
+
+    /**
+     * Écran de confirmation d'une réservation, lu en base : la page ne répète pas ce
+     * que le navigateur a envoyé.
+     * EN: booking confirmation screen, read from the database.
+     */
+    public function showConfirmation(Request $request, Response $response, array $args): Response
+    {
+        $userId  = (int) $_SESSION['user']['id'];
+        $booking = $this->requestModel->findActive((int) $args['id'], $userId);
+        if ($booking !== null) {
+            return $this->view->render($response, 'booking-confirmed.twig', [
+                'booking' => $booking,
+                'balance' => (int) (new User($this->db))->find($userId)['credits'],
+            ]);
+        }
+
+        // Annulée ou terminée depuis : la page n'est plus vraie, « Mes trajets » l'est.
+        $booking = $this->requestModel->find((int) $args['id']);
+        if ($booking !== null && (int) $booking['passenger_id'] === $userId) {
+            return $response->withHeader('Location', '/rides')->withStatus(302);
+        }
+
+        // La même réponse pour la réservation d'un autre et pour un numéro qui
+        // n'existe pas. EN: same answer for someone else's booking and a missing one.
+        return $this->view->render($response, 'message.twig', [
+            'titre'    => 'Réservation introuvable',
+            'texte'    => "Cette réservation n'existe pas dans votre compte.",
+            'lien'     => '/rides',
+            'lien_nom' => 'Voir mes trajets',
+        ])->withStatus(404);
     }
 
     /**

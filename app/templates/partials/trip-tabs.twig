@@ -1,10 +1,10 @@
-{# Passage entre les deux listes d'un conducteur. « My Trips » n'ouvre que la
+{# Passage entre les deux listes d'un conducteur. « Mes trajets » n'ouvre que la
    première : sans ce lien, il ne trouverait pas le trajet à valider.
    EN: switches between a driver's own trips and their bookings. #}
 {% if user.role == 'driver' %}
-	<nav aria-label="Mes trajets" class="flex gap-2 mb-6 text-sm text-center">
+	<nav aria-label="Mes trajets" class="onglets">
 		{% for url, label in {'/driver/dashboard': 'Je conduis', '/rides': 'Je suis passager'} %}
-			<a href="{{ url }}" {% if url == current %}aria-current="page"{% endif %} class="flex-1 px-3 py-2 rounded border border-green-700 {{ url == current ? 'bg-green-700 text-white font-semibold' : 'bg-white text-green-700 hover:bg-green-50' }}">{{ label }}</a>
+			<a href="{{ url }}"{% if url == current %} aria-current="page"{% endif %}>{{ label }}</a>
 		{% endfor %}
 	</nav>
 {% endif %}

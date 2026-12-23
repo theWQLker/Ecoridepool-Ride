@@ -220,7 +220,7 @@ class CarpoolService
      * EN: books seats in one transaction. Checks run after the locks, so what
      * was read cannot change before it is written.
      *
-     * @return array{cost: int, commission: int}
+     * @return array{id: int, cost: int, commission: int}
      * @throws Refusal si une règle s'y oppose ; rien n'est alors écrit.
      */
     public function book(int $carpoolId, int $passengerId, int $seats): array
@@ -279,7 +279,7 @@ class CarpoolService
                 $this->carpools->takeSeats($carpoolId, $seats);
                 $this->movements->record($passengerId, 'booking', -$cost, $bookingId);
 
-                return ['cost' => $cost, 'commission' => $commission];
+                return ['id' => $bookingId, 'cost' => $cost, 'commission' => $commission];
             });
         } catch (\PDOException $e) {
             // 1062 : unicité (passager, trajet). La base reste la dernière

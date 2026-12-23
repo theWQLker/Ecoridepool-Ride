@@ -92,10 +92,11 @@ class RideRequest
     public function historyOf(int $passengerId): array
     {
         $stmt = $this->db->prepare('
-            SELECT r.*, c.departure_time, c.status AS carpool_status,
+            SELECT r.*, c.departure_time, c.status AS carpool_status, d.name AS driver_name,
                    EXISTS (SELECT 1 FROM ride_reviews a WHERE a.ride_request_id = r.id) AS review_exists
               FROM ride_requests r
               JOIN carpools c ON c.id = r.carpool_id
+              JOIN users d ON d.id = r.driver_id
              WHERE r.passenger_id = ?
              ORDER BY c.departure_time DESC
         ');
@@ -128,6 +129,28 @@ class RideRequest
               FROM ride_requests r
               JOIN users u ON u.id = r.driver_id
              WHERE r.id = ? AND r.passenger_id = ? AND r.status = 'completed'
+        ");
+        $stmt->execute([$id, $passengerId]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Une réservation active de ce passager avec son trajet, pour l'écran de
+     * confirmation. Le passager est dans la requête : changer le numéro dans l'URL
+     * ne montre pas la réservation d'un autre.
+     * EN: a passenger's own active booking with its trip, or null.
+     */
+    public function findActive(int $id, int $passengerId): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT r.*, c.departure_time, d.name AS driver_name, d.driver_rating,
+                   v.make, v.model, v.energy_type
+              FROM ride_requests r
+              JOIN carpools c ON c.id = r.carpool_id
+              JOIN vehicles v ON v.id = c.vehicle_id
+              JOIN users d ON d.id = r.driver_id
+             WHERE r.id = ? AND r.passenger_id = ? AND r.status = 'accepted'
         ");
         $stmt->execute([$id, $passengerId]);
 

@@ -1,112 +1,38 @@
 {% extends "layout.twig" %}
+{% set rubrique = 'trajets' %}
 
-{% block title %}Mes trajets | EcoRide
-{% endblock %}
+{% block title %}Mes trajets{% endblock %}
 
 {% block content %}
-	<div class="max-w-2xl mx-auto px-4 py-6 w-full">
-
-		<h2 class="text-2xl font-semibold text-center mb-6 text-green-700">Mes trajets</h2>
+	<div class="etroit">
+		<h1>Mes trajets</h1>
 		{% include 'partials/trip-tabs.twig' with {current: '/rides'} %}
+		{% include 'partials/messages.twig' %}
 
-		{% if flash %}
-			<p class="mb-4 p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</p>
-		{% endif %}
-		{% if error %}
-			<p class="mb-4 p-3 rounded bg-red-100 text-red-800 text-center text-sm" role="alert">{{ error }}</p>
-		{% endif %}
-
-		{# Un groupe par statut, dans l'ordre donné par le contrôleur.
-		   EN: one section per status, in the controller's order. #}
-		{% for group, rides in grouped_rides %}
-			<h3 class="text-xl font-bold mt-8 mb-4 text-gray-800">
-				{% include 'partials/carpool-status.twig' with {status: group} only %}
-			</h3>
-
-			<div class="space-y-4">
-				{% for ride in rides %}
-					{% set paid = ride.passenger_count * ride.price_per_seat %}
-					<div class="bg-white border border-gray-200 rounded-xl shadow p-4 space-y-3">
-
-						<div class="flex justify-between items-center gap-4 text-sm text-gray-700">
-							<div>
-								<strong>Départ :</strong>
-								{{ ride.pickup_location }}</div>
-							<div>
-								<strong>Arrivée :</strong>
-								{{ ride.dropoff_location }}</div>
-						</div>
-
-						<div class="flex justify-between items-center gap-4 text-sm text-gray-600">
-							<div>
-								<strong>Places :</strong>
-								{{ ride.passenger_count }}</div>
-							<div>
-								<strong>Date :</strong>
-								{{ ride.departure_time|date("d/m/Y H:i") }}</div>
-						</div>
-
-						<div class="text-sm text-gray-600">
-							<strong>{{ group in ['canceled', 'refunded'] ? 'Remboursé :' : 'Payé :' }}</strong>
-							{{ paid }}
-							crédits
-						</div>
-
-						{# Les boutons suivent les règles du serveur, qui revérifie tout.
-						   EN: buttons mirror the server rules, checked again there. #}
-						{% if group == 'upcoming' %}
-							<form method="POST" action="/rides/{{ ride.id }}/cancel" onsubmit="return confirm('Annuler cette réservation ? {{ paid }} crédits vous seront remboursés.')">{% include 'partials/csrf.twig' %}
-								<button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-1 rounded w-full">
-									Annuler ma réservation
-								</button>
-							</form>
-						{% elseif group == 'to validate' %}
-							<p class="text-sm text-gray-700">
-								Comment s'est passé ce trajet ? Votre réponse est définitive.
-							</p>
-							<form method="POST" action="/rides/{{ ride.id }}/validate" onsubmit="return confirm('Confirmer que tout s\'est bien passé ? Le conducteur sera payé.')">{% include 'partials/csrf.twig' %}
-								<button type="submit" class="bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded w-full">
-									Tout s'est bien passé
-								</button>
-							</form>
-							{# Ouvert à la demande, sans JavaScript.
-							   EN: opens on demand, no JavaScript needed. #}
-							<details class="border border-red-200 rounded">
-								<summary class="cursor-pointer text-red-700 text-sm text-center px-4 py-2">Il y a eu un problème</summary>
-								<form method="POST" action="/rides/{{ ride.id }}/report" class="p-3 space-y-2">{% include 'partials/csrf.twig' %}
-									<label for="comment-{{ ride.id }}" class="block text-sm text-gray-700">
-										Décrivez le problème ({{ constant('App\\Services\\CarpoolService::MAX_REPORT_LENGTH') }} caractères au maximum)
-									</label>
-									<textarea id="comment-{{ ride.id }}" name="comment" rows="4" required maxlength="{{ constant('App\\Services\\CarpoolService::MAX_REPORT_LENGTH') }}" class="w-full px-3 py-2 border rounded text-sm"></textarea>
-									<button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 rounded w-full">
-										Envoyer le signalement
-									</button>
-								</form>
-							</details>
-						{% elseif group == 'disputed' %}
-							<p class="text-sm text-gray-600">Vous avez signalé un problème. Un employé va décider ; aucun crédit ne bouge avant.</p>
-						{% elseif group == 'completed' and not ride.review_exists %}
-							<form method="GET" action="/review/{{ ride.id }}">
-								<button class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-1 rounded w-full">
-									Laisser un avis
-								</button>
-							</form>
-						{% endif %}
-						{% if ride.report_comment %}
-							<p class="text-sm text-gray-600 break-words">
-								<strong>Votre signalement :</strong>
-								{{ ride.report_comment }}</p>
-						{% endif %}
-						{% if ride.decided_at %}
-							<p class="text-sm text-gray-600">
-								<strong>Décision :</strong>
-								{{ ride.status == 'refunded' ? 'vous êtes remboursé.' : 'le conducteur est payé.' }}</p>
-						{% endif %}
-					</div>
+		{# Les sections de la maquette, chacune avec ses statuts.
+		   EN: one section per need, each with its statuses. #}
+		{% set sections = {
+			'À valider': ['to validate'],
+			'À venir': ['in progress', 'upcoming'],
+			'Problèmes signalés': ['disputed'],
+			'Passés': ['completed', 'refunded', 'canceled']
+		} %}
+		{% for titre, groupes in sections %}
+			{% if groupes|filter(g => grouped_rides[g] ?? null) %}
+				<h2>{{ titre }}</h2>
+				{% for group in groupes %}
+					{% for ride in grouped_rides[group] ?? [] %}
+						{% include 'partials/booking-card.twig' with {ride: ride, group: group} %}
+					{% endfor %}
 				{% endfor %}
-			</div>
-		{% else %}
-			<p class="text-center text-gray-600">Aucune réservation.</p>
+			{% endif %}
 		{% endfor %}
+		{% if grouped_rides is empty %}
+			<div class="carte vide">
+				<h2>Aucune réservation</h2>
+				<p class="sec">Vos trajets réservés s'affichent ici.</p>
+				<a class="bouton principal" href="/carpools">Chercher un trajet</a>
+			</div>
+		{% endif %}
 	</div>
 {% endblock %}
