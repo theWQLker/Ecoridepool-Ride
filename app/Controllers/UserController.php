@@ -25,6 +25,13 @@ class UserController
         . "Pour connaître le motif ou demander la réactivation, écrivez à contact@ecoride.com "
         . "depuis l'adresse de votre compte.";
 
+    /**
+     * La même phrase pour un email inconnu et pour un mauvais mot de passe : elle
+     * ne dit pas si le compte existe.
+     * EN: same text for an unknown email and a wrong password.
+     */
+    public const MESSAGE_CONNEXION_REFUSEE = 'Email ou mot de passe incorrect.';
+
     private PDO $db;
     private User $userModel;
     private AccountService $accounts;
@@ -92,56 +99,30 @@ class UserController
         // affichait les traces en production sur le chemin de connexion.
 
         try {
-            // Parse the request body
-            // Analyse le corps de la requête
-            $data = $request->getParsedBody();
-
             // Le corps de la requête n'est jamais journalisé : il contient le
             // mot de passe en clair, et les journaux Render sont lisibles.
+            $data = $request->getParsedBody();
+            $email = is_array($data) ? AccountRules::normalizeEmail($data['email'] ?? null) : '';
+            $password = is_array($data) ? ($data['password'] ?? null) : null;
 
-            // Check if body is empty or invalid
-            // Vérifie si le corps est vide ou invalide
-            if ($data === null) {
-                error_log("Empty or invalid request body");
-                return $this->jsonResponse($response, [
-                    'error' => 'Invalid request data',
-                    'debug' => 'No data received'
-                ], 400);
+            // Aucune règle de forme ici : elle bloquerait les anciens comptes.
+            if ($email === '' || !is_string($password) || $password === '') {
+                return $this->jsonResponse($response, ['error' => 'Indiquez votre email et votre mot de passe.'], 400);
             }
 
-            //  Ensure both email and password are present
-            //  Vérifie que l'email et le mot de passe sont présents
-            if (empty($data['email']) || empty($data['password'])) {
-                error_log("Missing Login Credentials");
-                // On ne renvoie pas les données reçues : le mot de passe
-                // finirait dans la console et les outils réseau du navigateur.
-                return $this->jsonResponse($response, [
-                    'error' => 'Missing email or password'
-                ], 400);
-            }
+            $user = $this->userModel->findByEmail($email);
 
-            //  Retrieve user by email
-            //  Récupère l'utilisateur à partir de son email
-            $user = $this->userModel->findByEmail($data['email']);
+            // Le mot de passe est toujours comparé, même sans compte : bcrypt prend
+            // environ 35 ms, et une réponse plus rapide dirait que l'email n'existe
+            // pas. Le faux hash ne correspond à rien, donc le refus est garanti.
+            // EN: always run bcrypt, even for an unknown email, so that the response
+            // time does not reveal whether the account exists.
+            $passwordIsCorrect = password_verify($password, $user['password'] ?? AccountRules::FAKE_HASH);
 
-            if (!$user) {
-                // No user found
-                // Aucun utilisateur trouvé
-                error_log("User not found: " . $data['email']);
-                return $this->jsonResponse($response, [
-                    'error' => 'User not found',
-                    'email' => $data['email']
-                ], 404);
-            }
-
-            //Validate password
-            //Vérifie le mot de passe
-            if (!password_verify($data['password'], $user['password'])) {
-                error_log("Invalid password for email: " . $data['email']);
-                return $this->jsonResponse($response, [
-                    'error' => 'Invalid credentials',
-                    'fr' => 'Identifiants invalides'
-                ], 401);
+            // Une seule réponse pour les deux cas : même code, même texte, et rien
+            // dans le journal. EN: one identical answer for both cases.
+            if ($user === null || !$passwordIsCorrect) {
+                return $this->jsonResponse($response, ['error' => self::MESSAGE_CONNEXION_REFUSEE], 401);
             }
 
             // La suspension est annoncée APRÈS le mot de passe : seul le
