@@ -26,7 +26,9 @@ html { scroll-padding: 16px 0; }
 body { margin: 0; font-family: var(--police); font-size: 0.9375rem; line-height: 1.5; color: var(--texte); background: var(--fond); }
 [hidden], .js .sans-js, html:not(.js) .avec-js { display: none !important; }
 :focus-visible { outline: 3px solid var(--texte); outline-offset: 2px; }
-main:focus { outline: none; }
+/* Un message ou la page reçoit le focus pour être lu, pas pour être utilisé : pas de cadre.
+   EN: focused so it is read aloud, not operated: no outline. */
+main:focus, [data-focus]:focus { outline: none; }
 
 .site :where(h1, h2, h3, p, dl, dd, ul, fieldset) { margin: 0; }
 .site :where(ul) { padding: 0; list-style: none; }
