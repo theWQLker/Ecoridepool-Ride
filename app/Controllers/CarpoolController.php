@@ -243,13 +243,15 @@ class CarpoolController
         try {
             $save();
         } catch (Refusal $refusal) {
+            // Un champ envoyé en tableau ne peut pas être réaffiché.
+            $form = array_filter($form, 'is_scalar');
             return $this->renderForm($response, $form, $refusal->getMessage(), $carpoolId)
                 ->withStatus($refusal->getCode());
         } catch (\PDOException $e) {
-            // Date illisible ou nombre trop grand pour sa colonne : la base
-            // refuse. Le détail SQL reste dans le journal.
+            // Nombre trop grand pour sa colonne : la base refuse. Le détail SQL
+            // reste dans le journal.
             error_log('saveForm : ' . $e->getMessage());
-            return $this->renderForm($response, $form, 'Trajet non enregistré : vérifiez la date, la distance et la durée.', $carpoolId)
+            return $this->renderForm($response, $form, 'Trajet non enregistré : vérifiez la distance et la durée.', $carpoolId)
                 ->withStatus(400);
         }
 

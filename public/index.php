@@ -10,6 +10,10 @@ ini_set('display_errors', $isDev ? '1' : '0');
 ini_set('display_startup_errors', $isDev ? '1' : '0');
 // Toutes les erreurs restent journalisées, même quand on ne les affiche pas.
 error_reporting(E_ALL);
+// Une trace d'erreur cite les arguments des fonctions : un email, ou un mot de
+// passe au moment de le hacher. Ils ne doivent pas arriver dans le journal.
+// EN: stack traces must not carry arguments such as emails or passwords.
+ini_set('zend.exception_ignore_args', '1');
 
 // Cookie de session durci, réglé AVANT session_start (après, c'est trop tard).
 // HttpOnly : un script de la page ne peut pas lire le cookie, donc une faille

@@ -28,7 +28,23 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
 
-# ── Étape 3 : image finale ─────────────────────────────────────
+# ── Étape 3 : tests, jamais en ligne ───────────────────────────
+# Même PHP et mêmes extensions que la production, avec PHPUnit en plus. Seul
+# compose.test.yaml demande cette étape (target: tests).
+# EN: test stage, same PHP as production plus PHPUnit. Never deployed.
+FROM vendor AS tests
+RUN composer install --no-interaction --no-progress --prefer-dist
+COPY app     ./app
+COPY public  ./public
+COPY scripts ./scripts
+COPY tests   ./tests
+COPY phpunit.xml ./
+CMD ["vendor/bin/phpunit"]
+
+# ── Étape 4 : image finale ─────────────────────────────────────
+# Elle doit rester la dernière : Render construit la dernière étape du fichier.
+# Elle part de « base », donc sans rien de l'étape des tests.
+# EN: must stay last, Render builds the last stage of this file.
 FROM base
 
 # mod_rewrite : public/.htaccess renvoie toutes les URL vers index.php (Slim).

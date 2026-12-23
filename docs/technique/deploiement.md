@@ -104,7 +104,7 @@ un `PDO`. Seul le moment de la connexion a bougé.
 | `/health` contacte **les deux** bases, y compris MongoDB | Ce n'est pas seulement un contrôle : chaque ping est une activité qui empêche le cluster Atlas gratuit de se mettre en pause. C'est voulu. |
 | 503 (et pas 500) quand une base manque | 503 veut dire « service momentanément indisponible » : c'est la bonne information pour Render et pour un humain. 500 voudrait dire « bug dans le code ». |
 | `APP_ENV` absent = production | Un oubli de variable ne doit pas exposer de traces. Il faut écrire `development` exprès pour voir les détails. |
-| Sessions en fichiers, conservées pour l'instant | Elles sont perdues à chaque redémarrage (disque éphémère). Passage en base prévu dans la tranche sécurité. |
+| Sessions en fichiers, conservées pour l'instant | Elles sont perdues à chaque redémarrage (disque éphémère). Limite acceptée : les utilisateurs se reconnectent, aucune donnée n'est perdue. |
 | Pas d'upload de fichiers | Le disque de Render est effacé à chaque redéploiement. L'application n'en avait pas : rien à désactiver. Photos = assets versionnés. |
 
 ## 5. Point de sécurité

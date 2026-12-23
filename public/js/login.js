@@ -45,9 +45,6 @@ document
 
       const data = await response.json();
 
-      console.log(" Response Status:", response.status);
-      console.log(" Response Data:", data);
-
       if (!response.ok) {
         throw new Error(data.error || "Login failed");
       }
@@ -72,7 +69,6 @@ document
         window.location.href = "/";
       }
     } catch (error) {
-      console.error("❌ Login Error:", error.message);
       document.getElementById("login-error").textContent = error.message;
       document.getElementById("login-error").classList.remove("hidden");
     }

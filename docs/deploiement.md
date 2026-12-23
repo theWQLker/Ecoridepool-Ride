@@ -514,7 +514,7 @@ encore fait en ligne.
 | Ports 25, 465 et 587 bloqués en sortie | Mails envoyés par le port 2525, avec une attente de 3 s au plus par réponse. |
 | Port imposé par la variable `PORT` | Apache lit `${PORT}` dans sa configuration ; aucun port 80 en dur. |
 | Système de fichiers **éphémère** : tout fichier écrit est perdu au redéploiement ou au redémarrage | Aucun fichier téléversé sur disque. L'application n'a pas de flux d'upload : rien à désactiver. Les photos sont des assets versionnés dans `public/images/` (ou des initiales générées). |
-| Même contrainte, pour les sessions | Sessions PHP en fichiers sur cette tranche : un redémarrage déconnecte les utilisateurs. Accepté temporairement ; le passage des sessions en base est prévu dans la tranche sécurité. |
+| Même contrainte, pour les sessions | Sessions PHP en fichiers : un redémarrage déconnecte les utilisateurs, qui se reconnectent. Limite acceptée pour ce projet : aucune donnée n'est perdue, et des sessions en base ajouteraient une lecture et une écriture à chaque page. |
 | Le service s'endort après une période sans visite ; le réveil prend environ une minute | Accepté pour un projet de démonstration. Prévenir le jury d'ouvrir l'URL une minute avant. |
 | Pas de secrets dans l'image | Tout passe par les variables d'environnement (section 2). `.dockerignore` exclut les `.env`. |
 | TiDB Cloud exige TLS | TLS actif par défaut, avec le bundle de certificats du système. `DB_SSL=0` réservé au MySQL local. |

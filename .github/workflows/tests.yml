@@ -1,0 +1,48 @@
+# Contrôles automatiques avant de fusionner. Aucun secret, aucune base en ligne :
+# la base des tests est créée par compose.test.yaml, puis disparaît.
+# EN: checks run on every pull request, with a throwaway database and no secrets.
+name: Tests
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+# Lire le code suffit : ce workflow ne peut rien écrire dans le dépôt.
+permissions:
+  contents: read
+
+env:
+  COMPOSE_FILE: compose.test.yaml
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Construire l'image des tests
+        run: docker compose build tests
+
+      - name: Vérifier composer.json et composer.lock
+        run: docker compose run --rm --no-deps tests composer validate --no-check-publish
+
+      - name: Chercher les failles connues des dépendances
+        run: docker compose run --rm --no-deps tests composer audit --locked
+
+      - name: Vérifier la syntaxe PHP
+        run: docker compose run --rm --no-deps tests sh -c 'find app public scripts tests -name "*.php" -print0 | xargs -0 -n1 php -l'
+
+      - name: Lancer PHPUnit avec MySQL 8.0
+        run: docker compose run --rm tests
+
+      - name: Construire l'image de production
+        run: docker build -t ecoridepool .
+
+      # La production ne doit contenir ni les tests ni PHPUnit.
+      - name: Vérifier le contenu de l'image de production
+        run: docker run --rm ecoridepool sh -c 'test -f public/index.php && test ! -e tests && test ! -e phpunit.xml && test ! -e vendor/phpunit'

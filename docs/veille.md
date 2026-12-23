@@ -18,6 +18,24 @@ Modèle à copier :
 
 ---
 
+## 2026-12-23 — Connexion : deviner si un compte existe
+
+- **Date** : 2026-12-23
+- **Source** : OWASP, Authentication Cheat Sheet, « Authentication Responses » —
+  https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html ;
+  CNIL, recommandation sur les mots de passe (délibération n° 2022-100) —
+  https://www.cnil.fr/fr/mots-de-passe-recommandations-pour-maitriser-sa-securite
+- **Impact EcoRide** : `POST /login` répondait 404 avec l'email si le compte n'existait
+  pas, et 401 sinon. Même avec un message identique, le temps parlait encore : 12 ms pour
+  un inconnu, 47 ms pour un compte, parce que bcrypt n'était calculé que dans le second
+  cas. OWASP décrit ce piège.
+- **Correction** : même code, même phrase, et un calcul bcrypt contre un faux hash quand le
+  compte n'existe pas. Mesuré après : 48,3 et 48,4 ms. Nouveaux mots de passe : 12
+  caractères et quatre types, le premier exemple de la CNIL sans autre protection. Reste
+  ouvert : l'inscription dit qu'un email est déjà utilisé, et les tentatives ne sont pas
+  limitées ([détails](technique/securite-comptes.md)). Leçon : une réponse, c'est aussi son
+  temps.
+
 ## 2026-12-22 — Changer de rôle avec un champ de formulaire
 
 - **Date** : 2026-12-22

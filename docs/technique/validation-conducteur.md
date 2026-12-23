@@ -161,5 +161,5 @@ Dans `database/seed.sql`, Théo (`user6@ecoride.com`) a une demande en attente e
   motif.
 - Les numéros de permis déjà enregistrés restent dans l'ancienne colonne jusqu'à sa
   suppression.
-- Ces essais n'ont pas été faits sur la base en ligne, et ne sont pas encore
-  automatiques.
+- Ces essais n'ont pas été faits sur la base en ligne. Les principaux sont automatiques
+  depuis ([securite-comptes.md](securite-comptes.md)), pas les actions simultanées.

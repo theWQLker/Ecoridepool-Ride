@@ -27,7 +27,7 @@
 			{# FR : Champ arrivée. | EN : Drop-off field. #}
 
 			<input
-			name="departure_time" value="{{ form.departure_time ?? '' }}" type="datetime-local" class="w-full p-2 border rounded" required>
+			name="departure_time" value="{{ form.departure_time ?? '' }}" type="datetime-local" min="{{ 'now'|date('Y-m-d\\TH:i', 'Europe/Paris') }}" class="w-full p-2 border rounded" required>
 			{# FR : Date/heure de départ. | EN : Departure date-time. #}
 
 			<input

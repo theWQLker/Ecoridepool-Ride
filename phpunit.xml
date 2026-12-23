@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Réglages de PHPUnit. Un avertissement PHP fait échouer les tests, comme une erreur. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         cacheResult="false"
+         colors="true"
+         testdox="true"
+         failOnWarning="true"
+         failOnNotice="true"
+         failOnDeprecation="true"
+         failOnRisky="true"
+         failOnEmptyTestSuite="true">
+    <testsuites>
+        <!-- Sans base : une règle, une valeur, une réponse. -->
+        <testsuite name="unitaires">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <!-- Avec une vraie base MySQL, créée pour les tests. -->
+        <testsuite name="base">
+            <directory>tests/Database</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+</phpunit>

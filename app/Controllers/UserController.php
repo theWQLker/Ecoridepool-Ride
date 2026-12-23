@@ -3,8 +3,11 @@
 namespace App\Controllers;
 
 use App\Models\User;
+use App\Services\AccountRules;
 use App\Services\AccountService;
+use App\Services\Input;
 use App\Services\Refusal;
+use App\Services\VehicleService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -21,6 +24,13 @@ class UserController
         . "Vous ne pouvez plus réserver, noter ni modifier votre profil. "
         . "Pour connaître le motif ou demander la réactivation, écrivez à contact@ecoride.com "
         . "depuis l'adresse de votre compte.";
+
+    /**
+     * La même phrase pour un email inconnu et pour un mauvais mot de passe : elle
+     * ne dit pas si le compte existe.
+     * EN: same text for an unknown email and a wrong password.
+     */
+    public const MESSAGE_CONNEXION_REFUSEE = 'Email ou mot de passe incorrect.';
 
     private PDO $db;
     private User $userModel;
@@ -39,50 +49,25 @@ class UserController
      */
     public function register(Request $request, Response $response): Response
     {
-        $body = $request->getBody()->getContents();
-        $data = json_decode($body, true) ?? [];
+        $data = json_decode((string) $request->getBody(), true);
+        $data = is_array($data) ? $data : [];
 
-        if (empty($data['name']) || empty($data['email']) || empty($data['password']) || empty($data['role'])) {
-            return $this->jsonResponse($response, ['error' => 'Champs requis manquants / Missing required fields'], 400);
+        $role = strtolower(Input::text($data['role'] ?? null));
+        if ($role === "passenger") {
+            $role = "user";
+        } elseif (!in_array($role, ["user", "driver"], true)) {
+            return $this->jsonResponse($response, ['error' => 'Rôle non valide / Invalid role'], 400);
         }
 
         try {
-            $hashedPassword = password_hash($data['password'], PASSWORD_BCRYPT);
-            $role = strtolower(trim($data['role']));
+            // Tout est contrôlé avant la première écriture : un refus ne laisse
+            // pas un compte à moitié créé.
+            // EN: everything is checked before the first write.
+            $account = AccountRules::check($data, confirmRequired: true);
+            $vehicle = $role === "driver" ? VehicleService::checkComplete($data) : null;
 
-            if ($role === "passenger") {
-                $role = "user";
-            } elseif (!in_array($role, ["user", "driver"])) {
-                return $this->jsonResponse($response, ['error' => 'Rôle non valide / Invalid role'], 400);
-            }
-
-            // Contrôle fait avant toute écriture : un conducteur refusé ici ne
-            // laisse pas un compte à moitié créé.
-            $vehicle = null;
-            if ($role === "driver") {
-                if (
-                    empty($data['make']) || empty($data['model']) || empty($data['year']) ||
-                    empty($data['plate']) || empty($data['seats']) || empty($data['energy_type'])
-                ) {
-                    return $this->jsonResponse($response, ['error' => 'Détails du véhicule manquants / Missing vehicle details'], 400);
-                }
-
-                $vehicle = [
-                    'make'         => $data['make'],
-                    'model'        => $data['model'],
-                    'year'         => $data['year'],
-                    'plate'        => $data['plate'],
-                    'seats'        => $data['seats'],
-                    'energy_type'  => $data['energy_type']
-                ];
-            }
-
-            $this->accounts->register([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => $hashedPassword,
+            $this->accounts->register($account + [
                 'role' => $role,
-                'phone_number' => $data['phone_number'] ?? null,
                 // Contrôlé par AccountService::register, pour un conducteur seulement.
                 'driver_commitment' => $data['driver_commitment'] ?? null
             ], $vehicle);
@@ -91,10 +76,10 @@ class UserController
         } catch (Refusal $refusal) {
             return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
         } catch (PDOException $e) {
-            // Le détail SQL reste dans le journal : il peut contenir l'email
-            // ou la plaque, et décrit la base.
+            // La saisie est déjà contrôlée : ici, c'est la base qui a un problème,
+            // d'où 500. Le détail SQL reste dans le journal, il décrit la base.
             error_log("Erreur DB : " . $e->getMessage());
-            return $this->jsonResponse($response, ['error' => 'Inscription impossible : vérifiez les informations.'], 400);
+            return $this->jsonResponse($response, ['error' => 'Inscription impossible pour le moment. Réessayez plus tard.'], 500);
         }
     }
 
@@ -114,56 +99,30 @@ class UserController
         // affichait les traces en production sur le chemin de connexion.
 
         try {
-            // Parse the request body
-            // Analyse le corps de la requête
-            $data = $request->getParsedBody();
-
             // Le corps de la requête n'est jamais journalisé : il contient le
             // mot de passe en clair, et les journaux Render sont lisibles.
+            $data = $request->getParsedBody();
+            $email = is_array($data) ? AccountRules::normalizeEmail($data['email'] ?? null) : '';
+            $password = is_array($data) ? ($data['password'] ?? null) : null;
 
-            // Check if body is empty or invalid
-            // Vérifie si le corps est vide ou invalide
-            if ($data === null) {
-                error_log("Empty or invalid request body");
-                return $this->jsonResponse($response, [
-                    'error' => 'Invalid request data',
-                    'debug' => 'No data received'
-                ], 400);
+            // Aucune règle de forme ici : elle bloquerait les anciens comptes.
+            if ($email === '' || !is_string($password) || $password === '') {
+                return $this->jsonResponse($response, ['error' => 'Indiquez votre email et votre mot de passe.'], 400);
             }
 
-            //  Ensure both email and password are present
-            //  Vérifie que l'email et le mot de passe sont présents
-            if (empty($data['email']) || empty($data['password'])) {
-                error_log("Missing Login Credentials");
-                // On ne renvoie pas les données reçues : le mot de passe
-                // finirait dans la console et les outils réseau du navigateur.
-                return $this->jsonResponse($response, [
-                    'error' => 'Missing email or password'
-                ], 400);
-            }
+            $user = $this->userModel->findByEmail($email);
 
-            //  Retrieve user by email
-            //  Récupère l'utilisateur à partir de son email
-            $user = $this->userModel->findByEmail($data['email']);
+            // Le mot de passe est toujours comparé, même sans compte : bcrypt prend
+            // environ 35 ms, et une réponse plus rapide dirait que l'email n'existe
+            // pas. Le faux hash ne correspond à rien, donc le refus est garanti.
+            // EN: always run bcrypt, even for an unknown email, so that the response
+            // time does not reveal whether the account exists.
+            $passwordIsCorrect = password_verify($password, $user['password'] ?? AccountRules::FAKE_HASH);
 
-            if (!$user) {
-                // No user found
-                // Aucun utilisateur trouvé
-                error_log("User not found: " . $data['email']);
-                return $this->jsonResponse($response, [
-                    'error' => 'User not found',
-                    'email' => $data['email']
-                ], 404);
-            }
-
-            //Validate password
-            //Vérifie le mot de passe
-            if (!password_verify($data['password'], $user['password'])) {
-                error_log("Invalid password for email: " . $data['email']);
-                return $this->jsonResponse($response, [
-                    'error' => 'Invalid credentials',
-                    'fr' => 'Identifiants invalides'
-                ], 401);
+            // Une seule réponse pour les deux cas : même code, même texte, et rien
+            // dans le journal. EN: one identical answer for both cases.
+            if ($user === null || !$passwordIsCorrect) {
+                return $this->jsonResponse($response, ['error' => self::MESSAGE_CONNEXION_REFUSEE], 401);
             }
 
             // La suspension est annoncée APRÈS le mot de passe : seul le
@@ -209,18 +168,11 @@ class UserController
                 'user' => $_SESSION['user']
             ]);
         } catch (PDOException $e) {
-            // Database error handling
-            // Gestion des erreurs de base de données
+            // Le détail reste dans le journal du serveur : il révèle tables et
+            // requêtes. Pas de trace : elle contiendrait l'email.
             error_log("Login Database Error: " . $e->getMessage());
-            error_log("Error Code: " . $e->getCode());
-            error_log("Trace: " . $e->getTraceAsString());
 
-            return $this->jsonResponse($response, [
-                'error' => 'Database error',
-                'fr' => 'Erreur base de données'
-                // Pas de getMessage() au client : il révèle tables et requêtes.
-                // Le détail est déjà dans le journal du serveur, ci-dessus.
-            ], 500);
+            return $this->jsonResponse($response, ['error' => 'Connexion impossible pour le moment. Réessayez plus tard.'], 500);
         }
     }
 

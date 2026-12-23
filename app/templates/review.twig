@@ -20,7 +20,7 @@
 			{# Commentaire texte / Text comment #}
 			<div class="mb-4">
 				<label class="block text-gray-700">Comment:</label>
-				<textarea name="comment" rows="4" required class="w-full px-4 py-2 border rounded"></textarea>
+				<textarea name="comment" rows="4" required maxlength="{{ constant('App\\Services\\ReviewService::MAX_COMMENT_LENGTH') }}" class="w-full px-4 py-2 border rounded"></textarea>
 			</div>
 
 			{# Bouton envoyer / Submit button #}

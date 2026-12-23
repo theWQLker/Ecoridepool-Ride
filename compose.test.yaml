@@ -1,0 +1,49 @@
+# Tests automatiques, les mêmes en local et sur GitHub :
+#   docker compose -f compose.test.yaml run --rm --build tests
+#
+# Un projet à part, avec sa propre base : lancer les tests ne touche ni à
+# l'environnement de compose.yaml, ni à ses données. Les valeurs sont écrites
+# ici et pas lues dans .env, pour ne jamais viser une autre base.
+# EN: automated tests, in a separate project with its own throwaway database.
+
+name: ecoridepool-tests
+
+services:
+  tests:
+    build:
+      context: .
+      target: tests
+    environment:
+      DB_HOST: mysql-test
+      DB_PORT: "3306"
+      # tests/bootstrap.php refuse de démarrer avec un autre nom de base.
+      DB_NAME: ecoridepool_test
+      DB_USER: test
+      DB_PASS: valeur-jetable
+      DB_SSL: "0"
+    depends_on:
+      mysql-test:
+        condition: service_healthy
+
+  mysql-test:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: valeur-jetable
+      MYSQL_DATABASE: ecoridepool_test
+      MYSQL_USER: test
+      MYSQL_PASSWORD: valeur-jetable
+    # En mémoire : la base disparaît avec son conteneur, et rien ne reste sur le
+    # disque. Aucun port ouvert : seuls les tests la voient.
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      # La structure seulement, sans les données de démonstration : chaque test
+      # crée les comptes dont il a besoin.
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      # 127.0.0.1 et pas localhost : pendant le chargement du schéma, MySQL ne
+      # répond pas encore par le réseau, donc les tests attendent la fin.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 2s
+      timeout: 3s
+      retries: 60

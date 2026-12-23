@@ -174,11 +174,9 @@ class RideController
                 'flash'    => $flash
             ]);
         } catch (\PDOException $e) {
-            return $this->jsonResponse(
-                $response,
-                ['error' => 'Database error: ' . $e->getMessage()],
-                500
-            );
+            // Le détail SQL reste dans le journal, jamais dans la réponse.
+            error_log('getDriverRideHistory : ' . $e->getMessage());
+            return $this->jsonResponse($response, ['error' => 'Tableau de bord indisponible pour le moment.'], 500);
         }
     }
 

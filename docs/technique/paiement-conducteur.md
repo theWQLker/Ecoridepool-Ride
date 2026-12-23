@@ -144,6 +144,6 @@ mode pessimiste, qui est le mode par défaut des clusters neufs.
   et le prix n'est plus écrit en dur.
 - Corrigé depuis : litige et résolution contrôlent leur statut de départ, voir
   [cycle-de-vie-trajet.md](cycle-de-vie-trajet.md).
-- La 500 de la clôture renvoie le message SQL (`feature/validation`).
+- Corrigé depuis : la 500 de la clôture renvoyait le message SQL.
 - Le message de refus s'affiche en vert, deux fois, sous un bouton « Join »
   inutile au conducteur : c'est la page existante (`feature/ui-refonte`).
