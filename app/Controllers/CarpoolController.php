@@ -203,8 +203,9 @@ class CarpoolController
     {
         $form = (array) $request->getParsedBody();
 
-        return $this->saveForm($response, $form, '/carpools', null, function () use ($form): void {
+        return $this->saveForm($response, $form, null, function () use ($form): void {
             $this->service->publish((int) $_SESSION['user']['id'], $form);
+            $_SESSION['flash'] = 'Trajet publié.';
         });
     }
 
@@ -238,17 +239,17 @@ class CarpoolController
         $form = (array) $request->getParsedBody();
         $carpoolId = (int) $args['id'];
 
-        return $this->saveForm($response, $form, '/driver/dashboard', $carpoolId, function () use ($carpoolId, $form): void {
+        return $this->saveForm($response, $form, $carpoolId, function () use ($carpoolId, $form): void {
             $this->service->edit($carpoolId, (int) $_SESSION['user']['id'], $form);
             $_SESSION['flash'] = 'Trajet modifié.';
         });
     }
 
     /**
-     * Publier et modifier répondent de la même façon : la page suivante si c'est
-     * fait, le formulaire avec la raison si c'est refusé.
+     * Publier et modifier répondent de la même façon : « Mes trajets » si c'est fait,
+     * le formulaire avec la raison si c'est refusé.
      */
-    private function saveForm(Response $response, array $form, string $next, ?int $carpoolId, callable $save): Response
+    private function saveForm(Response $response, array $form, ?int $carpoolId, callable $save): Response
     {
         try {
             $save();
@@ -265,7 +266,7 @@ class CarpoolController
                 ->withStatus(400);
         }
 
-        return $response->withHeader('Location', $next)->withStatus(302);
+        return $response->withHeader('Location', '/driver/dashboard')->withStatus(302);
     }
 
     /**
@@ -274,10 +275,16 @@ class CarpoolController
      */
     private function renderForm(Response $response, array $form = [], ?string $error = null, ?int $carpoolId = null): Response
     {
+        // Le prix conseillé vient de CreditRules, déjà calculé si la distance est connue :
+        // la page est juste même sans JavaScript.
+        // EN: computed here, so the page is right without JavaScript.
+        $distance = filter_var($form['distance_km'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
         return $this->view->render($response, 'carpool-form.twig', [
+            'suggested'  => $distance === false ? null : CreditRules::suggestedPrice($distance),
             'vehicles'   => $this->vehicles->findAllByDriver((int) $_SESSION['user']['id']),
             'form'       => $form,
-            'erreur'     => $error,
+            'error'      => $error,
             'carpool_id' => $carpoolId,
         ]);
     }

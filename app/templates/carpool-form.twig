@@ -1,83 +1,90 @@
-{% extends 'layout-ancien.twig' %}
-{# FR : Ce template hérite de la mise en page principale. | EN : This template extends the main layout. #}
+{# Publier et modifier un trajet : le même formulaire, les mêmes contrôles.
+   Les nombres du prix viennent de CreditRules. site.js refait seulement l'affichage quand
+   la distance change ; le serveur recalcule et décide.
+   EN: one form for publishing and editing. Price figures come from CreditRules; the
+   script only refreshes the display, the server decides. #}
+{% extends "layout.twig" %}
+{% set rubrique = 'trajets' %}
+{% set regles = 'App\\Services\\CreditRules::' %}
+{% set minimum = constant(regles ~ 'MIN_PRICE') %}
+{% set commission = constant(regles ~ 'COMMISSION_PER_SEAT') %}
+{% set km = constant(regles ~ 'KM_PER_CREDIT') %}
+{% set prix = form.price_per_seat ?? '' %}
+{# Les montants montrés à l'arrivée, si le prix est connu. #}
+{% set calcul = prix matches '/^[0-9]{1,5}$/' ? prix : suggested %}
+{% set places = form.total_seats ?? '' %}
+
+{% block title %}{{ carpool_id ? 'Modifier le trajet' : 'Publier un trajet' }}{% endblock %}
 
 {% block content %}
-	{# FR : Début du bloc de contenu spécifique. | EN : Start of the page-specific content block. #}
-	<div
-		class="p-4 max-w-md mx-auto">
-		{# FR : Conteneur centré avec largeur maximale. | EN : Centered container with max width. #}
-		<h2 class="text-xl font-bold mb-4">{{ carpool_id ? 'Modifier le trajet' : 'Offer a Carpool / Proposer un covoiturage' }}</h2>
-		{# Le même formulaire publie et modifie : mêmes champs, mêmes contrôles.
-		   EN: one form for publishing and editing. #}
+	<form class="publier" id="publier" method="POST" action="/driver/carpools{{ carpool_id ? '/' ~ carpool_id ~ '/edit' }}" data-minimum="{{ minimum }}" data-km="{{ km }}" data-commission="{{ commission }}">
+		{% include 'partials/csrf.twig' %}
+		<div class="tete">
+			<h1>{{ carpool_id ? 'Modifier le trajet' : 'Publier un trajet' }}</h1>
+			<p class="intro">{{ carpool_id ? "Personne n'a encore réservé : vous pouvez tout changer." : 'Le prix conseillé se calcule à partir de la distance.' }}</p>
+			{% include 'partials/messages.twig' %}
+			{% if not vehicles %}
+				<p class="message info">Il vous faut un véhicule pour publier. <a href="/profile#vehicules">Ajouter un véhicule</a></p>
+			{% endif %}
+		</div>
 
-		{% if erreur %}
-			{# Refus de la base (places, date, véhicule) : la raison, en clair. #}
-			<p class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm" role="alert">{{ erreur }}</p>
-		{% endif %}
+		<section class="carte champs" aria-label="Trajet">
+			<div class="champ plein">
+				<label for="pickup_location">Lieu de départ</label>
+				<input class="saisie" id="pickup_location" name="pickup_location" type="text" required maxlength="255" value="{{ form.pickup_location ?? '' }}">
+			</div>
+			<div class="champ plein">
+				<label for="dropoff_location">Lieu d'arrivée</label>
+				<input class="saisie" id="dropoff_location" name="dropoff_location" type="text" required maxlength="255" value="{{ form.dropoff_location ?? '' }}">
+			</div>
+			<div class="champ date">
+				<label for="departure_time">Date et heure de départ</label>
+				<input class="saisie" id="departure_time" name="departure_time" type="datetime-local" required min="{{ 'now'|date('Y-m-d\\TH:i', 'Europe/Paris') }}" value="{{ form.departure_time ?? '' }}">
+			</div>
+			<div class="champ">
+				<label for="distance_km">Distance (km)</label>
+				<input class="saisie" id="distance_km" name="distance_km" type="number" required min="1" value="{{ form.distance_km ?? '' }}">
+			</div>
+			<div class="champ">
+				<label for="duration_min">Durée (minutes)</label>
+				<input class="saisie" id="duration_min" name="duration_min" type="number" required min="1" value="{{ form.duration_min ?? '' }}" aria-describedby="aide-duree">
+				<p class="petit sec" id="aide-duree">Par exemple 90 pour 1 h 30.</p>
+			</div>
+			<div class="champ">
+				<label for="total_seats">Places proposées</label>
+				<input class="saisie" id="total_seats" name="total_seats" type="number" required min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" value="{{ places }}">
+			</div>
+			<div class="champ plein">
+				<label for="vehicle_id">Véhicule</label>
+				<select class="saisie" id="vehicle_id" name="vehicle_id" required>
+					<option value="">Choisissez</option>
+					{% for v in vehicles %}
+						<option value="{{ v.id }}"{{ (form.vehicle_id ?? null) == v.id ? ' selected' }}>{{ v.make }} {{ v.model }}, {{ v.energy_type|energie }}</option>
+					{% endfor %}
+				</select>
+			</div>
+		</section>
 
-		<form
-			method="post" action="/driver/carpools{{ carpool_id ? '/' ~ carpool_id ~ '/edit' }}" class="space-y-4">{% include 'partials/csrf.twig' %}
-			{# FR : Formulaire POST pour créer un trajet. | EN : POST form to create a carpool ride. #}
-			<input
-			name="pickup_location" value="{{ form.pickup_location ?? '' }}" placeholder="Departure / Départ" class="w-full p-2 border rounded" required>
-			{# FR : Champ départ. | EN : Pickup field. #}
-
-			<input
-			name="dropoff_location" value="{{ form.dropoff_location ?? '' }}" placeholder="Arrival / Destination" class="w-full p-2 border rounded" required>
-			{# FR : Champ arrivée. | EN : Drop-off field. #}
-
-			<input
-			name="departure_time" value="{{ form.departure_time ?? '' }}" type="datetime-local" min="{{ 'now'|date('Y-m-d\\TH:i', 'Europe/Paris') }}" class="w-full p-2 border rounded" required>
-			{# FR : Date/heure de départ. | EN : Departure date-time. #}
-
-			<input
-			id="distance_km" name="distance_km" type="number" min="1" value="{{ form.distance_km ?? '' }}" placeholder="Distance (km)" aria-label="Distance (km)" class="w-full p-2 border rounded" required>
-
-			<input
-			name="duration_min" type="number" min="1" value="{{ form.duration_min ?? '' }}" placeholder="Durée (minutes)" aria-label="Durée (minutes)" class="w-full p-2 border rounded" required>
-
-			{# Les nombres viennent de CreditRules. Le script ne fait qu'afficher le
-			   prix conseillé ; le serveur refait le calcul et décide.
-			   EN: hint only, the server recomputes and decides. #}
-			<input
-			id="price_per_seat" name="price_per_seat" type="number" min="{{ constant('App\\Services\\CreditRules::MIN_PRICE') }}" data-km-per-credit="{{ constant('App\\Services\\CreditRules::KM_PER_CREDIT') }}" value="{{ form.price_per_seat ?? '' }}" placeholder="Prix par place (crédits)" aria-label="Prix par place (crédits)" aria-describedby="price_hint" class="w-full p-2 border rounded">
-			<p id="price_hint" class="text-sm text-gray-600">Vide : prix conseillé. Minimum {{ constant('App\\Services\\CreditRules::MIN_PRICE') }} crédits, dont {{ constant('App\\Services\\CreditRules::COMMISSION_PER_SEAT') }} pour la plateforme.</p>
-
-			<input
-			name="total_seats" type="number" min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" value="{{ form.total_seats ?? '' }}" placeholder="Number of seats / Nombre de places" class="w-full p-2 border rounded" required>
-			{# FR : Nombre de places disponibles. | EN : Available seat count. #}
-
-			<select
-				name="vehicle_id" required class="w-full p-2 border rounded">
-				{# FR : Sélection du véhicule. | EN : Vehicle selection. #}
-				<option value="" disabled {% if not (form.vehicle_id ?? null) %}selected{% endif %}>Select your vehicle / Choisissez votre véhicule</option>
-				{% for v in vehicles %}
-					{# FR : Boucle sur la liste des véhicules. | EN : Loop through vehicles list. #}
-					<option value="{{ v.id }}" {% if (form.vehicle_id ?? null) == v.id %}selected{% endif %}>{{ v.make }}
-						{{ v.model }}
-						-
-						{{ v.energy_type }}</option>
-				{% endfor %}
-			</select>
-
-			<button type="submit" class="bg-green-700 text-white px-4 py-2 rounded">
-				{{ carpool_id ? 'Enregistrer' : 'Publish Carpool / Publier le trajet' }}
-			</button>
-			{# FR : Bouton d’envoi. | EN : Submit button. #}
-		</form>
-	</div>
-
-	<script>
-		const distance = document.getElementById('distance_km');
-const price = document.getElementById('price_per_seat');
-const hint = document.getElementById('price_hint');
-
-distance.addEventListener('input', () => {
-const max = Math.max(Number(price.min), Math.ceil(distance.value / price.dataset.kmPerCredit));
-price.max = max;
-hint.textContent = `Prix conseillé et maximum pour cette distance : ${max} crédits.`;
-});
-	</script>
+		<section class="carte reserver" aria-labelledby="titre-prix">
+			<h2 id="titre-prix">Prix par place</h2>
+			<p id="conseil"{{ suggested ? '' : ' hidden' }}><span class="gros" data-prix="conseil">{{ suggested }}</span> <span class="sec">crédits conseillés</span></p>
+			<p class="petit sec" id="regle-prix">Prix conseillé : la distance divisée par {{ km }}, arrondie au-dessus, jamais moins de {{ minimum }}. C'est aussi le maximum : un covoiturage partage des frais.</p>
+			<div class="compteur">
+				<label for="price_per_seat">Votre prix (<span data-prix="bornes">{{ suggested ? 'de ' ~ minimum ~ ' à ' ~ suggested : minimum ~ ' au minimum' }}</span>)</label>
+				<span class="valeurs">
+					<button type="button" class="bouton avec-js" data-ajuste="-1" aria-label="Baisser le prix">−</button>
+					<input class="saisie" id="price_per_seat" name="price_per_seat" type="number" min="{{ minimum }}"{% if suggested %} max="{{ suggested }}"{% endif %} value="{{ prix }}" aria-describedby="regle-prix aide-prix">
+					<button type="button" class="bouton avec-js" data-ajuste="1" aria-label="Augmenter le prix">+</button>
+				</span>
+			</div>
+			<p class="petit sec" id="aide-prix">Laissé vide, le prix conseillé s'applique.</p>
+			<dl class="lignes">
+				<div><dt>Commission EcoRide</dt><dd>{{ commission }} par place</dd></div>
+				<div><dt>Vous recevez</dt><dd data-prix="net">{{ calcul ? calcul - commission ~ ' par place' : 'votre prix moins ' ~ commission }}</dd></div>
+				<div data-prix="total-ligne"{{ calcul and places matches '/^[1-9]$/' ? '' : ' hidden' }}><dt>Si toutes les places sont prises</dt><dd data-prix="total">{{ calcul and places matches '/^[1-9]$/' ? (calcul - commission) * places ~ ' crédits' }}</dd></div>
+			</dl>
+			<button type="submit" class="bouton principal large">{{ carpool_id ? 'Enregistrer le trajet' : 'Publier le trajet' }}</button>
+			{% if carpool_id %}<a class="bouton large" href="/driver/dashboard">Revenir à mes trajets</a>{% endif %}
+		</section>
+	</form>
 {% endblock %}
-{# FR : Fin du bloc 'content'. | EN : End of the 'content' block. #}
-

@@ -164,3 +164,50 @@ const recharge = document.getElementById("recharge");
 recharge?.addEventListener("change", () => {
   un("button", recharge).textContent = `Ajouter ${recharge.elements.amount.value} crédits`;
 });
+
+// ── Publier un trajet : prix conseillé et gain ─────────────────────────────
+// Les nombres (minimum, km par crédit, commission) viennent de CreditRules, par la page.
+// Ici on ne refait que l'affichage : le serveur recalcule et décide.
+// EN: display only. The figures come from the server rules, and the server decides.
+const publier = document.getElementById("publier");
+if (publier) {
+  const { distance_km: distance, price_per_seat: prix, total_seats: places } = publier.elements;
+  const minimum = Number(publier.dataset.minimum);
+  const commission = Number(publier.dataset.commission);
+  const ecrire = (nom, texte) => (un(`[data-prix="${nom}"]`, publier).textContent = texte);
+  // Tant que la personne n'a pas choisi son prix, il suit le prix conseillé.
+  let choisi = prix.value !== "";
+
+  const calculer = () => {
+    const km = Number(distance.value);
+    const conseil = km >= 1 ? Math.max(minimum, Math.ceil(km / Number(publier.dataset.km))) : 0;
+    document.getElementById("conseil").hidden = !conseil;
+    ecrire("conseil", conseil);
+    ecrire("bornes", conseil ? `de ${minimum} à ${conseil}` : `${minimum} au minimum`);
+    conseil ? (prix.max = conseil) : prix.removeAttribute("max");
+    if (!choisi) prix.value = conseil || "";
+
+    const net = (Number(prix.value) || conseil) - commission;
+    const nombre = Number(places.value);
+    ecrire("net", net > 0 ? `${net} par place` : `votre prix moins ${commission}`);
+    un('[data-prix="total-ligne"]', publier).hidden = !(net > 0 && nombre >= 1);
+    ecrire("total", credits(net * nombre));
+    return conseil;
+  };
+
+  publier.addEventListener("input", (event) => {
+    if (event.target === prix) choisi = prix.value !== "";
+    calculer();
+  });
+  tous("[data-ajuste]", publier).forEach((bouton) =>
+    bouton.addEventListener("click", () => {
+      const conseil = calculer();
+      const voulu = (Number(prix.value) || conseil || minimum) + Number(bouton.dataset.ajuste);
+      prix.value = Math.min(Math.max(voulu, minimum), conseil || voulu);
+      choisi = true;
+      calculer();
+      document.getElementById("annonce").textContent = `Prix : ${credits(Number(prix.value))} par place`;
+    }),
+  );
+  calculer();
+}
