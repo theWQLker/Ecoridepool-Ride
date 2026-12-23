@@ -9,23 +9,32 @@
 		{# Un refus s'affiche dans la partie concernée, avec la saisie. #}
 		{% if not error_section %}{% include 'partials/messages.twig' %}{% endif %}
 
-		<section class="carte pile" aria-label="Votre compte">
-			<div class="avec-avatar">
-				<span class="avatar" aria-hidden="true">{{ user.name|initiales }}</span>
-				<div>
-					<h2>{{ user.name }}</h2>
-					<p class="petit sec">{{ {'user': 'Passager', 'driver': 'Conducteur et passager', 'employee': 'Employé', 'admin': 'Administrateur'}[user.role] }}</p>
+		{# Le solde ressort pour les comptes qui en ont un. Un employé ou un admin n'a pas de
+		   crédits : son bloc reste blanc. EN: staff accounts hold no credits. #}
+		<section class="carte pile{{ has_credits ? ' compte' }}" aria-label="Votre compte">
+			<div class="compte-tete">
+				<div class="avec-avatar">
+					<span class="avatar" aria-hidden="true">{{ user.name|initiales }}</span>
+					<div>
+						<h2>{{ user.name }}</h2>
+						<p class="petit sec">{{ {'user': 'Passager', 'driver': 'Conducteur et passager', 'employee': 'Employé', 'admin': 'Administrateur'}[user.role] }}</p>
+						{% if has_credits %}
+							<p class="petit sec">{{ rides_completed }} trajet{{ rides_completed > 1 ? 's' }} fait{{ rides_completed > 1 ? 's' }} comme passager</p>
+						{% endif %}
+						{# La note est celle d'un conducteur : un passager n'en a pas. #}
+						{% if user.role == 'driver' %}
+							<p class="petit sec">Note de conducteur : {{ user.driver_rating is null ? 'pas encore de note' : user.driver_rating|note ~ ' sur 5' }}</p>
+						{% endif %}
+					</div>
 				</div>
+				{% if has_credits %}
+					<div>
+						<p class="petit sec">Votre solde</p>
+						<p class="gros">{{ user.credits }} crédit{{ user.credits > 1 ? 's' }}</p>
+					</div>
+				{% endif %}
 			</div>
 			{% if has_credits %}
-				<dl class="lignes">
-					<div><dt>Solde</dt><dd>{{ user.credits }} crédit{{ user.credits > 1 ? 's' }}</dd></div>
-					{# La note est celle d'un conducteur : un passager n'en a pas. #}
-					{% if user.role == 'driver' %}
-						<div><dt>Votre note de conducteur</dt><dd>{{ user.driver_rating is null ? 'Pas encore de note' : user.driver_rating|note ~ ' sur 5' }}</dd></div>
-					{% endif %}
-					<div><dt>Trajets faits comme passager</dt><dd>{{ rides_completed }}</dd></div>
-				</dl>
 				<div class="paire">
 					<a class="bouton" href="/profile/credits">Mes crédits</a>
 					<a class="bouton" href="/rides">Mes réservations</a>
