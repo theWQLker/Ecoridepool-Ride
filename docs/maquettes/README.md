@@ -35,7 +35,7 @@ Les autres écrans réutilisent les mêmes composants. La charte suffit à les d
 | Mes trajets d'un conducteur, côté passager | [mobile](ecrans/mes-trajets-conducteur_mobile.png) | 8, 10 |
 | Mes crédits | [mobile](ecrans/mes-credits_mobile.png) | 7 |
 | Publier un trajet | [bureau](ecrans/publier-un-trajet_bureau.png) | 9 |
-| Demandes pour conduire | [bureau](ecrans/demandes-pour-conduire_bureau.png) | 8, 12 |
+| Conducteurs à valider | [bureau](ecrans/conducteurs-a-valider_bureau.png) | 8, 12 |
 | Litiges ouverts | [bureau](ecrans/litiges_bureau.png) | 12 |
 | Avis à relire | [mobile](ecrans/avis-a-relire_mobile.png) | 12 |
 | Utilisateurs | [bureau](ecrans/utilisateurs_bureau.png) | 13 |
@@ -74,7 +74,7 @@ Le prix conseillé vaut la distance divisée par 20, arrondie au-dessus, avec un
 |---|---|
 | Liste | recherche par date et date la plus proche ; filtres prix, durée et note ; affichage des trajets complets |
 | Détail et confirmation | avis sur la page du trajet, écran de confirmation |
-| Litiges, demandes pour conduire | liste et dossier côte à côte |
+| Litiges, conducteurs à valider | liste et dossier côte à côte |
 | Utilisateurs | filtres par rôle et par compte suspendu |
 | Menu et pied de page | page Contact |
 
