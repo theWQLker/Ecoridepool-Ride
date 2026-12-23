@@ -20,7 +20,8 @@
 			{% if groupes|filter(g => grouped_rides[g] ?? null) %}
 				<h2 class="titre-section">{{ titre }}</h2>
 				{% for group in groupes %}
-					{% for ride in grouped_rides[group] ?? [] %}
+					{# Le prochain départ en premier. EN: next departure first. #}
+					{% for ride in (grouped_rides[group] ?? [])|sort((a, b) => a.departure_time <=> b.departure_time) %}
 						{% include 'partials/booking-card.twig' with {ride: ride, group: group} %}
 					{% endfor %}
 				{% endfor %}

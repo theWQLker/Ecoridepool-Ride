@@ -16,6 +16,8 @@
 		{% include 'partials/trip-tabs.twig' with {current: '/driver/dashboard'} %}
 		{% include 'partials/messages.twig' %}
 
+		{# Le prochain départ en premier. EN: next departure first. #}
+		{% set carpools = carpools|sort((a, b) => a.departure_time <=> b.departure_time) %}
 		{% set sections = {
 			'En cours': carpools|filter(c => c.status == 'in progress'),
 			'À venir': carpools|filter(c => c.status == 'upcoming')
