@@ -15,35 +15,36 @@ pouvait pas devenir conducteur : il fallait deux comptes, donc deux soldes.
 | `employee`, `admin` | ne voyagent pas |
 
 - Un conducteur ne réserve jamais son propre trajet.
-- Un passager devient conducteur depuis son profil, avec son permis et un premier
-  véhicule. Ses crédits, ses réservations et son historique ne changent pas. Il ne
-  reçoit pas de nouveaux crédits.
-- Aucune table ne change. **Rien à faire sur la base en ligne** : ni migration, ni
-  script.
+- Un passager demande à conduire depuis son profil, avec son permis et un premier
+  véhicule. Il devient conducteur quand un employé accepte. Ses crédits, ses
+  réservations et son historique ne changent pas. Il ne reçoit pas de nouveaux
+  crédits.
+- Un conducteur réserve sans demander d'accord.
 
-## 3. Trajet d'une requête : devenir conducteur
+**Ce qui a changé depuis.** Au début, le passager devenait conducteur tout de suite.
+Depuis le 23 décembre 2026, un employé vérifie d'abord la demande. Le détail est
+dans [validation-conducteur.md](validation-conducteur.md). Cette fiche garde ce qui
+reste vrai : un seul rôle `driver`, et la réservation par un conducteur.
 
-1. `POST /profile/become-driver`. Le jeton CSRF est vérifié, puis `RoleMiddleware`
+## 3. Trajet d'une requête : un conducteur réserve
+
+1. `POST /carpools/{id}/join`. Le jeton CSRF est vérifié, puis `RoleMiddleware`
    relit le rôle et la suspension en base.
-2. `ProfileController::becomeDriver` prend le numéro du compte dans la session.
-3. `AccountService::becomeDriver` vérifie la forme du permis, puis ouvre une
-   transaction.
-4. `User::promoteToDriver` change le rôle, seulement si le compte est encore
-   passager.
-5. `VehicleService::add` vérifie et ajoute le véhicule. S'il refuse (plaque déjà
-   prise, année fausse), le changement de rôle est annulé aussi.
-6. La session prend le nouveau rôle, pour le menu. Retour au profil avec un message.
+2. `CarpoolController::joinCarpool` accepte les rôles qui voyagent : `user` et
+   `driver`.
+3. `CarpoolService::book` verrouille le trajet et les comptes, refuse son propre
+   trajet, puis débite.
 
-Réserver suit le même chemin qu'avant : `CarpoolController::joinCarpool` accepte les
-rôles qui voyagent, `CarpoolService::book` refuse son propre trajet.
+Le passage de passager à conducteur est décrit dans
+[validation-conducteur.md](validation-conducteur.md).
 
 ## 4. Les décisions
 
 - **Garder `driver` au lieu d'ajouter un rôle « les deux ».** Tout conducteur peut
   réserver, donc un troisième rôle n'apporterait rien. Il faudrait aussi modifier la
   table et chaque contrôle d'accès.
-- **La condition est dans l'`UPDATE`.** `WHERE id = ? AND role = 'user'` : si trois
-  demandes arrivent ensemble, une seule change la ligne.
+- **La condition est dans l'`UPDATE`.** `WHERE id = ? AND role = 'user'` : un compte
+  qui n'est plus passager ne devient pas conducteur.
 - **Deux listes, deux onglets.** « Je conduis » et « Je suis passager » : les actions
   ne sont pas les mêmes.
 - **L'ordre des verrous ne change pas** : trajet, réservation, puis comptes par
@@ -60,6 +61,9 @@ rôles qui voyagent, `CarpoolService::book` refuse son propre trajet.
   maintenant refusé comme un champ vide.
 
 ## 6. Jeu d'essai
+
+Essais du 22 décembre 2026, avec l'ancien passage direct de passager à conducteur.
+La réservation par un conducteur a été essayée de nouveau avec la validation.
 
 Vraies requêtes HTTP, sur MySQL 8.0 et TiDB v8.5.3 en local, règles `CHECK` actives.
 Les résultats sont les mêmes sur les deux bases.
@@ -99,7 +103,6 @@ elle est dans « Mes trajets », onglet « Je suis passager ».
 ## 7. Limites
 
 - Le numéro de permis a une forme vérifiée, mais personne ne contrôle qu'il existe.
-- L'inscription directe comme conducteur ne demande pas le permis.
 - Rien n'empêche de réserver un trajet à la même heure que celui qu'on conduit.
 - Pas de retour de conducteur à passager depuis le profil.
 - Ces essais n'ont pas été faits sur la base en ligne, et ne sont pas encore
