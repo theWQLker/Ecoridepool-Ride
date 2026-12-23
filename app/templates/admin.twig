@@ -17,6 +17,9 @@
 			{# Résultat de la dernière action (suspension, création de compte). #}
 			<div class="mb-6 p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</div>
 		{% endif %}
+		{% if error %}
+			<div class="mb-6 p-3 rounded bg-red-100 text-red-800 text-center text-sm" role="alert">{{ error }}</div>
+		{% endif %}
 
 		<!-- Navigation Buttons -->
 		<div
@@ -141,16 +144,17 @@
 			{# Le rôle n'est pas un champ : le serveur crée toujours un employé. #}
 			<form method="POST" action="/admin/employees" class="grid gap-3 sm:grid-cols-2">{% include 'partials/csrf.twig' %}
 				<label class="text-sm">Nom
-					<input type="text" name="name" required class="w-full border rounded px-2 py-1 mt-1">
+					<input type="text" name="name" required minlength="{{ constant('App\\Services\\AccountRules::MIN_NAME_LENGTH') }}" maxlength="{{ constant('App\\Services\\AccountRules::MAX_NAME_LENGTH') }}" class="w-full border rounded px-2 py-1 mt-1">
 				</label>
 				<label class="text-sm">Email
-					<input type="email" name="email" required class="w-full border rounded px-2 py-1 mt-1">
+					<input type="email" name="email" required maxlength="{{ constant('App\\Services\\AccountRules::MAX_EMAIL_LENGTH') }}" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Une adresse complète, par exemple jean@exemple.fr" class="w-full border rounded px-2 py-1 mt-1">
 				</label>
-				<label class="text-sm">Mot de passe (8 caractères minimum)
-					<input type="password" name="password" required minlength="8" autocomplete="new-password" class="w-full border rounded px-2 py-1 mt-1">
+				<label class="text-sm">Mot de passe
+					<input type="password" name="password" required pattern="{{ constant('App\\Services\\AccountRules::PASSWORD_PATTERN') }}" title="{{ constant('App\\Services\\AccountRules::PASSWORD_HELP') }}" aria-describedby="password_help" autocomplete="new-password" class="w-full border rounded px-2 py-1 mt-1">
+						<span id="password_help" class="text-xs text-gray-600">{{ constant('App\\Services\\AccountRules::PASSWORD_HELP') }}</span>
 				</label>
 				<label class="text-sm">Téléphone (facultatif)
-					<input type="tel" name="phone_number" class="w-full border rounded px-2 py-1 mt-1">
+					<input type="tel" name="phone_number" maxlength="{{ constant('App\\Services\\AccountRules::MAX_PHONE_LENGTH') }}" pattern="{{ constant('App\\Services\\AccountRules::PHONE_PATTERN') }}" title="De 6 à 15 chiffres, par exemple +33 6 12 34 56 78" class="w-full border rounded px-2 py-1 mt-1">
 				</label>
 				<button type="submit" class="sm:col-span-2 bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded text-sm">Créer le compte employé</button>
 			</form>

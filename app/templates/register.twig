@@ -16,19 +16,23 @@
 			{# Nom complet / Full name #}
 			<label class="block">
 				<span class="text-gray-700">Nom Complet / Full Name</span>
-				<input id="name" name="name" type="text" required minlength="2" maxlength="60" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring" placeholder="Jean Dupont">
+				<input id="name" name="name" type="text" required minlength="{{ constant('App\\Services\\AccountRules::MIN_NAME_LENGTH') }}" maxlength="{{ constant('App\\Services\\AccountRules::MAX_NAME_LENGTH') }}" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring" placeholder="Jean Dupont">
 			</label>
 
-			{# Email #}
+			{# Le pattern demande seulement un point dans le domaine, comme le serveur.
+			   L'ancien n'était plus lu par les navigateurs récents (tiret non échappé)
+			   et refusait les majuscules. #}
 			<label class="block">
 				<span class="text-gray-700">Email</span>
-				<input id="email" name="email" type="email" required maxlength="190" pattern="^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$" autocomplete="email" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring" placeholder="jean@example.com">
+				<input id="email" name="email" type="email" required maxlength="{{ constant('App\\Services\\AccountRules::MAX_EMAIL_LENGTH') }}" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Une adresse complète, par exemple jean@exemple.fr" autocomplete="email" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring" placeholder="jean@example.com">
 			</label>
 
-			{# Mot de passe / Password (8+ carac., majuscule, minuscule, chiffre, symbole) #}
+			{# Mot de passe / Password. Pas de maxlength : le navigateur couperait un mot
+			   de passe collé trop long sans rien dire. Le serveur le refuse. #}
 			<label class="block">
 				<span class="text-gray-700">Mot de Passe / Password</span>
-				<input id="password" name="password" type="password" required minlength="8" maxlength="72" pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$" title="Au moins 8 caractères, avec majuscule, minuscule, chiffre et symbole." autocomplete="new-password" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
+				<input id="password" name="password" type="password" required pattern="{{ constant('App\\Services\\AccountRules::PASSWORD_PATTERN') }}" title="{{ constant('App\\Services\\AccountRules::PASSWORD_HELP') }}" aria-describedby="password_help" autocomplete="new-password" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
+				<span id="password_help" class="text-sm text-gray-600">{{ constant('App\\Services\\AccountRules::PASSWORD_HELP') }}</span>
 			</label>
 
 			{# Confirmation mot de passe / Password confirmation #}
@@ -40,7 +44,7 @@
 			{# Téléphone / Phone #}
 			<label class="block">
 				<span class="text-gray-700">Numéro de Téléphone / Phone Number</span>
-				<input id="phone_number" name="phone_number" type="tel" required maxlength="20" inputmode="tel" pattern="^\+?[0-9\s\-]{6,20}$" title="Ex. +33612345678" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
+				<input id="phone_number" name="phone_number" type="tel" required maxlength="{{ constant('App\\Services\\AccountRules::MAX_PHONE_LENGTH') }}" inputmode="tel" pattern="{{ constant('App\\Services\\AccountRules::PHONE_PATTERN') }}" title="De 6 à 15 chiffres, par exemple +33 6 12 34 56 78" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
 			</label>
 
 			{# Choix du rôle – user ou driver / Role selection – user or driver #}
@@ -125,7 +129,10 @@ vehBlock.querySelectorAll('input, select').forEach(field => field.required = dri
 roleSel.addEventListener('change', showDriverFields);
 showDriverFields();
 
-confirm.addEventListener('input', () => confirm.setCustomValidity(pwd.value === confirm.value ? '' : 'Passwords do not match'));
+// Sur les deux champs : corriger le premier après le second compte aussi.
+const comparePasswords = () => confirm.setCustomValidity(pwd.value === confirm.value ? '' : 'Les deux mots de passe sont différents.');
+pwd.addEventListener('input', comparePasswords);
+confirm.addEventListener('input', comparePasswords);
 });
 	</script>
 

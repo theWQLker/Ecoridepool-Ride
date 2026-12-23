@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Services\AccountRules;
 use App\Services\AccountService;
 use App\Services\Refusal;
 use App\Services\VehicleService;
@@ -34,45 +35,25 @@ class DriverController
      */
     public function registerDriver(Request $request, Response $response): Response
     {
-        $data = json_decode($request->getBody()->getContents(), true) ?? [];
-
-        // Champs utilisateur requis / Required user fields
-        if (empty($data['email']) || empty($data['password']) || empty($data['name']) || empty($data['phone_number'])) {
-            return $this->jsonResponse($response, ['error' => 'Champs obligatoires manquants / Missing required fields'], 400);
-        }
-
-        // Champs du véhicule requis / Required vehicle fields
-        if (empty($data['make']) || empty($data['model']) || empty($data['year']) || empty($data['plate']) || empty($data['seats'])) {
-            return $this->jsonResponse($response, ['error' => 'Détails du véhicule manquants / Missing vehicle details'], 400);
-        }
+        $data = json_decode((string) $request->getBody(), true);
+        $data = is_array($data) ? $data : [];
 
         try {
-            (new AccountService($this->db))->register([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => password_hash($data['password'], PASSWORD_BCRYPT),
+            (new AccountService($this->db))->register(AccountRules::check($data) + [
                 'role' => 'driver',
-                'phone_number' => $data['phone_number'],
-                // Contrôlé par AccountService::register.
+                // Contrôlé par AccountService::register, comme le véhicule. Cette
+                // route ne demande pas l'énergie : inconnue, donc sans bonus.
                 'driver_commitment' => $data['driver_commitment'] ?? null
-            ], [
-                'make' => $data['make'],
-                'model' => $data['model'],
-                'year' => $data['year'],
-                'plate' => $data['plate'],
-                'seats' => $data['seats'],
-                // Cette route ne demande pas l'énergie : inconnue, donc sans bonus.
-                'energy_type' => $data['energy_type'] ?? null
-            ]);
+            ], $data);
 
             return $this->jsonResponse($response, ['message' => 'Conducteur enregistré avec succès / Driver registered successfully'], 201);
         } catch (Refusal $refusal) {
             return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
         } catch (PDOException $e) {
-            // Un texte plus long que sa colonne, par exemple. Le détail SQL reste
-            // dans le journal.
+            // La saisie est déjà contrôlée : c'est la base qui a un problème. Le
+            // détail SQL reste dans le journal.
             error_log('registerDriver : ' . $e->getMessage());
-            return $this->jsonResponse($response, ['error' => 'Inscription impossible : vérifiez les informations.'], 400);
+            return $this->jsonResponse($response, ['error' => 'Inscription impossible pour le moment. Réessayez plus tard.'], 500);
         }
     }
 

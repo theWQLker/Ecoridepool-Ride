@@ -7,6 +7,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Models\Carpool;
 use App\Models\CreditMovement;
+use App\Services\AccountRules;
 use App\Services\AccountService;
 use App\Services\Refusal;
 use PDO;
@@ -37,6 +38,15 @@ class AdminController
             return $this->jsonResponse($response, ['error' => 'Non autorisé / Unauthorized'], 403);
         }
 
+        return $this->renderDashboard($response);
+    }
+
+    /**
+     * La page de l'admin. $error : une demande refusée, affichée en rouge.
+     * EN: renders the admin page, with an optional refusal message.
+     */
+    private function renderDashboard(Response $response, ?string $error = null): Response
+    {
         // Fetch all users
         $stmt = $this->db->query("
         SELECT id, name, email, role, phone_number, 
@@ -67,6 +77,7 @@ class AdminController
         // Render the admin dashboard with all required data
         return $this->view->render($response, 'admin.twig', [
             'flash' => $flash,
+            'error' => $error,
             'users' => $users,
             'rides' => $rideRequests,
             'totals' => (new CreditMovement($this->db))->platformTotals()
@@ -204,8 +215,8 @@ class AdminController
      *
      * Le rôle est fixé ici, côté serveur, et jamais lu dans le formulaire :
      * cette route ne peut créer qu'un employé, même si on modifie la requête.
-     * Même service que l'inscription, mais sans crédits : un employé ne voyage
-     * pas.
+     * Mêmes règles et même service que l'inscription, mais sans crédits : un
+     * employé ne voyage pas.
      *
      * EN: creates an employee account. The role is set server-side, never
      * taken from the form, so this route can only ever create an employee.
@@ -214,36 +225,21 @@ class AdminController
     {
         // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
         $data = (array) $request->getParsedBody();
-        $name = trim((string) ($data['name'] ?? ''));
-        $email = trim((string) ($data['email'] ?? ''));
-        $password = (string) ($data['password'] ?? '');
-        $phone = trim((string) ($data['phone_number'] ?? ''));
-
-        // Contrôles minimaux pour ne pas créer un compte inutilisable ; la
-        // validation complète des entrées est l'objet d'une autre tranche.
-        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
-            $_SESSION['flash_admin'] = 'Compte employé non créé : nom, email valide et mot de passe de 8 caractères minimum requis.';
-            return $response->withHeader('Location', '/admin')->withStatus(302);
-        }
 
         try {
-            (new AccountService($this->db))->register([
-                'name' => $name,
-                'email' => $email,
-                // Haché avant d'entrer en base, comme à l'inscription.
-                'password' => password_hash($password, PASSWORD_BCRYPT),
-                'role' => 'employee',
-                'phone_number' => $phone !== '' ? $phone : null,
-            ]);
-            $_SESSION['flash_admin'] = 'Compte employé créé pour ' . $email . '.';
-        } catch (Refusal) {
-            // Sans véhicule, le seul refus possible est l'email.
-            $_SESSION['flash_admin'] = 'Compte employé non créé : cet email est déjà utilisé.';
+            $account = AccountRules::check($data, phoneRequired: false);
+            (new AccountService($this->db))->register($account + ['role' => 'employee']);
+        } catch (Refusal $refusal) {
+            return $this->renderDashboard($response, 'Compte employé non créé. ' . $refusal->getMessage())
+                ->withStatus($refusal->getCode());
         } catch (PDOException $e) {
             // Le détail SQL reste dans le journal, jamais à l'écran.
             error_log('createEmployee : ' . $e->getMessage());
-            $_SESSION['flash_admin'] = 'Compte employé non créé : erreur de base de données.';
+            return $this->renderDashboard($response, 'Compte employé non créé : erreur de base de données.')
+                ->withStatus(500);
         }
+
+        $_SESSION['flash_admin'] = 'Compte employé créé pour ' . $account['email'] . '.';
 
         return $response->withHeader('Location', '/admin')->withStatus(302);
     }

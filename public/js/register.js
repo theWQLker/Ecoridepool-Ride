@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded", function () {
       name: document.getElementById("name").value,
       email: document.getElementById("email").value,
       password: document.getElementById("password").value,
+      password_confirm: form.elements.password_confirm.value,
       phone_number: document.getElementById("phone_number").value,
       role: role,
     };
@@ -38,13 +39,6 @@ document.addEventListener("DOMContentLoaded", function () {
         body: JSON.stringify(payload),
       });
 
-      // Log status & headers
-      console.log(
-        `%cResponse: ${response.status} ${response.statusText}`,
-        "color: blue;"
-      );
-      response.headers.forEach((v, k) => console.log(`Header: ${k}: ${v}`));
-
       // Try to parse JSON, else fall back to text
       let data, raw;
       try {
@@ -55,24 +49,19 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       if (response.ok) {
-        console.log("%cRegistration succeeded:", "color: green;", data || raw);
-        alert("Registration successful!\nYou may now log in.");
+        alert("Compte créé. Vous pouvez vous connecter.");
         // La page d'origine suit (?redirect=…) ; login.js la vérifie.
         const retour = new URLSearchParams(window.location.search).get("redirect");
         window.location.href = retour
           ? "/login?redirect=" + encodeURIComponent(retour)
           : "/login";
       } else {
-        // Build a user-friendly error
-        const errMsg = data?.error || raw || `HTTP ${response.status}`;
-        console.error("Registration failed:", errMsg);
-        alert(
-          `Registration failed\nStatus: ${response.status}\nDetails: ${errMsg}`
-        );
+        // Le serveur explique son refus en français : on montre sa phrase.
+        alert(data?.error || raw || `Inscription refusée (${response.status}).`);
       }
     } catch (networkError) {
       console.error("Network or JS error during registration:", networkError);
-      alert("Network error. Please check your connection and try again.");
+      alert("Le serveur ne répond pas. Vérifiez votre connexion et réessayez.");
     }
   });
 });
