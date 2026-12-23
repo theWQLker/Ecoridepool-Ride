@@ -1,0 +1,10 @@
+{# D'un lieu à l'autre, comme sur un plan de métro : rond vide au départ, rond plein à
+   l'arrivée. Sur une ligne si les deux noms tiennent, sinon l'un sous l'autre. La classe
+   donne la longueur des noms, et le CSS la compare à la place disponible : pas de
+   JavaScript, donc rien ne bouge au chargement.
+   Un lecteur d'écran lit « Lyon vers Paris ». Dans une phrase, on écrit « Lyon – Paris ».
+   EN: one line when both names fit, stacked otherwise. The class carries the length of
+   the names and a container query compares it with the available width. #}
+{% set longueur = (depart ~ arrivee)|length %}
+{% set taille = [26, 30, 40, 54]|filter(t => t >= longueur)|first %}
+<span class="trace"><span{% if taille %} class="lettres-{{ taille }}"{% endif %}><span>{{ depart }}</span> <span><span class="masque">vers </span>{{ arrivee }}</span></span></span>

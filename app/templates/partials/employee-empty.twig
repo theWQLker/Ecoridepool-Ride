@@ -1,0 +1,26 @@
+{# Une page de travail vide : elle mène aux autres listes qui contiennent du travail.
+   Les adresses et les nombres sont ceux du menu (espace.twig). Les décisions prises ne
+   sont pas du travail : elles n'ont pas de nom ici, donc pas de lien.
+   EN: empty work page, links to the other lists that still have work. Past decisions
+   are not work, so they have no label here and no link. #}
+{% set noms = {
+	'applications': ['conducteur à valider', 'conducteurs à valider'],
+	'reports': ['litige ouvert', 'litiges ouverts'],
+	'unanswered': ['trajet sans réponse', 'trajets sans réponse'],
+	'reviews': ['avis à relire', 'avis à relire']
+} %}
+{% set restes = liens|filter(l => l.id != page and noms[l.id] is defined and counters[l.id] > 0) %}
+{% embed 'partials/empty-state.twig' with {dessin: 'coche', titre: titre} %}
+	{% block suite %}
+		{% if restes %}
+			<p class="petit sec">Il reste du travail sur {{ restes|length > 1 ? "d'autres pages" : 'une autre page' }} :</p>
+			<div class="restes">
+				{% for lien in restes %}
+					<a class="bouton" href="{{ lien.url }}">{{ counters[lien.id] }} {{ noms[lien.id][counters[lien.id] > 1 ? 1 : 0] }}</a>
+				{% endfor %}
+			</div>
+		{% else %}
+			<p class="petit sec">Tout est à jour : rien n'attend sur les autres pages.</p>
+		{% endif %}
+	{% endblock %}
+{% endembed %}

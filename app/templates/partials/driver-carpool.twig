@@ -1,56 +1,88 @@
 {# Un trajet du conducteur. Les boutons suivent les règles du serveur, qui revérifie tout.
    Chaque action se confirme dans la page, avec <details> : sans JavaScript aussi.
-   EN: one of the driver's trips. Actions are confirmed in the page with <details>. #}
-{% set trajet = carpool.pickup_location ~ ' → ' ~ carpool.dropoff_location %}
+   « passe » : une ligne de la carte des trajets passés, sans action.
+   EN: one of the driver's trips. Actions are confirmed in the page with <details>.
+   "passe" renders a row of the past trips card. #}
+{% set trajet = carpool.pickup_location ~ ' – ' ~ carpool.dropoff_location %}
 {% set reserve = carpool.occupied_seats > 0 %}
-<article class="carte pile" aria-labelledby="trajet-{{ carpool.id }}">
-	<div>
-		<h3 id="trajet-{{ carpool.id }}">{{ trajet }}</h3>
-		<p class="petit sec">{{ carpool.departure_time|jour('court')|capitalize_premiere }} {{ carpool.departure_time|date('Y, H:i') }} · {{ carpool.price_per_seat }} crédits par place</p>
-		<dl class="lignes">
-			<div><dt>{% include 'partials/carpool-status.twig' with {status: carpool.status} only %}</dt><dd>{{ carpool.occupied_seats }} place{{ carpool.occupied_seats > 1 ? 's' }} réservée{{ carpool.occupied_seats > 1 ? 's' }} sur {{ carpool.total_seats }}</dd></div>
-		</dl>
-		{% if carpool.status == 'upcoming' and not reserve %}
-			<p class="petit">Vous pourrez démarrer ce trajet quand un passager l'aura réservé.</p>
-		{% elseif carpool.status == 'upcoming' %}
-			<p class="petit">Un passager a réservé : ce trajet ne se modifie plus.</p>
-		{% elseif carpool.status not in ['in progress'] and carpool.unpaid_bookings > 0 %}
-			<p class="petit"><span class="attente">{{ carpool.unpaid_bookings }} réservation{{ carpool.unpaid_bookings > 1 ? 's' }} pas encore payée{{ carpool.unpaid_bookings > 1 ? 's' }}.</span> Le passager n'a pas encore validé, ou un employé étudie son signalement.</p>
-		{% endif %}
-	</div>
+{# Un trajet jamais réservé reste « à venir » après son heure de départ.
+   EN: a trip nobody booked keeps its "upcoming" status after its departure time. #}
+{% set parti = carpool.departure_time < 'now'|date('Y-m-d H:i:s', 'Europe/Paris') %}
+{% set impayees = carpool.status in ['upcoming', 'in progress'] ? 0 : carpool.unpaid_bookings %}
+{% if carpool.status == 'upcoming' %}
+	{% set etats = [reserve ? ['Prêt à démarrer', 'repere'] : [parti ? 'Sans passager' : 'En attente de passagers', 'neutre']] %}
+{% else %}
+	{% set etats = [[
+		include('partials/carpool-status.twig', {status: carpool.status}, with_context = false),
+		{'in progress': 'repere', 'disputed': 'attente', 'canceled': 'refus'}[carpool.status] ?? 'neutre'
+	]] %}
+{% endif %}
+{% if impayees %}
+	{% set etats = etats|merge([[impayees ~ ' réservation' ~ (impayees > 1 ? 's') ~ ' pas encore payée' ~ (impayees > 1 ? 's'), 'attente']]) %}
+{% endif %}
+<article{% if not (passe ?? false) %} class="carte pile"{% endif %} aria-labelledby="trajet-{{ carpool.id }}">
+	{% embed 'partials/trip-head.twig' with {
+		id: carpool.id,
+		lieux: [carpool.pickup_location, carpool.dropoff_location],
+		date: carpool.departure_time,
+		details: carpool.price_per_seat ~ ' crédits par place',
+		valeur: [
+			carpool.occupied_seats ~ ' place' ~ (carpool.occupied_seats > 1 ? 's'),
+			' réservée' ~ (carpool.occupied_seats > 1 ? 's'),
+			' sur ' ~ carpool.total_seats
+		],
+		etats: etats
+	} %}
+		{% block suite %}
+			{% if carpool.status == 'upcoming' and reserve %}
+				<p class="petit">Un passager a réservé : ce trajet ne se modifie plus.</p>
+			{% elseif carpool.status == 'upcoming' and parti %}
+				<p class="petit">{% include 'partials/carpool-closed.twig' with {status: carpool.status} only %}</p>
+			{% elseif carpool.status == 'upcoming' %}
+				<p class="petit">Vous pourrez démarrer ce trajet quand un passager l'aura réservé.</p>
+			{% elseif impayees %}
+				<p class="petit">Le passager n'a pas encore validé, ou un employé étudie son signalement.</p>
+			{% endif %}
+			{% if passe ?? false %}
+				<a class="bouton" href="/carpools/{{ carpool.id }}"><span>Voir<span class="long"> le détail</span></span><span class="masque"> du trajet {{ trajet }}</span></a>
+			{% endif %}
+		{% endblock %}
+	{% endembed %}
 
-	<div class="paire">
-		{% if carpool.status == 'in progress' %}
-			<details class="repli">
-				<summary class="bouton principal">Arrivée à destination</summary>
-				<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/complete">
-					{% include 'partials/csrf.twig' %}
-					<p>Êtes-vous arrivé ? Le trajet {{ trajet }} sera clos. Vous serez payé quand vos passagers l'auront validé.</p>
-					<button type="submit" class="bouton principal">Oui, je suis arrivé</button>
-				</form>
-			</details>
-		{% elseif carpool.status == 'upcoming' %}
-			{% if reserve %}
+	{% if not (passe ?? false) %}
+		<div class="paire">
+			{% if carpool.status == 'in progress' %}
 				<details class="repli">
-					<summary class="bouton principal">Démarrer le trajet</summary>
-					<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/start">
+					<summary class="bouton">Arrivée à destination</summary>
+					<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/complete">
 						{% include 'partials/csrf.twig' %}
-						<p>Démarrer {{ trajet }} ? Ni vous ni vos passagers ne pourrez plus annuler.</p>
-						<button type="submit" class="bouton principal">Oui, démarrer le trajet</button>
+						<p>Êtes-vous arrivé ? Le trajet {{ trajet }} sera clos. Vous serez payé quand vos passagers l'auront validé.</p>
+						<button type="submit" class="bouton principal">Oui, je suis arrivé</button>
 					</form>
 				</details>
-			{% else %}
-				<a class="bouton" href="/driver/carpools/{{ carpool.id }}/edit">Modifier<span class="masque"> le trajet {{ trajet }}</span></a>
+			{% elseif carpool.status == 'upcoming' %}
+				{% if reserve %}
+					<details class="repli">
+						<summary class="bouton"><span>Démarrer<span class="long"> le trajet</span></span></summary>
+						<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/start">
+							{% include 'partials/csrf.twig' %}
+							<p>Démarrer le trajet {{ trajet }} ? Ni vous ni vos passagers ne pourrez plus annuler.</p>
+							<button type="submit" class="bouton principal">Oui, démarrer le trajet</button>
+						</form>
+					</details>
+				{% else %}
+					<a class="bouton" href="/driver/carpools/{{ carpool.id }}/edit">Modifier<span class="masque"> le trajet {{ trajet }}</span></a>
+				{% endif %}
+				<details class="repli">
+					<summary class="bouton"><span>Annuler<span class="long"> le trajet</span></span></summary>
+					<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/cancel">
+						{% include 'partials/csrf.twig' %}
+						<p>Annuler le trajet {{ trajet }} ? {{ reserve ? 'Chaque passager sera remboursé en entier.' : "Personne n'a réservé, aucun crédit ne bouge." }} Un trajet annulé ne peut pas être rouvert.</p>
+						<button type="submit" class="bouton danger">Oui, annuler ce trajet</button>
+					</form>
+				</details>
 			{% endif %}
-			<details class="repli">
-				<summary class="bouton">Annuler le trajet</summary>
-				<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/cancel">
-					{% include 'partials/csrf.twig' %}
-					<p>Annuler {{ trajet }} ? {{ reserve ? 'Chaque passager sera remboursé en entier.' : "Personne n'a réservé, aucun crédit ne bouge." }} Un trajet annulé ne peut pas être rouvert.</p>
-					<button type="submit" class="bouton danger">Oui, annuler ce trajet</button>
-				</form>
-			</details>
-		{% endif %}
-		<a class="bouton" href="/carpools/{{ carpool.id }}">Voir le détail<span class="masque"> du trajet {{ trajet }}</span></a>
-	</div>
+			<a class="bouton" href="/carpools/{{ carpool.id }}"><span>Voir<span class="long"> le détail</span></span><span class="masque"> du trajet {{ trajet }}</span></a>
+		</div>
+	{% endif %}
 </article>

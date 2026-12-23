@@ -1,7 +1,7 @@
 {% extends "layout.twig" %}
 {% set rubrique = 'covoiturages' %}
 
-{% set trajet = carpool.pickup_location ~ ' → ' ~ carpool.dropoff_location %}
+{% set trajet = carpool.pickup_location ~ ' – ' ~ carpool.dropoff_location %}
 {% set libres = max(carpool.total_seats - carpool.occupied_seats, 0) %}
 {% set total = seats * carpool.price_per_seat %}
 {% set ici = '/carpools/' ~ carpool.id ~ (criteria ? '?' ~ criteria|url_encode) %}

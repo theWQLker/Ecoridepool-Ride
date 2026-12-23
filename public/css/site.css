@@ -15,6 +15,15 @@
   --trait-champ: #4b5563;  /* bordure de champ : 3:1 au minimum */
   --actif: #eceae7;
   --barre: #d6d5d1;        /* barres des graphiques, avec leur valeur écrite */
+  /* Repère : une information (date à venir, confirmé, solde), jamais un bouton.
+     Les teintes sont des fonds, avec un texte foncé de la même famille.
+     EN: "repere" marks information, never a button. Tints are backgrounds only. */
+  --repere: #1e4e79;
+  --repere-teinte: #e4edf5;
+  --repere-clair: #dbe7f2; /* texte secondaire sur fond repère */
+  --attente-teinte: #fdf0dd;
+  --attente-fonce: #8a3c06;
+  --refus-teinte: #fdecec;
   --police: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -119,6 +128,42 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .repli > div, .repli > form { margin-top: 12px; padding: 14px; background: var(--fond); border-radius: 8px; }
 .paire .repli > summary { width: 100%; }
 
+/* Départ et arrivée d'un trajet : rond vide, trait, rond plein. Des bordures, pour rester
+   visibles en contraste élevé. L'un sous l'autre par défaut.
+   EN: route drawn with borders, so that it survives high contrast mode. Stacked first. */
+.trace { display: block; container-type: inline-size; text-align: left; }
+.trace > span { display: grid; gap: 3px; padding-left: 21px; }
+.trace > span > span { position: relative; overflow-wrap: anywhere; }
+.trace > span > span::before { content: ""; position: absolute; left: -21px; top: calc(0.65em - 5px); width: 11px; height: 11px; border: 2.5px solid var(--repere); border-radius: 50%; }
+.trace > span > span:last-child::before { width: 0; height: 0; margin: -0.5px; border-width: 6px; }
+.trace > span > span:first-child::after { content: ""; position: absolute; left: -16.5px; top: calc(0.65em + 6px); bottom: calc(2px - 0.65em); border: solid var(--repere); border-width: 0 0 0 2px; }
+/* Sur une ligne quand les deux noms tiennent : chaque seuil est la largeur qu'il faut pour
+   ce nombre de lettres, trait compris. EN: on one line when that many letters fit. */
+@container (min-width: 16.5em) {
+  .trace > .lettres-26 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-26 > span::before { left: -20px; }
+  .trace > .lettres-26 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-26 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
+@container (min-width: 19em) {
+  .trace > .lettres-30 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-30 > span::before { left: -20px; }
+  .trace > .lettres-30 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-30 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
+@container (min-width: 24em) {
+  .trace > .lettres-40 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-40 > span::before { left: -20px; }
+  .trace > .lettres-40 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-40 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
+@container (min-width: 31em) {
+  .trace > .lettres-54 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-54 > span::before { left: -20px; }
+  .trace > .lettres-54 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-54 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
+
 /* ── Accueil ───────────────────────────────────────────────────────────── */
 .accueil { display: flex; flex-direction: column; background: var(--blanc); }
 .accueil > .message { margin: 16px 56px 0; }
@@ -170,6 +215,35 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .vide h1 { margin-bottom: 8px; }
 .vide .bouton { margin: 20px 8px 0 0; }
 
+/* ── Mes trajets, listes vides, solde ──────────────────────────────────── */
+.ton-repere { background: var(--repere-teinte); color: var(--repere); }
+.ton-attente { background: var(--attente-teinte); color: var(--attente-fonce); }
+.ton-refus { background: var(--refus-teinte); color: var(--refus); }
+.ton-neutre { background: var(--actif); color: var(--texte); }
+.titre-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; }
+.voyage { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: start; gap: 6px 20px; }
+.carte > .voyage h3 { font-size: 1.1875rem; line-height: 1.35; }
+.jour { grid-row: span 2; display: flex; flex-direction: column; align-items: center; padding: 10px 0; border-radius: 10px; font-size: 0.75rem; line-height: 1.3; }
+.jour b { font-size: 1.75rem; line-height: 1.1; }
+.jour-passe { grid-row: span 2; padding-top: 2px; font-size: 0.8125rem; color: var(--secondaire); }
+.valeur { font-weight: 600; }
+.suite-voyage { grid-column: 2 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.etats { display: flex; flex-wrap: wrap; gap: 6px; }
+.etat { padding: 3px 10px; border-radius: 12px; font-size: 0.8125rem; font-weight: 600; }
+.passes { padding: 4px 20px; }
+.passes > li { padding: 14px 0; border-bottom: 1px solid var(--trait-fin); }
+.passes > li:last-child { border-bottom: 0; }
+.rien { display: flex; align-items: flex-start; gap: 18px; padding: 26px 24px; }
+.rond { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; }
+.restes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.compte { background: var(--repere); border-color: var(--repere); color: var(--blanc); }
+.compte .sec { color: var(--repere-clair); }
+.compte .avatar { background: var(--blanc); color: var(--repere); }
+.compte .bouton { border-color: var(--blanc); }
+/* Le contour foncé habituel ne se verrait pas sur ce fond. EN: white focus ring here. */
+.compte :focus-visible { outline-color: var(--blanc); }
+.compte-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 16px; }
+
 /* ── Détail d'un trajet ────────────────────────────────────────────────── */
 .detail { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "tete tete" "trajet reserver" "infos reserver"; grid-template-rows: auto auto 1fr; gap: 16px 32px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px 40px 40px; align-content: start; }
 .detail .tete { grid-area: tete; }
@@ -197,10 +271,10 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 
 /* ── Confirmation ──────────────────────────────────────────────────────── */
 .centre { width: 100%; max-width: 560px; margin: 0 auto; padding: 40px 20px 48px; }
-.coche { width: 48px; height: 48px; margin-bottom: 16px; border-radius: 50%; background: var(--texte); display: flex; align-items: center; justify-content: center; }
-.centre .date { margin-top: 6px; font-size: 2.375rem; line-height: 1.12; letter-spacing: -1px; }
-.centre .route { margin-top: 8px; font-size: 1.1875rem; }
-.centre .carte { margin-top: 22px; padding: 4px 16px; }
+.confirme { display: flex; align-items: center; gap: 12px; }
+.coche { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--texte); display: flex; align-items: center; justify-content: center; }
+.centre .route { margin-top: 18px; font-size: 1.125rem; font-weight: 600; }
+.centre .carte { margin-top: 16px; padding: 4px 16px; }
 .centre > .bouton { margin-top: 24px; }
 
 /* ── Mes crédits ───────────────────────────────────────────────────────── */
@@ -254,6 +328,9 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .site thead th { height: 40px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--secondaire); border-bottom-color: var(--trait); overflow-wrap: normal; }
 .site tbody th { font-weight: 400; }
 .site tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
+/* Espace employé : tracé toujours vertical, pour lire une colonne de haut en bas.
+   EN: staff pages always stack the route, so that a column reads top to bottom. */
+.travail .trace { container-type: normal; }
 .site tr.choisie { background: var(--fond); }
 .site tr.choisie th { font-weight: 600; box-shadow: inset 3px 0 var(--texte); }
 .site tfoot th, .site tfoot td { font-weight: 600; border-bottom: 0; }
@@ -353,6 +430,41 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .vide { padding: 24px 18px; }
   .vide .bouton { width: 100%; }
   .etroit { padding: 16px 16px 24px; gap: 12px; }
+  /* Un trajet tient en trois rangées : date et lieux, statut à gauche et valeur à droite,
+     boutons côte à côte. Les mots cachés restent lus par un lecteur d'écran.
+     EN: compact trip card on a phone. Hidden words are still read aloud. */
+  .long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .question { display: none; }
+  .carte:has(> .voyage) { gap: 10px; padding: 12px; }
+  .voyage { grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+  .voyage > div:not(.suite-voyage) { grid-column: 2 / -1; }
+  .carte > .voyage h3 { font-size: 1rem; line-height: 1.3; }
+  .suite-voyage { display: contents; }
+  .suite-voyage > * { grid-column: 1 / -1; }
+  .voyage .etats { grid-area: 2 / 2; }
+  .voyage .valeur { grid-area: 2 / 3; font-size: 0.875rem; text-align: right; }
+  .jour, .jour-passe { grid-area: 1 / 1 / span 2; align-self: start; }
+  .jour { padding: 6px 0; }
+  .jour b { font-size: 1.375rem; }
+  .etat { padding: 2px 8px; font-size: 0.75rem; }
+  /* Trajet passé : la valeur monte à droite des lieux, le bouton prend sa place. */
+  .passes { padding: 2px 12px; }
+  .passes > li { padding: 10px 0; }
+  .passes .voyage > div:not(.suite-voyage) { grid-column: 2; }
+  .passes .voyage .valeur { grid-area: 1 / 3; align-self: start; }
+  .passes .suite-voyage > p:not(.etats) { grid-column: 2 / -1; }
+  .passes h3 { font-size: 0.9375rem; line-height: 1.3; }
+  .passes .suite-voyage > .bouton { grid-area: 2 / 2 / auto / 4; justify-self: end; }
+  .passes .voyage:has(.bouton) .etats { grid-area: 2 / 2 / auto / 4; padding-right: 112px; }
+  .voyage + .paire, .compte .paire { gap: 8px; }
+  /* 18px : les marges d'un bouton, pour des largeurs égales. EN: equal widths. */
+  .voyage + .paire > *, .compte .paire > * { flex: 1 1 18px; min-width: 0; }
+  .voyage + .paire > .repli[open] { flex-basis: 100%; }
+  .voyage .bouton, .voyage + .paire > .bouton, .voyage + .paire > .repli > .bouton, .compte .bouton { padding: 6px 8px; font-size: 0.8125rem; gap: 5px; }
+  .compte { gap: 12px; padding: 14px; }
+  .compte-tete { flex-wrap: nowrap; align-items: flex-start; }
+  .compte-tete > div:last-child:not(:first-child) { flex: none; text-align: right; }
+  .compte .gros { font-size: 1.5rem; letter-spacing: -0.5px; }
   .publier { padding: 16px 16px 24px; gap: 12px; }
   .chiffres { gap: 10px; }
   .chiffres .carte { padding: 14px; }
@@ -391,6 +503,11 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 }
 
 @media (max-width: 360px) {
+  .compte-tete { flex-wrap: wrap; }
+  .compte-tete > div:last-child:not(:first-child) { text-align: left; }
+  .voyage + .paire { gap: 6px; }
+  .voyage + .paire > .bouton, .voyage + .paire > .repli > .bouton { padding: 6px 3px; gap: 3px; }
+  .voyage + .paire span { overflow-wrap: normal; }
   .chiffres, .champs { grid-template-columns: minmax(0, 1fr); }
   .groupe .cellule { padding: 8px 10px 4px; }
   .recherche .cellule { padding: 8px 10px 4px; }

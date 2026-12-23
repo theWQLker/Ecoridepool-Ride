@@ -95,7 +95,53 @@ L'un d'eux ne voyait rien au départ, je l'ai renforcé.
   page. La maquette alignait la photo sur le formulaire.
 - **Date** : le champ du navigateur, dont le format suit la langue du téléphone.
 
-## 6. Limites
+## 6. Ajout de couleur
+
+**Le problème.** « Mes trajets » et « Mon compte » étaient trop blanches. Tous les trajets se
+ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
+
+**Le choix.** Une couleur de plus dans la [charte](../maquettes/charte-graphique.pdf), le bleu
+« Repère » `#1e4e79`. Il montre une information, jamais un bouton. Le vert garde son seul sens :
+« tapez ici ». L'attente et le refus gardent leurs couleurs, avec une teinte claire en fond.
+
+| Texte | Fond | Contraste | Où |
+|---|---|---|---|
+| `#1e4e79` | `#e4edf5` | 7,32:1 | date à venir, réservation confirmée |
+| `#8a3c06` | `#fdf0dd` | 6,85:1 | réponse attendue, problème signalé |
+| `#b91c1c` | `#fdecec` | 5,66:1 | annulé |
+| `#1f2937` | `#eceae7` | 12,23:1 | terminé, remboursé |
+| `#ffffff` | `#1e4e79` | 8,67:1 | solde |
+| `#dbe7f2` | `#1e4e79` | 6,91:1 | texte secondaire du bloc du solde |
+
+- **La date et le statut** viennent d'une seule vue, `partials/trip-head.twig`, partagée avec le
+  conducteur. Le statut est écrit en mots. Un lecteur d'écran lit la date entière, avec l'année.
+- **L'année** s'affiche si elle n'est pas l'année en cours, et sur tous les trajets passés.
+- **Les trajets passés** sont dans une seule carte, le plus récent en premier. Les avis, les
+  signalements et les décisions y sont toujours.
+- **Le solde** ressort dans « Mon compte », pour les comptes qui ont des crédits. Un employé ou un
+  admin garde un bloc blanc, sans solde.
+
+- **Sur téléphone**, les cartes sont plus basses : la date à gauche, le statut à gauche et le prix
+  ou les places à droite, puis les boutons côte à côte, de 44 px de haut au minimum. Certains
+  libellés sont raccourcis à l'écran (« Voir », « Annuler ») ; un lecteur d'écran lit le libellé
+  entier. Les maquettes mobiles montraient les boutons l'un sous l'autre.
+
+- **Départ et arrivée** : deux ronds reliés par un trait, comme sur un plan de métro. La flèche de
+  texte était trop fine. Le même dessin, `partials/route.twig`, sert aux cartes, à la recherche et
+  aux tableaux des employés. Il tient sur une ligne si les deux noms ont la place, sinon les villes
+  se mettent l'une sous l'autre. Le CSS compare la longueur des noms à la largeur disponible
+  (`@container`) : pas de JavaScript, donc rien ne bouge au chargement. Un navigateur trop ancien
+  garde la version verticale. L'espace employé est toujours en vertical : dans un tableau, mélanger
+  les deux sens se lisait mal. Dans une phrase, on écrit « Lyon – Paris ». Les maquettes montraient
+  la flèche.
+- **Réservation confirmée** : le titre est la confirmation, à côté de la coche. La date était plus
+  grosse que lui dans la maquette. Sur téléphone, le bouton « Voir mes trajets » se voit maintenant
+  sans faire défiler.
+
+Si plusieurs trajets attendent une réponse, chacun garde son bouton vert : c'est la seule
+exception à la règle du vert unique.
+
+## 7. Limites
 
 - Pas d'essai avec un lecteur d'écran, ni sur un vrai téléphone.
 - La liste sans date s'arrête à 50 trajets. L'historique n'est pas découpé en pages.

@@ -23,6 +23,14 @@ const couples = [
   ['Bordure de champ sur fond de page', '#4b5563', '#f4f4f3', 3],
   ['Contour de focus sur blanc', '#1f2937', '#ffffff', 3],
   ['Contour de focus sur fond de page', '#1f2937', '#f4f4f3', 3],
+  ['Repère sur blanc', '#1e4e79', '#ffffff', 4.5],
+  ['Repère sur sa teinte', '#1e4e79', '#e4edf5', 4.5],
+  ['Attente sur sa teinte', '#8a3c06', '#fdf0dd', 4.5],
+  ['Refus sur sa teinte', '#b91c1c', '#fdecec', 4.5],
+  ['Statut neutre', '#1f2937', '#eceae7', 4.5],
+  ['Blanc sur le bloc du solde', '#ffffff', '#1e4e79', 4.5],
+  ['Texte secondaire sur le bloc du solde', '#dbe7f2', '#1e4e79', 4.5],
+  ['Contour de focus sur le bloc du solde', '#ffffff', '#1e4e79', 3],
 ];
 let echecs = 0;
 for (const [usage, c, f, seuil] of couples) {

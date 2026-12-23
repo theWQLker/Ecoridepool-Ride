@@ -4,7 +4,7 @@ Une page légère consomme moins de données et s'affiche plus vite sur un tél�
 
 | Besoin | Objectif | Dans les maquettes |
 |---|---|---|
-| Poids d'une page | moins de 500 Ko, images comprises | une page de liste : 5 Ko de HTML et 18 Ko de CSS avant compression |
+| Poids d'une page | moins de 500 Ko, images comprises | une page de liste : 5 Ko de HTML et 20 Ko de CSS avant compression |
 | Requêtes | une feuille de style et un script par page | une seule feuille de style |
 | Images | à leur taille d'affichage, en WebP, avec `width` et `height` | une seule photo, sur l'accueil : 73 Ko au lieu de 207 Ko |
 | Polices | aucune police externe dans l'application | les maquettes chargent Inter pour le dessin ; l'application utilise la police du système |
@@ -37,3 +37,5 @@ Mesuré le 23 décembre 2026 dans Chrome, en local, en 1440 px, cache vide, avec
   chaque page charge seulement sa partie.
 - Les pages publiques et passager ont été mesurées avant la refonte des pages internes. La feuille
   de style commune a grandi depuis, d'environ 2 Ko.
+- L'ajout de la couleur « Repère » n'apporte ni image, ni police, ni requête. Avec les mêmes données
+  avant et après, chaque page modifiée pèse entre 0,7 et 0,9 Ko de plus, et l'accueil 0,6 Ko.

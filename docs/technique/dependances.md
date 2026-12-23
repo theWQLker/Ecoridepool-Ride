@@ -78,5 +78,16 @@ Après un changement de `composer.lock` ou du `Dockerfile`, il faut reconstruire
 
 - Pas essayé contre TiDB Cloud ni Atlas : après la mise en ligne, ouvrir `/health`,
   se connecter et enregistrer une préférence.
-- L'audit ne connaît que les failles déjà publiées. Il est lancé à la main.
+- L'audit ne connaît que les failles déjà publiées. GitHub le lance à chaque pull request.
 - `firebase/php-jwt` reste installé alors que rien ne l'utilise.
+
+## 7. Suite : une alerte trouvée par GitHub, 23 décembre 2026
+
+L'audit de la pull request est passé au rouge sans changement de dépendance de ma part : une
+alerte haute sur `laravel/serializable-closure`, installée par `php-di`
+([GHSA-m597-c24f-qfh7](https://github.com/laravel/serializable-closure/security/advisories/GHSA-m597-c24f-qfh7)).
+
+- **Touchée ?** Non. La faille vise une application Laravel dont la clé `APP_KEY` est vide ou
+  connue, et qui relit des données avec `unserialize()`. Notre code ne fait ni l'un ni l'autre.
+- **Corrigée quand même**, de la version 2.0.3 à la 2.2.0, seule bibliothèque modifiée : un audit
+  rouge que l'on ignore cacherait la prochaine alerte.

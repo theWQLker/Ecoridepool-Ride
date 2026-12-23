@@ -57,7 +57,7 @@
 			<ul class="mouvements">
 				{% for movement in history %}
 					<li>
-						<span>{{ noms[movement.type] }}{% if movement.pickup_location %} {{ movement.pickup_location }} → {{ movement.dropoff_location }}{% endif %}</span>
+						<span>{{ noms[movement.type] }}{% if movement.pickup_location %} {{ movement.pickup_location }} – {{ movement.dropoff_location }}{% endif %}</span>
 						<span class="montant">{{ movement.amount > 0 ? '+' : '−' }}{{ movement.amount|abs }}</span>
 						<span class="sec">{{ movement.created_at|jour('court', true)|capitalize_premiere }} {{ movement.created_at|date('Y', 'Europe/Paris') }}</span>
 						<span class="sec solde">solde {{ solde }}</span>

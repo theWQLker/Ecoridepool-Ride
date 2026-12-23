@@ -9,44 +9,48 @@
 			<h1 id="titre">Décisions prises</h1>
 			<p class="intro">La plus récente en premier. Une décision est définitive.</p>
 			{% include 'partials/messages.twig' %}
-			<h2 class="titre-liste">Litiges et trajets sans réponse</h2>
-			{% if cases %}
-				<table>
-					<thead><tr><th scope="col">Trajet</th><th scope="col">Conducteur</th><th scope="col">Passager</th><th scope="col">Décision</th></tr></thead>
-					<tbody>
-						{% for ligne in cases %}
-							{% set choisie = case and ligne.id == case.id %}
-							<tr{% if choisie %} class="choisie"{% endif %}>
-								<th scope="row"><a href="/employee/decisions?dossier={{ ligne.id }}#dossier"{% if choisie %} aria-current="true"{% endif %}>{{ ligne.pickup_location }} → {{ ligne.dropoff_location }}</a></th>
-								<td data-nom="Conducteur">{{ ligne.driver_name }}</td>
-								<td data-nom="Passager">{{ ligne.passenger_name }}</td>
-								<td data-nom="Décision">{{ ligne.status == 'refunded' ? 'Passager remboursé' : 'Conducteur payé' }}</td>
-							</tr>
-						{% endfor %}
-					</tbody>
-				</table>
-			{% else %}
-				<p class="carte">Aucune décision.</p>
-			{% endif %}
+			{% if cases or applications %}
+				<h2 class="titre-liste">Litiges et trajets sans réponse</h2>
+				{% if cases %}
+					<table>
+						<thead><tr><th scope="col">Trajet</th><th scope="col">Conducteur</th><th scope="col">Passager</th><th scope="col">Décision</th></tr></thead>
+						<tbody>
+							{% for ligne in cases %}
+								{% set choisie = case and ligne.id == case.id %}
+								<tr{% if choisie %} class="choisie"{% endif %}>
+									<th scope="row"><a href="/employee/decisions?dossier={{ ligne.id }}#dossier"{% if choisie %} aria-current="true"{% endif %}>{% include 'partials/route.twig' with {depart: ligne.pickup_location, arrivee: ligne.dropoff_location} only %}</a></th>
+									<td data-nom="Conducteur">{{ ligne.driver_name }}</td>
+									<td data-nom="Passager">{{ ligne.passenger_name }}</td>
+									<td data-nom="Décision">{{ ligne.status == 'refunded' ? 'Passager remboursé' : 'Conducteur payé' }}</td>
+								</tr>
+							{% endfor %}
+						</tbody>
+					</table>
+				{% else %}
+					<p class="carte">Aucune décision.</p>
+				{% endif %}
 
-			<h2 class="titre-liste">Demandes de conducteurs</h2>
-			{% if applications %}
-				<table>
-					<thead><tr><th scope="col">Demandeur</th><th scope="col">Véhicule</th><th scope="col">Plaque</th><th scope="col">Décision</th></tr></thead>
-					<tbody>
-						{% for ligne in applications %}
-							{% set choisie = application and ligne.id == application.id %}
-							<tr{% if choisie %} class="choisie"{% endif %}>
-								<th scope="row"><a href="/employee/decisions?demande={{ ligne.id }}#dossier"{% if choisie %} aria-current="true"{% endif %}>{{ ligne.name }}</a></th>
-								<td data-nom="Véhicule">{{ ligne.make }} {{ ligne.model }}</td>
-								<td data-nom="Plaque">{{ ligne.plate }}</td>
-								<td data-nom="Décision">{{ ligne.status == 'approved' ? 'Acceptée' : 'Refusée' }}</td>
-							</tr>
-						{% endfor %}
-					</tbody>
-				</table>
+				<h2 class="titre-liste">Demandes de conducteurs</h2>
+				{% if applications %}
+					<table>
+						<thead><tr><th scope="col">Demandeur</th><th scope="col">Véhicule</th><th scope="col">Plaque</th><th scope="col">Décision</th></tr></thead>
+						<tbody>
+							{% for ligne in applications %}
+								{% set choisie = application and ligne.id == application.id %}
+								<tr{% if choisie %} class="choisie"{% endif %}>
+									<th scope="row"><a href="/employee/decisions?demande={{ ligne.id }}#dossier"{% if choisie %} aria-current="true"{% endif %}>{{ ligne.name }}</a></th>
+									<td data-nom="Véhicule">{{ ligne.make }} {{ ligne.model }}</td>
+									<td data-nom="Plaque">{{ ligne.plate }}</td>
+									<td data-nom="Décision">{{ ligne.status == 'approved' ? 'Acceptée' : 'Refusée' }}</td>
+								</tr>
+							{% endfor %}
+						</tbody>
+					</table>
+				{% else %}
+					<p class="carte">Aucune demande traitée.</p>
+				{% endif %}
 			{% else %}
-				<p class="carte">Aucune demande traitée.</p>
+				{% include 'partials/employee-empty.twig' with {titre: 'Aucune décision prise'} %}
 			{% endif %}
 		</section>
 		{% if application %}

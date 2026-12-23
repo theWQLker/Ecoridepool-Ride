@@ -84,7 +84,26 @@ Un parcours complet dans Chrome, du compte créé au compte supprimé, joué qua
 - **Pages non dessinées** : « Employés », « Sans réponse », « Décisions prises » et le tableau de
   bord conducteur reprennent les mêmes composants.
 
-## 6. Limites
+## 6. Ajout de couleur
+
+**Le problème.** Le tableau de bord du conducteur était trop blanc, et chaque trajet avait son
+bouton vert. Une liste vide de l'espace employé ne montrait qu'une phrase.
+
+**Le choix.** La même couleur « Repère » `#1e4e79` et les mêmes teintes que côté passager. Les
+contrastes sont dans [l'autre fiche](ui-refonte-passager.md#6-ajout-de-couleur) : 5,66:1 au plus bas.
+
+- **Un seul bouton vert** sur le tableau de bord : « Publier un trajet ». « Démarrer » et
+  « Arrivée » deviennent des boutons blancs. Le bouton final d'une confirmation reste vert.
+- **Des statuts plus précis** : « Prêt à démarrer » avec un passager, « En attente de passagers »
+  sans passager, « Sans passager » si l'heure de départ est passée.
+- **Une réservation pas encore payée** s'ajoute au statut du trajet, avec son explication.
+- **Une liste vide** de l'espace employé mène aux autres listes qui contiennent du travail. Les
+  nombres sont ceux du menu. Les décisions prises ne comptent pas : ce n'est pas du travail. Si
+  tout est vide, la page dit que tout est à jour.
+
+Aucune règle du serveur n'a changé.
+
+## 7. Limites
 
 - Les jours des statistiques changent à minuit UTC, soit 1 h ou 2 h à Paris.
 - Un admin peut retirer le rôle d'un autre admin.

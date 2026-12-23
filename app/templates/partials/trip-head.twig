@@ -1,0 +1,30 @@
+{# Le haut d'un trajet, pour le passager et le conducteur : date, lieux, valeur, statuts.
+   Le bloc de date est masqué aux lecteurs d'écran, qui lisent la date entière dans la
+   ligne du dessous. Chaque statut s'écrit en mots : la couleur ne fait que l'appuyer.
+   « lieux » : [départ, arrivée].
+   « etats » : liste de [texte, ton] ; tons : repere, attente, refus, neutre.
+   « passe » : une ligne de la liste des trajets passés, avec une date sans bloc.
+   « valeur » : [début, mots cachés sur téléphone, fin]. Un lecteur d'écran lit tout.
+   Le bloc « suite » reçoit les explications propres à chaque page.
+   EN: shared top of a trip. Screen readers get the full date in the text line. Every
+   status is written in words. "passe" renders a compact row for past trips. #}
+{% set morceaux = date|jour('court')|split(' ') %}
+{% set annee = date|date('Y') %}
+<div class="voyage">
+	{% if passe ?? false %}
+		<p class="jour-passe" aria-hidden="true">{{ morceaux[1] }} {{ morceaux[2] }} {{ annee }}</p>
+	{% else %}
+		{# Repère marque une date à venir : un départ manqué sans passager reste neutre. #}
+		{% set manque = etats[0][1] == 'neutre' and date < 'now'|date('Y-m-d H:i:s', 'Europe/Paris') %}
+		<p class="jour ton-{{ etats[0][1] == 'attente' ? 'attente' : (manque ? 'neutre' : 'repere') }}" aria-hidden="true">{{ morceaux[0] }}<b>{{ morceaux[1] }}</b>{{ morceaux[2] }}{% if annee != 'now'|date('Y', 'Europe/Paris') %}<span>{{ annee }}</span>{% endif %}</p>
+	{% endif %}
+	<div>
+		<h3 id="trajet-{{ id }}">{% include 'partials/route.twig' with {depart: lieux[0], arrivee: lieux[1]} only %}</h3>
+		<p class="petit sec"><span class="masque">{{ date|jour|capitalize_premiere }}. </span>Départ à {{ date|date('H:i') }} · {{ details }}</p>
+	</div>
+	<p class="valeur">{{ valeur[0] }}<span class="long">{{ valeur[1] ?? '' }}</span>{{ valeur[2] ?? '' }}</p>
+	<div class="suite-voyage">
+		<p class="etats">{% for etat in etats %}<span class="etat ton-{{ etat[1] }}">{{ etat[0] }}</span> {% endfor %}</p>
+		{% block suite %}{% endblock %}
+	</div>
+</div>
