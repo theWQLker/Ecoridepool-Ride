@@ -232,7 +232,8 @@ La quatrième, **depuis quel état ?**, est une autre tranche.
 - Transitions de statut (`resolve` seulement depuis `disputed`, démarrage
   seulement depuis `upcoming`, double paiement) : `feature/cycle-de-vie-trajet`.
 - Messages SQL bruts des autres contrôleurs, faux avis (`target_id` du
-  formulaire), énumération de comptes : `feature/validation`.
+  formulaire), énumération de comptes à la connexion : corrigés depuis, voir
+  [securite-comptes.md](securite-comptes.md).
 - Code mort (`rides`, `carpool.twig`, `ride-history.twig`,
   `driver-carpools.twig`) : `feature/nettoyage`.
 - Chart.js et Tailwind chargés depuis un CDN : passe dédiée.

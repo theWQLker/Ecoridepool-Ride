@@ -240,14 +240,13 @@ la laisser en attente.
   celle déjà affichée par `legal.twig` et l'en-tête. Ce domaine n'appartient
   pas au projet : un mail envoyé n'arrive pas. À remplacer partout par une
   adresse réelle avant une mise en service.
-- La connexion distingue encore « compte inconnu » (404) et « mauvais mot de
-  passe » (401) : énumération de comptes, `feature/validation`.
+- Corrigé depuis ([securite-comptes.md](securite-comptes.md)) : la connexion
+  distinguait « compte inconnu » (404) et « mauvais mot de passe » (401).
 - Motif de suspension enregistré et montré au compte : une colonne de plus dans
   `users`, donc `feature/bdd-schema`. Aujourd'hui le message renvoie vers le
   contact.
-- `register.twig` : le motif de l'email est refusé par Chrome (expression
-  régulière invalide, erreur console), le champ reste contrôlé par
-  `type="email"` : `feature/validation`.
+- Corrigé depuis ([securite-comptes.md](securite-comptes.md)) : dans
+  `register.twig`, le motif de l'email était refusé par Chrome.
 - Corrigé depuis (`feature/model-layer`) : un compte employé recevait 20 crédits
   et pouvait réserver. Il n'a plus de crédits et la réservation est réservée aux
   passagers.
