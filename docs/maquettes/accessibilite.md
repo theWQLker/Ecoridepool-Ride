@@ -9,7 +9,7 @@ Cible : niveau AA des WCAG 2.1, la référence du RGAA.
 | Cibles tactiles | 44 × 44 px minimum pour les liens, boutons et champs ; pour une case, toute la ligne |
 | Étiquettes | chaque champ a une étiquette reliée ; les boutons − et + ont un nom |
 | Filtres sur téléphone | repliés derrière un bouton « Filtres (4) » de 44 px, qui annonce son état avec `aria-expanded` |
-| Focus visible | contour `#1f2937` de 3 px, décalé de 2 px |
+| Focus visible | contour `#1f2937` de 3 px, décalé de 2 px ; blanc sur le bloc bleu du solde (8,67:1) |
 | Couleur | un statut s'écrit toujours en mots ; une barre de graphique porte sa valeur |
 | Messages | « Solde insuffisant » en `role="alert"`, « Aucun trajet » et « Réservation confirmée » en `role="status"` |
 | Double confirmation | fenêtre `role="dialog"`, titrée |
@@ -48,6 +48,17 @@ Le 23 décembre 2026, dans Chrome :
 | Barre du bas sur téléphone | aucun élément sélectionné au clavier n'est caché dessous |
 | Tableaux sur téléphone | chaque ligne devient une fiche, chaque valeur garde le nom de sa colonne |
 | Graphiques | chaque barre a sa valeur écrite et une phrase pour un lecteur d'écran ; un tableau donne tous les jours |
+
+### Après l'ajout de couleur
+
+Le 23 décembre 2026, dans Chrome, sur « Mes trajets », le tableau de bord conducteur, « Mon compte » et les listes vides de l'espace employé :
+
+| Contrôle | Résultat |
+|---|---|
+| Couples de couleurs ajoutés | 5,66:1 au plus bas pour du texte |
+| axe, mêmes règles : 204 analyses en 1440, 390 et 320 px et avec un zoom de 200 % | 10 alertes à 320 px, toutes sur la barre du bas qui recouvre un bouton. Sans cette barre : 0 |
+| Clavier seul, bureau et téléphone : publier, modifier, démarrer, arriver, annuler, valider, signaler, laisser un avis | tout est atteint, avec un focus visible |
+| Vision des couleurs simulée dans Chrome, dont les niveaux de gris, sur « Mes trajets » | chaque statut se lit, car il est écrit en mots |
 
 ### Limites
 

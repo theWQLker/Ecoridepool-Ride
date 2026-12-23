@@ -95,7 +95,36 @@ L'un d'eux ne voyait rien au départ, je l'ai renforcé.
   page. La maquette alignait la photo sur le formulaire.
 - **Date** : le champ du navigateur, dont le format suit la langue du téléphone.
 
-## 6. Limites
+## 6. Ajout de couleur
+
+**Le problème.** « Mes trajets » et « Mon compte » étaient trop blanches. Tous les trajets se
+ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
+
+**Le choix.** Une couleur de plus dans la [charte](../maquettes/charte-graphique.pdf), le bleu
+« Repère » `#1e4e79`. Il montre une information, jamais un bouton. Le vert garde son seul sens :
+« tapez ici ». L'attente et le refus gardent leurs couleurs, avec une teinte claire en fond.
+
+| Texte | Fond | Contraste | Où |
+|---|---|---|---|
+| `#1e4e79` | `#e4edf5` | 7,32:1 | date à venir, réservation confirmée |
+| `#8a3c06` | `#fdf0dd` | 6,85:1 | réponse attendue, problème signalé |
+| `#b91c1c` | `#fdecec` | 5,66:1 | annulé |
+| `#1f2937` | `#eceae7` | 12,23:1 | terminé, remboursé |
+| `#ffffff` | `#1e4e79` | 8,67:1 | solde |
+| `#dbe7f2` | `#1e4e79` | 6,91:1 | texte secondaire du bloc du solde |
+
+- **La date et le statut** viennent d'une seule vue, `partials/trip-head.twig`, partagée avec le
+  conducteur. Le statut est écrit en mots. Un lecteur d'écran lit la date entière, avec l'année.
+- **L'année** s'affiche si elle n'est pas l'année en cours, et sur tous les trajets passés.
+- **Les trajets passés** sont dans une seule carte, le plus récent en premier. Les avis, les
+  signalements et les décisions y sont toujours.
+- **Le solde** ressort dans « Mon compte », pour les comptes qui ont des crédits. Un employé ou un
+  admin garde un bloc blanc, sans solde.
+
+Si plusieurs trajets attendent une réponse, chacun garde son bouton vert : c'est la seule
+exception à la règle du vert unique.
+
+## 7. Limites
 
 - Pas d'essai avec un lecteur d'écran, ni sur un vrai téléphone.
 - La liste sans date s'arrête à 50 trajets. L'historique n'est pas découpé en pages.
