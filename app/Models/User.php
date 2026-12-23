@@ -165,6 +165,80 @@ class User
             ->execute([$role, $id]);
     }
 
+    /** EN: suspends or reactivates an account; the rules live in AccountService. */
+    public function setSuspended(int $id, bool $suspended): void
+    {
+        $this->db->prepare('UPDATE users SET suspended = ? WHERE id = ?')
+            ->execute([$suspended ? 1 : 0, $id]);
+    }
+
+    /**
+     * Les comptes de la page « Utilisateurs », rangés par rôle puis par nom.
+     * EN: accounts for the admin list, by role then name.
+     *
+     * @param array $criteria Voir UserSearch::$criteria : déjà contrôlés.
+     */
+    public function search(array $criteria, int $limit): array
+    {
+        [$where, $values] = self::searchConditions($criteria);
+        $stmt = $this->db->prepare("
+            SELECT id, name, email, role, suspended
+              FROM users
+             WHERE $where
+             ORDER BY FIELD(role, 'admin', 'employee', 'driver', 'user'), name, id
+             LIMIT $limit
+        ");
+        $stmt->execute($values);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** EN: how many accounts match the criteria. */
+    public function countMatching(array $criteria = []): int
+    {
+        [$where, $values] = self::searchConditions($criteria);
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM users WHERE $where");
+        $stmt->execute($values);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** EN: one account for the admin page, without the password hash. */
+    public function findForAdmin(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT id, name, email, role, suspended, created_at FROM users WHERE id = ?');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Le texte cherché passe à part du SQL. « % » et « _ » veulent dire « n'importe
+     * quoi » pour LIKE : protégés, ils sont cherchés tels quels.
+     * EN: LIKE wildcards typed by the admin are searched literally.
+     *
+     * @return array{0: string, 1: array}
+     */
+    private static function searchConditions(array $criteria): array
+    {
+        $where = '1 = 1';
+        $values = [];
+        if (isset($criteria['q'])) {
+            $where .= ' AND (name LIKE ? OR email LIKE ?)';
+            $text = '%' . addcslashes($criteria['q'], '\\%_') . '%';
+            array_push($values, $text, $text);
+        }
+        if (isset($criteria['role'])) {
+            $where .= ' AND role = ?';
+            $values[] = $criteria['role'];
+        }
+        if (isset($criteria['suspended'])) {
+            $where .= ' AND suspended = 1';
+        }
+
+        return [$where, $values];
+    }
+
     /**
      * Update user profile (email, name, password...)
      * Mettre à jour le profil utilisateur (email, name, mot de passe...)

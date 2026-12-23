@@ -9,11 +9,11 @@ use App\Models\Vehicle;
 use PDO;
 
 /**
- * Ce qui arrive à un compte : son ouverture, les crédits qu'il reçoit et le
- * changement de rôle par un admin. Un passager qui veut conduire passe par
+ * Ce qui arrive à un compte : son ouverture, les crédits qu'il reçoit, et ce qu'un
+ * admin en fait (rôle, suspension, suppression). Un passager qui veut conduire passe par
  * DriverApplicationService.
  *
- * EN: account opening, credits received, and role changes by an admin.
+ * EN: account opening, credits received, and what an admin may do to an account.
  */
 class AccountService
 {
@@ -142,10 +142,7 @@ class AccountService
         }
 
         Transaction::run($this->db, function () use ($userId, $role): void {
-            $account = $this->users->lockStatus($userId);
-            if ($account === null) {
-                throw new Refusal('Compte introuvable.', 404);
-            }
+            $account = $this->requireAccount($userId);
 
             if ($role === 'driver') {
                 if ($account['role'] !== 'driver') {
@@ -165,6 +162,75 @@ class AccountService
             }
             $this->users->setRole($userId, $role);
         });
+    }
+
+    /**
+     * Suspend ou réactive un compte. L'effet est immédiat : RoleMiddleware relit la
+     * suspension en base à chaque requête, la session ouverte ne sert plus à rien.
+     *
+     * Un admin ne se suspend pas et ne suspend pas un autre admin : sinon un seul compte
+     * admin volé pourrait verrouiller tous les autres.
+     *
+     * EN: suspends or reactivates an account, at once. Admins cannot be suspended.
+     *
+     * @throws Refusal
+     */
+    public function setSuspended(int $userId, bool $suspended): void
+    {
+        Transaction::run($this->db, function () use ($userId, $suspended): void {
+            if ($this->requireAccount($userId)['role'] === 'admin') {
+                throw new Refusal('Un compte administrateur ne peut pas être suspendu.', 403);
+            }
+            $this->users->setSuspended($userId, $suspended);
+        });
+    }
+
+    /**
+     * Supprime un compte sans historique. Un compte qui a voyagé, publié, noté, décidé
+     * ou bougé des crédits est refusé : l'effacer ferait disparaître les trajets et les
+     * paiements des autres. L'admin le suspend à la place.
+     *
+     * Pas de vérification avant : les clés étrangères décident. Un trajet ou un avis
+     * suffit à refuser, même s'il arrive au dernier moment.
+     *
+     * EN: deletes an account with no history. Foreign keys decide, so nothing can slip
+     * in between a check and the delete.
+     *
+     * @throws Refusal
+     */
+    public function delete(int $userId): void
+    {
+        try {
+            Transaction::run($this->db, function () use ($userId): void {
+                // Même raison que pour la suspension.
+                if ($this->requireAccount($userId)['role'] === 'admin') {
+                    throw new Refusal('Un compte administrateur ne peut pas être supprimé.', 403);
+                }
+                // Chaque compte a un crédit d'inscription : ce n'est pas un historique.
+                // Si la suppression est refusée, il revient avec le rollBack.
+                $this->movements->deleteSignup($userId);
+                $this->users->deleteUser($userId);
+            });
+        } catch (\PDOException $e) {
+            // 1451 : une autre table cite encore ce compte.
+            if (($e->errorInfo[1] ?? null) === 1451) {
+                throw new Refusal(
+                    'Suppression refusée : ce compte a un historique (trajets, réservations, avis, crédits ou décisions). '
+                    . 'Vous pouvez le suspendre.'
+                );
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Lit et verrouille un compte, ou refuse. EN: locks an account, or 404.
+     *
+     * @throws Refusal
+     */
+    private function requireAccount(int $userId): array
+    {
+        return $this->users->lockStatus($userId) ?? throw new Refusal('Compte introuvable.', 404);
     }
 
     /**

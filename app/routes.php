@@ -155,15 +155,19 @@ return function (App $app) {
     // ADMIN PANEL
     // =========================
     $app->group('/admin', function ($group) {
-        $group->get('', [AdminController::class, 'dashboard']);
-        $group->put('/update-user/{id}', [AdminController::class, 'updateUser']);
-        $group->delete('/delete-user/{id}', [AdminController::class, 'deleteUser']);
+        $group->get('', [AdminController::class, 'stats']);
+        $group->get('/users', [AdminController::class, 'users']);
+        // Des formulaires POST, plus de fetch en PUT ou DELETE : les actions marchent sans
+        // JavaScript, et il n'y a qu'un chemin à protéger.
+        // EN: plain POST forms only, so actions work without JavaScript.
+        $group->post('/users/{id}/role', [AdminController::class, 'changeRole']);
+        $group->post('/users/{id}/suspend', [AdminController::class, 'suspendUser']);
+        $group->post('/users/{id}/delete', [AdminController::class, 'deleteUser']);
         // delete-ride retirée : deleteRide n'a jamais existé (500), aucun
         // bouton ni script ne l'appelait, et le sujet ne donne pas à l'admin
         // la suppression de trajets. Une route absente ne peut pas planter.
-        $group->post('/user/{id}/suspend', AdminController::class . ':suspendUser');
+        $group->get('/employees', [AdminController::class, 'employees']);
         $group->post('/employees', [AdminController::class, 'createEmployee']);
-        $group->get('/graph-data', AdminController::class . ':getGraphData');
     })->add(new RoleMiddleware($container, ['admin']));
 
     // =========================

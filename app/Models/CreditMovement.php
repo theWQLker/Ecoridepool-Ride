@@ -138,6 +138,35 @@ class CreditMovement
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Bonus éco rendus par la plateforme, par jour. Le bonus est écrit deux fois, reçu
+     * par le passager et rendu par la plateforme : on ne lit que la deuxième ligne.
+     * EN: eco bonuses given back by the platform, per day.
+     *
+     * @return array<array{date: string, total: int}>
+     */
+    public function bonusPerDay(): array
+    {
+        return $this->db->query("
+            SELECT DATE(created_at) AS date, -SUM(amount) AS total
+              FROM credit_movements
+             WHERE type = 'eco_bonus' AND user_id IS NULL
+             GROUP BY DATE(created_at)
+             ORDER BY date
+        ")->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Efface le crédit d'inscription d'un compte, seulement avant de supprimer ce
+     * compte. L'appelant tient la transaction.
+     * EN: removes the sign-up credit, only right before deleting the account.
+     */
+    public function deleteSignup(int $userId): void
+    {
+        $this->db->prepare("DELETE FROM credit_movements WHERE user_id = ? AND type = 'signup'")
+            ->execute([$userId]);
+    }
+
     private function insert(?int $userId, string $type, int $amount, ?int $rideRequestId): void
     {
         $this->db->prepare('

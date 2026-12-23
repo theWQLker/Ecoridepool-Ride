@@ -1,0 +1,97 @@
+{# Statistiques : totaux, sept derniers jours en barres, tous les jours en tableau.
+   EN: totals, last seven days as bars, every day as a table. #}
+{% extends "espace.twig" %}
+{% set page = 'stats' %}
+
+{% block title %}Statistiques{% endblock %}
+
+{% block content %}
+	{% set dates = last_days|keys %}
+	{% set recents = {trips: 0, commission: 0, bonus: 0} %}
+	{% for jour in last_days %}
+		{% set recents = {trips: recents.trips + jour.trips, commission: recents.commission + jour.commission, bonus: recents.bonus + jour.bonus} %}
+	{% endfor %}
+	{% set periode = 'sur ' ~ dates|length ~ ' jours' %}
+	<div class="travail">
+		<section aria-labelledby="titre">
+			<h1 id="titre">Statistiques</h1>
+			<p class="intro">Totaux depuis le lancement, détail du {{ dates|first|jour('sans annee') }} au {{ dates|last|jour }}.</p>
+			<div class="chiffres">
+				{% for chiffre in [
+					{nom: 'Commissions gagnées (' ~ constant('App\\Services\\CreditRules::COMMISSION_PER_SEAT') ~ ' par place)', valeur: totals.commissions, note: 'dont ' ~ recents.commission ~ ' ' ~ periode},
+					{nom: 'Bonus éco rendus', valeur: totals.bonus, note: 'dont ' ~ recents.bonus ~ ' ' ~ periode},
+					{nom: 'Total gagné par la plateforme', valeur: totals.net, note: 'commissions moins bonus, dont ' ~ (recents.commission - recents.bonus) ~ ' ' ~ periode},
+					{nom: 'Crédits offerts, comptés à part', valeur: totals.offered, note: 'inscription et kilomètres offerts'},
+					{nom: 'Crédits rechargés, comptés à part', valeur: totals.topped_up, note: 'recharge simulée, pas un gain'},
+					{nom: 'Litiges ouverts', valeur: reports.count, note: reports.count ? 'le plus ancien trajet : arrivé il y a ' ~ reports.oldest_days ~ ' jour' ~ (reports.oldest_days > 1 ? 's') : 'aucun dossier en attente'}
+				] %}
+					<div class="carte">
+						<h2 class="petit sec">{{ chiffre.nom }}</h2>
+						<p class="gros">{{ chiffre.valeur }}</p>
+						<p class="petit sec">{{ chiffre.note }}</p>
+					</div>
+				{% endfor %}
+			</div>
+
+			<div class="graphes">
+				{% for cle, graphe in {
+					trips: {titre: 'Trajets publiés par jour', unite: 'trajet'},
+					commission: {titre: 'Commissions gagnées par jour', unite: 'crédit'}
+				} %}
+					{% set plus_haut = max(1, max(last_days|map(jour => jour[cle]))) %}
+					<figure class="carte">
+						<figcaption>{{ graphe.titre }} ({{ recents[cle] }} {{ periode }})</figcaption>
+						{# Chaque barre a sa phrase pour un lecteur d'écran ; le dessin est ignoré.
+						   EN: each bar has a sentence for screen readers. #}
+						<ul class="barres">
+							{% for date, jour in last_days %}
+								<li{% if loop.last %} class="aujourdhui"{% endif %}>
+									<span class="masque">{{ date|jour('sans annee') }} : {{ jour[cle] }} {{ graphe.unite }}{{ jour[cle] > 1 ? 's' }}</span>
+									<b aria-hidden="true">{{ jour[cle] }}</b>
+									<i aria-hidden="true" style="height:{{ (140 * jour[cle] / plus_haut)|round }}px"></i>
+									<span class="sec" aria-hidden="true">{{ loop.last ? 'auj.' : date|jour('court')|slice(0, 4) }}</span>
+								</li>
+							{% endfor %}
+						</ul>
+					</figure>
+				{% endfor %}
+			</div>
+
+			{% if per_day %}
+				<details class="repli jours">
+				<summary class="bouton">Tous les jours depuis le lancement ({{ per_day|length }})</summary>
+				<div>
+				<table class="nombres">
+					<thead><tr><th scope="col">Jour</th><th scope="col">Trajets publiés</th><th scope="col">Commissions</th><th scope="col">Bonus rendus</th><th scope="col">Gains des conducteurs</th></tr></thead>
+					<tbody>
+						{% set sommes = {trips: 0, commission: 0, bonus: 0, earning: 0} %}
+						{% for date, jour in per_day %}
+							{% set sommes = {trips: sommes.trips + jour.trips, commission: sommes.commission + jour.commission, bonus: sommes.bonus + jour.bonus, earning: sommes.earning + jour.earning} %}
+							<tr>
+								<th scope="row">{{ date|jour|capitalize_premiere }}</th>
+								<td data-nom="Trajets publiés">{{ jour.trips }}</td>
+								<td data-nom="Commissions">{{ jour.commission }}</td>
+								<td data-nom="Bonus rendus">{{ jour.bonus }}</td>
+								<td data-nom="Gains des conducteurs">{{ jour.earning }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+					<tfoot>
+						<tr>
+							<th scope="row">Total</th>
+							<td data-nom="Trajets publiés">{{ sommes.trips }}</td>
+							<td data-nom="Commissions">{{ sommes.commission }}</td>
+							<td data-nom="Bonus rendus">{{ sommes.bonus }}</td>
+							<td data-nom="Gains des conducteurs">{{ sommes.earning }}</td>
+						</tr>
+					</tfoot>
+				</table>
+				<p class="intro">Commissions, bonus et gains sont comptés le jour du paiement, en crédits.</p>
+				</div>
+				</details>
+			{% else %}
+				<p class="carte">Aucun trajet ni paiement pour le moment.</p>
+			{% endif %}
+		</section>
+	</div>
+{% endblock %}

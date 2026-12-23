@@ -1,0 +1,124 @@
+{# Les comptes. La recherche et les filtres sont dans l'adresse, le serveur les applique.
+   EN: accounts; search and filters live in the URL and run on the server. #}
+{% extends "espace.twig" %}
+{% set page = 'users' %}
+{% set roles = {'user': 'Passager', 'driver': 'Conducteur', 'employee': 'Employé', 'admin': 'Administrateur'} %}
+
+{% block title %}Utilisateurs{% endblock %}
+
+{% block content %}
+	{% set suite = criteria ? '?' ~ criteria|url_encode %}
+	{% set texte = criteria.q is defined ? {q: criteria.q} : {} %}
+	{% set filtres = {'Tous': {}} %}
+	{% for role, nom in constant('App\\Services\\UserSearch::ROLES') %}
+		{% set filtres = filtres|merge({(nom): {role: role}}) %}
+	{% endfor %}
+	{% set filtres = filtres|merge({'Suspendus': {suspended: '1'}}) %}
+	{% set choix = criteria|filter((valeur, cle) => cle != 'q') %}
+	<div class="travail">
+		<section aria-labelledby="titre">
+			<h1 id="titre">Utilisateurs</h1>
+			<p class="intro">{{ found }} compte{{ found > 1 ? 's' }}{{ criteria ? ' pour cette recherche' }}. {{ found > accounts|length ? 'Les ' ~ accounts|length ~ ' premiers sont affichés : précisez la recherche. ' }}Choisissez un nom pour le modifier.</p>
+			{% include 'partials/messages.twig' %}
+
+			<form class="outils" method="GET" action="/admin/users" role="search">
+				<div class="champ">
+					<label for="q">Nom ou e-mail</label>
+					<input class="saisie" id="q" name="q" type="search" maxlength="255" value="{{ criteria.q ?? '' }}">
+				</div>
+				{% for nom, valeur in choix %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
+				<button type="submit" class="bouton">Rechercher</button>
+			</form>
+			<nav class="pilules" aria-label="Filtrer les comptes">
+				{% for nom, valeurs in filtres %}
+					{% set adresse = texte|merge(valeurs) %}
+					<a class="bouton" href="/admin/users{{ adresse ? '?' ~ adresse|url_encode }}"{% if choix == valeurs %} aria-current="true"{% endif %}>{{ nom }}</a>
+				{% endfor %}
+			</nav>
+
+			{% if accounts %}
+				<table>
+					<thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Rôle</th><th scope="col">Compte</th></tr></thead>
+					<tbody>
+						{% for ligne in accounts %}
+							{% set choisie = account and ligne.id == account.id %}
+							<tr{% if choisie %} class="choisie"{% endif %}>
+								<th scope="row"><a href="/admin/users?{{ criteria|merge({compte: ligne.id})|url_encode }}#dossier"{% if choisie %} aria-current="true"{% endif %}>{{ ligne.name }}</a></th>
+								<td class="sec" data-nom="E-mail">{{ ligne.email }}</td>
+								<td data-nom="Rôle">{{ roles[ligne.role] }}</td>
+								<td data-nom="Compte"{% if ligne.suspended %} class="rouge"{% endif %}><span class="pastille"></span>{{ ligne.suspended ? 'Suspendu' : 'Actif' }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			{% elseif not error %}
+				<p class="carte">Aucun compte ne correspond.</p>
+			{% endif %}
+		</section>
+
+		{% if account %}
+			{% set moi = account.id == user.id %}
+			<aside class="carte pile" id="dossier" aria-labelledby="dossier-titre">
+				<div>
+					<h2 class="dossier-titre" id="dossier-titre">{{ account.name }}</h2>
+					<p class="petit sec">{{ account.email }} · inscrit le {{ account.created_at|jour('mois', true) }} {{ account.created_at|date('Y', 'Europe/Paris') }}</p>
+				</div>
+				<dl class="lignes">
+					<div><dt>Rôle</dt><dd>{{ roles[account.role] }}</dd></div>
+					<div><dt>Compte</dt><dd{% if account.suspended %} class="rouge"{% endif %}>{{ account.suspended ? 'Suspendu' : 'Actif' }}{{ moi ? ', le vôtre' }}</dd></div>
+				</dl>
+
+				{% if has_trips and account.role == 'driver' %}
+					<p class="petit sec">Un conducteur qui a des trajets garde son rôle.</p>
+				{% else %}
+					<details class="repli">
+						<summary class="bouton large">Changer le rôle</summary>
+						<form class="pile" method="POST" action="/admin/users/{{ account.id }}/role{{ suite }}">
+							{% include 'partials/csrf.twig' %}
+							{# « Conducteur » n'est jamais proposé : on le devient par une demande.
+							   EN: "driver" is only granted through an application. #}
+							<fieldset class="choix roles">
+								<legend>Nouveau rôle de {{ account.name }}</legend>
+								{% for valeur in ['user', 'employee', 'admin'] %}
+									<label><input type="radio" name="role" value="{{ valeur }}" required{{ account.role == valeur ? ' checked' }}>{{ roles[valeur] }}</label>
+								{% endfor %}
+							</fieldset>
+							<p class="petit">Un employé ou un administrateur ne réserve plus de trajet.{% if account.role == 'driver' %} Quitter le rôle conducteur efface ses véhicules.{% endif %} Un passager devient conducteur quand un employé accepte sa demande.</p>
+							{% if moi %}<p class="petit rouge">C'est votre compte : avec un autre rôle, vous n'aurez plus accès à l'administration.</p>{% endif %}
+							<button type="submit" class="bouton principal">Oui, changer le rôle de {{ account.name }}</button>
+						</form>
+					</details>
+				{% endif %}
+
+				{% if account.role == 'admin' %}
+					<p class="petit sec">Un compte administrateur ne peut être ni suspendu ni supprimé.</p>
+				{% else %}
+					{# État voulu, pas une bascule : un double envoi ne défait rien. #}
+					<details class="repli">
+						<summary class="bouton large{{ account.suspended ? '' : ' danger' }}">{{ account.suspended ? 'Réactiver ce compte' : 'Suspendre ce compte' }}</summary>
+						<form class="pile" method="POST" action="/admin/users/{{ account.id }}/suspend{{ suite }}">
+							{% include 'partials/csrf.twig' %}
+							<input type="hidden" name="suspended" value="{{ account.suspended ? 0 : 1 }}">
+							{% if account.suspended %}
+								<p>Réactiver ? {{ account.name }} pourra de nouveau se connecter.</p>
+								<button type="submit" class="bouton principal">Oui, réactiver {{ account.name }}</button>
+							{% else %}
+								<p>Suspendre ? La session ouverte de {{ account.name }} se ferme et la connexion est bloquée. Les trajets déjà publiés restent dans la liste.</p>
+								<button type="submit" class="bouton danger">Oui, suspendre {{ account.name }}</button>
+							{% endif %}
+						</form>
+					</details>
+					<details class="repli">
+						<summary class="bouton large danger">Supprimer ce compte</summary>
+						<form class="pile" method="POST" action="/admin/users/{{ account.id }}/delete{{ suite }}">
+							{% include 'partials/csrf.twig' %}
+							<p>Supprimer ? Le compte, ses véhicules et ses demandes sont effacés pour toujours. C'est refusé si le compte a un historique : trajets, réservations, avis, crédits ou décisions.</p>
+							<button type="submit" class="bouton danger">Oui, supprimer {{ account.name }}</button>
+						</form>
+					</details>
+				{% endif %}
+				<a class="lien" href="/admin/users{{ suite }}">Fermer ce compte</a>
+			</aside>
+		{% endif %}
+	</div>
+{% endblock %}
