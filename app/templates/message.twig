@@ -1,0 +1,14 @@
+{# Page courte : adresse introuvable, accès refusé, panne. EN: short status page. #}
+{% extends "layout.twig" %}
+
+{% block title %}{{ titre }}{% endblock %}
+
+{% block content %}
+	<div class="etroit">
+		<div class="carte vide">
+			<h1>{{ titre }}</h1>
+			<p class="sec">{{ texte }}</p>
+			<a class="bouton principal" href="{{ lien ?? '/' }}">{{ lien_nom ?? "Retour à l'accueil" }}</a>
+		</div>
+	</div>
+{% endblock %}

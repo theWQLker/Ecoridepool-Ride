@@ -1,0 +1,8 @@
+{# Le résultat d'une action : refus en rouge, réussite sinon. site.js y place le focus
+   à l'arrivée sur la page, donc un lecteur d'écran le lit tout de suite.
+   EN: outcome of an action. site.js moves the focus here on page load. #}
+{% if error ?? null %}
+	<p class="message refus" role="alert" tabindex="-1" data-focus>{{ error }}</p>
+{% elseif flash ?? null %}
+	<p class="message" role="status" tabindex="-1" data-focus>{{ flash }}</p>
+{% endif %}

@@ -112,7 +112,10 @@ class RoleMiddleware implements MiddlewareInterface
         $this->container->get('view')->getEnvironment()->addGlobal('user', $_SESSION['user']);
 
         if (!$this->roleAutorise($compte['role'])) {
-            return (new SlimResponse())->withStatus(403);
+            return $this->container->get('view')->render(new SlimResponse(403), 'message.twig', [
+                'titre' => 'Accès refusé',
+                'texte' => 'Cette page est réservée à un autre type de compte.',
+            ]);
         }
 
         return $handler->handle($request);

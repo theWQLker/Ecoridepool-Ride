@@ -12,6 +12,7 @@ use App\Controllers\EmployeeController;
 use App\Controllers\ProfileController;
 use App\Controllers\HealthController;
 use App\Middleware\RoleMiddleware;
+use App\Services\ReturnPath;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface     as Response;
@@ -35,7 +36,10 @@ return function (App $app) {
         if (isset($_SESSION['user']) && $_SESSION['user']['role'] === 'admin') {
             return $response->withHeader('Location', '/admin')->withStatus(302);
         }
-        return $twig->render($response, 'home.twig', ['user' => $_SESSION['user'] ?? null]);
+        return $twig->render($response, 'home.twig', [
+            'user'  => $_SESSION['user'] ?? null,
+            'flash' => isset($request->getQueryParams()['deconnecte']) ? 'Vous êtes déconnecté.' : null,
+        ]);
     });
 
     // =========================
@@ -48,11 +52,18 @@ return function (App $app) {
     // =========================
     // ?compte=suspendu : posé par RoleMiddleware après une déconnexion
     // forcée ; la page dit pourquoi et quoi faire, au lieu d'un renvoi muet.
-    $app->get('/login', fn($req, $res) => Twig::fromRequest($req)->render($res, 'login.twig', [
-        'message_suspension' => ($req->getQueryParams()['compte'] ?? '') === 'suspendu'
-            ? UserController::MESSAGE_SUSPENSION
-            : null,
-    ]));
+    // Ces deux formulaires n'ouvrent pas MySQL : ils s'affichent même en panne.
+    $app->get('/login', function ($request, $response) use ($twig) {
+        $query = $request->getQueryParams();
+        $flash = $_SESSION['flash'] ?? null; // « Compte créé », après l'inscription
+        unset($_SESSION['flash']);
+
+        return $twig->render($response, 'login.twig', [
+            'error'    => ($query['compte'] ?? '') === 'suspendu' ? UserController::MESSAGE_SUSPENSION : null,
+            'flash'    => $flash,
+            'redirect' => ReturnPath::clean($query['redirect'] ?? null),
+        ]);
+    });
     $app->post('/login', [UserController::class, 'login']);
     // Pas de GET /logout : une action qui change l'état se fait en POST, avec
     // jeton CSRF ; un simple lien ou une image ne doit pas déconnecter.
@@ -61,10 +72,10 @@ return function (App $app) {
     // =========================
     // REGISTRATION
     // =========================
-    $app->get('/register', fn($req, $res) => $twig->render($res, 'register.twig'));
-    // Nom de route : url_for('register') dans register.twig le cherche,
-    // une route sans nom ferait échouer le rendu de la page.
-    $app->post('/register', [UserController::class, 'register'])->setName('register');
+    $app->get('/register', fn($req, $res) => $twig->render($res, 'register.twig', [
+        'redirect' => ReturnPath::clean($req->getQueryParams()['redirect'] ?? null),
+    ]));
+    $app->post('/register', [UserController::class, 'register']);
     $app->post('/register-driver', [DriverController::class, 'registerDriver']);
 
     // =========================
@@ -79,6 +90,7 @@ return function (App $app) {
     $app->group('', function ($group) {
         $group->get('/profile', [ProfileController::class, 'show']);
         $group->post('/profile', [ProfileController::class, 'update']);
+        $group->get('/profile/credits', [ProfileController::class, 'showCredits']);
         $group->post('/profile/free-km', [ProfileController::class, 'activateFreeKm']);
         $group->post('/profile/top-up', [ProfileController::class, 'topUp']);
         // Hors du groupe /driver, réservé aux conducteurs : c'est ici qu'un
@@ -86,6 +98,7 @@ return function (App $app) {
         $group->post('/profile/become-driver', [ProfileController::class, 'applyToDrive']);
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
+        $group->get('/rides/{id}/confirmation', [RideController::class, 'showConfirmation']);
         $group->post('/rides/{id}/cancel', [RideController::class, 'cancelBooking']);
         $group->post('/rides/{id}/validate', [RideController::class, 'validateBooking']);
         $group->post('/rides/{id}/report', [RideController::class, 'reportBooking']);
@@ -110,8 +123,8 @@ return function (App $app) {
         $group->post('/carpools/{id}/start', [CarpoolController::class, 'startCarpool']);
         $group->post('/carpools/{id}/complete', [CarpoolController::class, 'completeCarpool']);
         $group->post('/carpools/{id}/cancel', [CarpoolController::class, 'cancelCarpool']);
-        $group->post('/vehicles', [DriverController::class, 'addVehicle']);
-        $group->post('/vehicles/{id}/delete', [DriverController::class, 'deleteVehicle']);
+        $group->post('/vehicles', [ProfileController::class, 'addVehicle']);
+        $group->post('/vehicles/{id}/delete', [ProfileController::class, 'deleteVehicle']);
     })->add(new RoleMiddleware($container, ['driver']));
 
     // =========================
@@ -155,5 +168,6 @@ return function (App $app) {
     $app->get('/menu', fn($req, $res) => $container->get('view')->render($res, 'menu.twig', ['user' => $_SESSION['user'] ?? null]));
     // /maps/route retirée : getRouteData n'a jamais existé (500) et aucune
     // page n'y menait. Le tracé d'itinéraire ne fait pas partie du sujet.
+    $app->get('/contact', fn($req, $res) => $container->get('view')->render($res, 'contact.twig'));
     $app->get('/legal', fn($req, $res) => $container->get('view')->render($res, 'legal.twig'));
 };

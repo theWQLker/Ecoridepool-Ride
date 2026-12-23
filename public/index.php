@@ -117,6 +117,17 @@ $csrf = new Guard($app->getResponseFactory(), 'csrf', $stockageCsrf, null, 200, 
 $container->set('csrf', $csrf);
 // Les vues lisent le jeton par l'extension, au moment du rendu.
 $container->get('view')->addExtension(new \App\Twig\CsrfExtension($csrf));
+$container->get('view')->addExtension(new \App\Twig\FrenchExtension());
+// Un refus en français : le plus souvent, la page est restée ouverte trop longtemps.
+// EN: a readable page when the token is missing or expired.
+$csrf->setFailureHandler(fn () => $container->get('view')->render(
+    $app->getResponseFactory()->createResponse(400),
+    'message.twig',
+    [
+        'titre' => 'Page expirée',
+        'texte' => "Votre demande n'a pas été prise en compte. Revenez en arrière, rechargez la page et recommencez.",
+    ]
+));
 
 // ────────────────────────────────────────────────────────────
 // Add middleware
@@ -147,6 +158,27 @@ $errorMiddleware = $app->addErrorMiddleware(
     $isDev, // displayErrorDetails
     true,   // logErrors
     true    // logErrorDetails
+);
+
+// Les pages d'erreur dans la mise en page du site. En développement, une panne
+// garde la page de Slim et sa trace.
+// EN: error pages in the site layout; development keeps Slim's trace for crashes.
+$errorMiddleware->getDefaultErrorHandler()->registerErrorRenderer(
+    'text/html',
+    function (\Throwable $error, bool $details) use ($container): string {
+        $status = $error instanceof \Slim\Exception\HttpException ? $error->getCode() : 500;
+        if ($details && $status === 500) {
+            return (new \Slim\Error\Renderers\HtmlErrorRenderer())($error, true);
+        }
+
+        return $container->get('view')->fetch('message.twig', $status < 500 ? [
+            'titre' => 'Page introuvable',
+            'texte' => "Cette adresse n'existe pas, ou ne s'ouvre pas de cette façon.",
+        ] : [
+            'titre' => 'Une erreur est survenue',
+            'texte' => 'Le problème vient de notre côté. Réessayez dans quelques minutes.',
+        ]);
+    }
 );
 
 // ────────────────────────────────────────────────────────────
