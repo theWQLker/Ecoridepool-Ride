@@ -126,6 +126,12 @@ ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
   libellés sont raccourcis à l'écran (« Voir », « Annuler ») ; un lecteur d'écran lit le libellé
   entier. Les maquettes mobiles montraient les boutons l'un sous l'autre.
 
+- **Départ et arrivée** : une ville par ligne, reliées par un trait, comme sur un plan de métro. La
+  flèche de texte était trop fine et se perdait quand le nom passait à la ligne. Le même dessin,
+  `partials/route.twig`, sert aux cartes, à la recherche et aux tableaux des employés. Il est fait
+  en CSS, sans image. Dans une phrase, on écrit « Lyon – Paris ». Un lecteur d'écran lit « Lyon vers
+  Paris ». Les maquettes montraient la flèche.
+
 Si plusieurs trajets attendent une réponse, chacun garde son bouton vert : c'est la seule
 exception à la règle du vert unique.
 

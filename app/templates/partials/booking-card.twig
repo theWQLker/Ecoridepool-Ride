@@ -17,7 +17,7 @@
 <article{% if not (passe ?? false) %} class="carte pile"{% endif %} aria-labelledby="trajet-{{ ride.id }}">
 	{% embed 'partials/trip-head.twig' with {
 		id: ride.id,
-		titre: ride.pickup_location ~ ' → ' ~ ride.dropoff_location,
+		lieux: [ride.pickup_location, ride.dropoff_location],
 		date: ride.departure_time,
 		details: ride.driver_name|nom_court ~ ' · ' ~ ride.passenger_count ~ ' place' ~ (ride.passenger_count > 1 ? 's'),
 		valeur: [paid ~ ' crédits'],
@@ -36,7 +36,7 @@
 				<p class="petit"><b>Décision :</b> {{ ride.status == 'refunded' ? 'vous êtes remboursé.' : 'le conducteur est payé.' }}</p>
 			{% endif %}
 			{% if group == 'completed' and not ride.review_exists %}
-				<a class="bouton" href="/review/{{ ride.id }}">Laisser un avis<span class="masque"> sur le trajet {{ titre }}</span></a>
+				<a class="bouton" href="/review/{{ ride.id }}">Laisser un avis<span class="masque"> sur le trajet {{ ride.pickup_location }} – {{ ride.dropoff_location }}</span></a>
 			{% endif %}
 		{% endblock %}
 	{% endembed %}

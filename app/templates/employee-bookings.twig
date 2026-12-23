@@ -18,7 +18,7 @@
 					<tbody>
 						{% for ligne in cases %}
 							<tr{% if ligne.id == case.id %} class="choisie"{% endif %}>
-								<th scope="row"><a href="/employee/{{ page }}?dossier={{ ligne.id }}#dossier"{% if ligne.id == case.id %} aria-current="true"{% endif %}>{{ ligne.pickup_location }} → {{ ligne.dropoff_location }}</a></th>
+								<th scope="row"><a href="/employee/{{ page }}?dossier={{ ligne.id }}#dossier"{% if ligne.id == case.id %} aria-current="true"{% endif %}>{% include 'partials/route.twig' with {depart: ligne.pickup_location, arrivee: ligne.dropoff_location} only %}</a></th>
 								<td data-nom="Date">{{ ligne.departure_time|jour('court') }}</td>
 								<td data-nom="Conducteur">{{ ligne.driver_name }}</td>
 								<td data-nom="{{ litiges ? 'Signalé par' : 'Passager' }}">{{ ligne.passenger_name }}</td>

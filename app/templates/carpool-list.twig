@@ -1,10 +1,10 @@
 {% extends "layout.twig" %}
 {% set rubrique = 'covoiturages' %}
 
-{# « Lyon → Paris », « au départ de Lyon », « vers Paris » ou rien. #}
+{# « Lyon – Paris », « au départ de Lyon », « vers Paris » ou rien. #}
 {% set depart = criteria.pickup ?? null %}
 {% set arrivee = criteria.dropoff ?? null %}
-{% set trajet = depart and arrivee ? depart ~ ' → ' ~ arrivee : (depart ? 'au départ de ' ~ depart : (arrivee ? 'vers ' ~ arrivee : '')) %}
+{% set trajet = depart and arrivee ? depart ~ ' – ' ~ arrivee : (depart ? 'au départ de ' ~ depart : (arrivee ? 'vers ' ~ arrivee : '')) %}
 {% set date = criteria.date ?? null %}
 
 {% block title %}{{ trajet ? 'Trajets ' ~ trajet : 'Trajets à venir' }}{% endblock %}

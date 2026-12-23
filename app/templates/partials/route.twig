@@ -1,0 +1,5 @@
+{# D'un lieu à l'autre, comme sur un plan de métro : rond vide au départ, rond plein à
+   l'arrivée. Dessiné en CSS, donc sans image. Un lecteur d'écran lit « Lyon vers Paris ».
+   Dans une phrase, où le dessin ne tient pas, on écrit « Lyon – Paris ».
+   EN: from one place to the other, drawn in CSS. Read aloud as "Lyon vers Paris". #}
+<span class="trace"><span>{{ depart }}</span> <span><span class="masque">vers </span>{{ arrivee }}</span></span>

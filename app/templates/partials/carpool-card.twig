@@ -4,7 +4,7 @@
 {% set libres = carpool.total_seats - carpool.occupied_seats %}
 <a class="trajet" href="/carpools/{{ carpool.id }}{{ criteria ? '?' ~ criteria|url_encode }}">
 	<span class="heure">{{ carpool.departure_time|date('H:i') }}{% if carpool.duration_min %}<span class="detail-ligne"><span class="masque">arrivée </span>{{ carpool.departure_time|arrivee(carpool.duration_min) }}</span>{% endif %}</span>
-	<span class="route">{{ carpool.pickup_location }} → {{ carpool.dropoff_location }}{% if carpool.duration_min %}<span class="detail-ligne">Durée {{ carpool.duration_min|duree }}</span>{% endif %}</span>
+	<span class="route">{% include 'partials/route.twig' with {depart: carpool.pickup_location, arrivee: carpool.dropoff_location} only %}{% if carpool.duration_min %}<span class="detail-ligne">Durée {{ carpool.duration_min|duree }}</span>{% endif %}</span>
 	<span class="conducteur"><span class="avatar" aria-hidden="true">{{ carpool.driver_name|initiales }}</span><span>{{ carpool.driver_name|nom_court }} · {% if carpool.driver_rating is null %}pas encore noté{% else %}<span class="masque">note </span>{{ carpool.driver_rating|note }}<span class="masque"> sur 5</span>{% endif %}</span></span>
 	<span class="energie">{{ carpool.make }} {{ carpool.model }}, {{ carpool.energy_type|energie }}{% if carpool.energy_type == 'electric' %}<span class="detail-ligne">Voyage écologique</span>{% endif %}</span>
 	<span class="places">{{ libres }} place{{ libres > 1 ? 's' }} libre{{ libres > 1 ? 's' }}</span>

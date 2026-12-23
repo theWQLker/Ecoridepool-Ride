@@ -8,7 +8,7 @@
 <aside class="carte pile" id="dossier" aria-labelledby="dossier-titre">
 	<div>
 		<p class="petit {{ open ? 'attente' : 'sec' }}"><span class="pastille"></span>{{ open ? (case.report_comment ? 'Litige ouvert' : 'Sans réponse') : (case.status == 'refunded' ? 'Passager remboursé' : 'Conducteur payé') }}</p>
-		<h2 class="dossier-titre" id="dossier-titre">{{ case.pickup_location }} → {{ case.dropoff_location }}</h2>
+		<h2 class="dossier-titre" id="dossier-titre">{% include 'partials/route.twig' with {depart: case.pickup_location, arrivee: case.dropoff_location} only %}</h2>
 		<p class="petit sec">Covoiturage n° {{ case.carpool_id }}<br>
 			Départ : {{ case.departure_time|jour('court') }} {{ case.departure_time|date('Y') }} à {{ case.departure_time|date('H:i') }}<br>
 			Arrivée : {{ case.completed_at|jour('court', true) }} {{ case.completed_at|date('Y', 'Europe/Paris') }} à {{ case.completed_at|date('H:i', 'Europe/Paris') }}</p>
@@ -47,5 +47,5 @@
 			</form>
 		</details>
 	{% endif %}
-	<a class="lien" href="/carpools/{{ case.carpool_id }}">Voir le trajet<span class="masque"> {{ case.pickup_location }} → {{ case.dropoff_location }}</span></a>
+	<a class="lien" href="/carpools/{{ case.carpool_id }}">Voir le trajet<span class="masque"> {{ case.pickup_location }} – {{ case.dropoff_location }}</span></a>
 </aside>

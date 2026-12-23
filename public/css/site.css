@@ -128,6 +128,15 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .repli > div, .repli > form { margin-top: 12px; padding: 14px; background: var(--fond); border-radius: 8px; }
 .paire .repli > summary { width: 100%; }
 
+/* Départ et arrivée d'un trajet : rond vide, trait, rond plein. Des bordures et non des
+   fonds, pour rester visibles en contraste élevé. EN: route drawn with borders, so that
+   it survives high contrast mode. */
+.trace { display: grid; gap: 3px; padding-left: 21px; text-align: left; }
+.trace > span { position: relative; overflow-wrap: anywhere; }
+.trace > span::before { content: ""; position: absolute; left: -21px; top: calc(0.65em - 5px); width: 11px; height: 11px; border: 2.5px solid var(--repere); border-radius: 50%; }
+.trace > span:last-child::before { border-width: 5.5px; background: var(--repere); }
+.trace > span:first-child::after { content: ""; position: absolute; left: -16.5px; top: calc(0.65em + 6px); bottom: calc(2px - 0.65em); border-left: 2px solid var(--repere); }
+
 /* ── Accueil ───────────────────────────────────────────────────────────── */
 .accueil { display: flex; flex-direction: column; background: var(--blanc); }
 .accueil > .message { margin: 16px 56px 0; }
@@ -237,7 +246,7 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .centre { width: 100%; max-width: 560px; margin: 0 auto; padding: 40px 20px 48px; }
 .coche { width: 48px; height: 48px; margin-bottom: 16px; border-radius: 50%; background: var(--texte); display: flex; align-items: center; justify-content: center; }
 .centre .date { margin-top: 6px; font-size: 2.375rem; line-height: 1.12; letter-spacing: -1px; }
-.centre .route { margin-top: 8px; font-size: 1.1875rem; }
+.centre .route { display: flex; justify-content: center; margin-top: 12px; font-size: 1.1875rem; }
 .centre .carte { margin-top: 22px; padding: 4px 16px; }
 .centre > .bouton { margin-top: 24px; }
 

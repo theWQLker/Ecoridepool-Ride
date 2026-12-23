@@ -18,7 +18,7 @@
 							<tr{% if ligne.id == case.id %} class="choisie"{% endif %}>
 								<th scope="row"><a href="/employee/reviews?dossier={{ ligne.id }}#dossier"{% if ligne.id == case.id %} aria-current="true"{% endif %}>{{ ligne.driver_name }}<span class="masque">, avis de {{ ligne.author_name }}</span></a></th>
 								<td data-nom="Écrit par">{{ ligne.author_name }}</td>
-								<td data-nom="Trajet">{{ ligne.pickup_location }} → {{ ligne.dropoff_location }}</td>
+								<td data-nom="Trajet">{% include 'partials/route.twig' with {depart: ligne.pickup_location, arrivee: ligne.dropoff_location} only %}</td>
 								<td data-nom="Note">{{ ligne.rating }} sur 5</td>
 							</tr>
 						{% endfor %}
@@ -35,7 +35,7 @@
 				<div>
 					<p class="petit attente"><span class="pastille"></span>À relire</p>
 					<h2 class="dossier-titre" id="dossier-titre">Avis sur {{ case.driver_name }}</h2>
-					<p class="petit sec">Par {{ case.author_name }} · trajet {{ case.pickup_location }} → {{ case.dropoff_location }} du {{ case.departure_time|jour('court') }}</p>
+					<p class="petit sec">Par {{ case.author_name }} · trajet {{ case.pickup_location }} – {{ case.dropoff_location }} du {{ case.departure_time|jour('court') }}</p>
 				</div>
 				<p class="etoiles" role="img" aria-label="Note : {{ case.rating }} sur 5">{% for i in 1..5 %}{{ i <= case.rating ? '★' : '☆' }}{% endfor %}</p>
 				<blockquote>{{ case.comment }}</blockquote>

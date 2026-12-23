@@ -3,7 +3,7 @@
    « passe » : une ligne de la carte des trajets passés, sans action.
    EN: one of the driver's trips. Actions are confirmed in the page with <details>.
    "passe" renders a row of the past trips card. #}
-{% set trajet = carpool.pickup_location ~ ' → ' ~ carpool.dropoff_location %}
+{% set trajet = carpool.pickup_location ~ ' – ' ~ carpool.dropoff_location %}
 {% set reserve = carpool.occupied_seats > 0 %}
 {# Un trajet jamais réservé reste « à venir » après son heure de départ.
    EN: a trip nobody booked keeps its "upcoming" status after its departure time. #}
@@ -23,7 +23,7 @@
 <article{% if not (passe ?? false) %} class="carte pile"{% endif %} aria-labelledby="trajet-{{ carpool.id }}">
 	{% embed 'partials/trip-head.twig' with {
 		id: carpool.id,
-		titre: trajet,
+		lieux: [carpool.pickup_location, carpool.dropoff_location],
 		date: carpool.departure_time,
 		details: carpool.price_per_seat ~ ' crédits par place',
 		valeur: [
@@ -66,7 +66,7 @@
 						<summary class="bouton"><span>Démarrer<span class="long"> le trajet</span></span></summary>
 						<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/start">
 							{% include 'partials/csrf.twig' %}
-							<p>Démarrer {{ trajet }} ? Ni vous ni vos passagers ne pourrez plus annuler.</p>
+							<p>Démarrer le trajet {{ trajet }} ? Ni vous ni vos passagers ne pourrez plus annuler.</p>
 							<button type="submit" class="bouton principal">Oui, démarrer le trajet</button>
 						</form>
 					</details>
@@ -77,7 +77,7 @@
 					<summary class="bouton"><span>Annuler<span class="long"> le trajet</span></span></summary>
 					<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/cancel">
 						{% include 'partials/csrf.twig' %}
-						<p>Annuler {{ trajet }} ? {{ reserve ? 'Chaque passager sera remboursé en entier.' : "Personne n'a réservé, aucun crédit ne bouge." }} Un trajet annulé ne peut pas être rouvert.</p>
+						<p>Annuler le trajet {{ trajet }} ? {{ reserve ? 'Chaque passager sera remboursé en entier.' : "Personne n'a réservé, aucun crédit ne bouge." }} Un trajet annulé ne peut pas être rouvert.</p>
 						<button type="submit" class="bouton danger">Oui, annuler ce trajet</button>
 					</form>
 				</details>
