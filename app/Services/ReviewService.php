@@ -79,13 +79,31 @@ class ReviewService
     /** EN: an employee approves a review; it now counts in the rating. */
     public function approve(int $reviewId): void
     {
-        $this->changeAndRate($reviewId, fn () => $this->reviews->setStatus($reviewId, 'approved'));
+        $this->moderate($reviewId, 'approved');
     }
 
     /** EN: an employee rejects a review; it is neither shown nor counted. */
     public function reject(int $reviewId): void
     {
-        $this->changeAndRate($reviewId, fn () => $this->reviews->setStatus($reviewId, 'rejected'));
+        $this->moderate($reviewId, 'rejected');
+    }
+
+    /**
+     * Un avis se relit une seule fois. Sans ce refus, l'employé lirait « Avis publié »
+     * alors qu'un collègue l'avait déjà refusé.
+     * EN: a review is moderated once; a second decision is refused.
+     *
+     * @throws Refusal
+     */
+    private function moderate(int $reviewId, string $status): void
+    {
+        $done = false;
+        $this->changeAndRate($reviewId, function () use ($reviewId, $status, &$done): void {
+            $done = $this->reviews->moderate($reviewId, $status);
+        });
+        if (!$done) {
+            throw new Refusal('Décision impossible : cet avis est déjà relu, ou supprimé.');
+        }
     }
 
     /** EN: an employee deletes a review. */
