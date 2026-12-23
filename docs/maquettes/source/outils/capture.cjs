@@ -34,6 +34,7 @@ const ecrans = [
   ['15b-mes-trajets-conducteur', 'mes-trajets-conducteur', 'ecrans', [MOBILE], false, true],
   ['16-mes-credits', 'mes-credits', 'ecrans', [MOBILE], false, true],
   ['17-publier', 'publier-un-trajet', 'ecrans', [BUREAU], false, true],
+  ['18-demandes', 'demandes-pour-conduire', 'ecrans', [BUREAU], false, true],
 ];
 const adresse = (page, wf) => pathToFileURL(path.join(source, page + '.html')).href + (wf ? '?wf' : '');
 

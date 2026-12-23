@@ -224,7 +224,7 @@ def espace(liens, actif, qui, role, contenu):
 <main class="travail">{contenu}</main></div>"""
 
 
-EMPLOYE = [("Litiges ouverts", "11-litiges.html", 4), ("Sans réponse", "#sans-reponse", 1), ("Avis à relire", "12-avis.html", 2), ("Décisions prises", "#decisions", 1)]
+EMPLOYE = [("Demandes pour conduire", "18-demandes.html", 2), ("Litiges ouverts", "11-litiges.html", 4), ("Sans réponse", "#sans-reponse", 1), ("Avis à relire", "12-avis.html", 2), ("Décisions prises", "#decisions", 1)]
 ADMIN = [("Statistiques", "14-statistiques.html", ""), ("Utilisateurs", "13-utilisateurs.html", 11), ("Employés", "#employes", 2)]
 OUVERT = '<span class="attente"><span class="pastille"></span>Ouvert</span>'
 
@@ -248,9 +248,26 @@ ecrire("11-litiges.html", "Litiges ouverts", espace(EMPLOYE, "Litiges ouverts", 
 <button type="button" class="bouton large" style="margin-top:8px">Rembourser le passager</button>
 <a class="lien" href="02-detail.html">Voir le trajet</a></aside>"""))
 
+demandes = [("Lucas N.", "ven. 8 janv.", "Renault Megane E-Tech", "IU-705-OI"), ("Emma V.", "sam. 9 janv.", "Peugeot 208", "OI-612-IO")]
+lignes = "".join(
+    f'<tr{" class=choisie" if i == 0 else ""}><th scope="row"><a href="#demande-{i}">{n}</a></th><td>{d}</td><td>{v}</td><td>{p}</td></tr>'
+    for i, (n, d, v, p) in enumerate(demandes))
+ecrire("18-demandes.html", "Demandes pour conduire", espace(EMPLOYE, "Demandes pour conduire", "Julie F.", "Employée", f"""
+<section><h1>Demandes pour conduire</h1><p class="intro">La plus ancienne en premier. Le compte reste passager jusqu'à votre décision.</p>
+<table><thead><tr><th scope="col">Passager</th><th scope="col">Demande</th><th scope="col">Véhicule</th><th scope="col">Plaque</th></tr></thead>
+<tbody>{lignes}</tbody></table></section>
+<aside class="carte"><p class="attente petit"><span class="pastille"></span>En attente</p>
+<h2 style="font-size:20px;margin-top:8px">Lucas N.</h2><p class="petit sec">lucas.n@exemple.fr</p>
+<dl class="lignes" style="margin-top:10px"><div><dt>Permis déclaré</dt><dd>FIC12LN0001</dd></div>
+<div><dt>Véhicule</dt><dd>Renault Megane E-Tech, 2023<br>électrique, 4 places</dd></div><div><dt>Plaque</dt><dd>IU-705-OI</dd></div></dl>
+<p class="petit sec" style="margin:12px 0">Vérifiez que ces informations sont complètes et cohérentes. L'application ne prouve pas que le permis existe.</p>
+<button type="button" class="bouton principal large">Accepter la demande</button>
+<div class="champ" style="margin-top:18px"><label for="motif">Motif du refus, lu par le demandeur</label><input id="motif" type="text" value=""></div>
+<button type="button" class="bouton large" style="margin-top:8px">Refuser la demande</button></aside>"""))
+
 ecrire("12-avis.html", "Avis à relire", f"""<div class="page">
 <header class="entete">{LOGO}<span class="petit sec">Julie F., employée</span></header>
-<nav class="onglets" aria-label="Espace employé"><a href="11-litiges.html">Litiges 4</a><a href="12-avis.html" aria-current="page">Avis 2</a><a href="#decisions">Décisions 1</a></nav>
+<nav class="onglets" aria-label="Espace employé"><a href="18-demandes.html">Demandes 2</a><a href="11-litiges.html">Litiges 4</a><a href="12-avis.html" aria-current="page">Avis 2</a><a href="#decisions">Décisions 1</a></nav>
 <main class="mobile"><p class="attente petit"><span class="pastille"></span>À relire</p>
 <h1>Avis sur Karim B.</h1><p class="petit sec">Par Hugo P. · trajet Lyon → Paris du mar. 5 janv.</p>
 <p class="etoiles" role="img" aria-label="Note : 5 sur 5">★★★★★</p>
@@ -275,7 +292,7 @@ ecrire("13-utilisateurs.html", "Utilisateurs", espace(ADMIN, "Utilisateurs", "Ca
 <button type="button" class="bouton choisi" aria-pressed="true">Tous</button><button type="button" class="bouton">Conducteurs</button><button type="button" class="bouton">Suspendus</button></div>
 <table><thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Rôle</th><th scope="col">Permis</th><th scope="col">Compte</th></tr></thead><tbody>{lignes}</tbody></table></section>
 <aside class="carte"><h2 style="font-size:20px">Karim B.</h2><p class="petit sec" style="margin-bottom:16px">karim.b@exemple.fr · inscrit le 13 déc. 2026</p>
-<p class="petit sec">Rôle</p><div class="roles"><button type="button" class="bouton">Passager</button><button type="button" class="bouton choisi" aria-pressed="true">Conducteur</button><button type="button" class="bouton">Employé</button></div>
+<p class="petit sec">Rôle : un conducteur qui a des trajets garde le sien.</p><div class="roles"><button type="button" class="bouton">Passager</button><button type="button" class="bouton choisi" aria-pressed="true">Conducteur</button><button type="button" class="bouton">Employé</button></div>
 <div class="champ"><label for="permis">N° de permis</label><input id="permis" type="text" value="DRV1001"></div>
 <div class="paire"><button type="button" class="bouton">Annuler</button><button type="button" class="bouton principal">Enregistrer</button></div>
 <p class="petit sec" style="margin-top:18px;padding-top:14px;border-top:1px solid #efefed">Suspendre ferme la session ouverte et bloque la connexion. Les trajets déjà publiés restent dans la liste.</p>
@@ -414,7 +431,7 @@ def schema():
     boite(60, 760, "Mes trajets", "annuler, valider ou signaler, avis", True)
     boite(660, 460, "Mes crédits", "activer 1 600 km ou recharger", True)
     boite(660, 360, "Mon compte", "profil et menu", True)
-    boite(660, 260, "Devenir conducteur", "permis et premier véhicule", True)
+    boite(660, 260, "Demander à conduire", "accord d'un employé nécessaire", True)
     fleche("770,360 770,324")
     fleche("880,290 956,290")
     fleche("170,220 170,256")
@@ -446,6 +463,8 @@ def schema():
     boite(960, 700, "Avis à relire", "publier ou refuser", True)
     boite(660, 700, "Litiges ouverts", "payer ou rembourser", True)
     boite(810, 800, "Connexion", "rôle employé", porte=True)
+    boite(1070, 800, "Demandes pour conduire", "accepter, ou refuser avec motif", True, l=200)
+    fleche("1030,830 1066,830")
     fleche("1070,620 1070,696", "tout va bien : conducteur payé, puis avis", 1064, 640, "end")
     fleche("960,605 770,605 770,696", "problème signalé", 780, 682)
     fleche("280,790 625,790 625,575 956,575", "après l'arrivée", 640, 566)
@@ -505,6 +524,7 @@ securite = "".join(f'<tr><th scope="row">{a}</th><td>{b}</td><td>{c}</td><td>{d}
     ("Accueil, liste, détail", "non", "—", "nom court et note du conducteur, auteur des avis"),
     ("Confirmation", "oui", "passager ou conducteur", "les siennes"), ("Mes trajets, mes crédits", "oui", "compte actif", "les siennes"),
     ("Publier un trajet", "oui", "conducteur", "les siennes"), ("Litiges", "oui", "employé", "noms et e-mails des deux parties"),
+    ("Demandes pour conduire", "oui", "employé", "nom, e-mail, permis déclaré, plaque"),
     ("Avis à relire", "oui", "employé", "auteur et conducteur noté"),
     ("Utilisateurs", "oui", "administrateur", "nom, e-mail, permis"), ("Statistiques", "oui", "administrateur", "aucune, chiffres agrégés")])
 

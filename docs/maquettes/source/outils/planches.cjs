@@ -64,6 +64,7 @@ const ensemble = (charte) => ({
       m('Mes trajets, mobile', 'ecrans/mes-trajets-conducteur_mobile.png'),
     ]),
     groupe('Espaces internes, employé et administrateur', [
+      m('Demandes pour conduire', 'ecrans/demandes-pour-conduire_bureau.png'),
       m('Litiges ouverts', 'ecrans/litiges_bureau.png'),
       m('Utilisateurs', 'ecrans/utilisateurs_bureau.png'),
       m('Statistiques', 'ecrans/statistiques_bureau.png'),
