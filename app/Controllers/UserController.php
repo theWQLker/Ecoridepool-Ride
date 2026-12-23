@@ -66,6 +66,10 @@ class UserController
                 ) {
                     return $this->jsonResponse($response, ['error' => 'Détails du véhicule manquants / Missing vehicle details'], 400);
                 }
+                // Le format est contrôlé par AccountService::register.
+                if (empty($data['license_number'])) {
+                    return $this->jsonResponse($response, ['error' => 'Numéro de permis manquant / Missing licence number'], 400);
+                }
 
                 $vehicle = [
                     'make'         => $data['make'],
@@ -82,20 +86,18 @@ class UserController
                 'email' => $data['email'],
                 'password' => $hashedPassword,
                 'role' => $role,
-                'phone_number' => $data['phone_number'] ?? null
+                'phone_number' => $data['phone_number'] ?? null,
+                'license_number' => $data['license_number'] ?? null
             ], $vehicle);
 
             return $this->jsonResponse($response, ['message' => 'Utilisateur enregistré avec succès / User registered successfully'], 201);
         } catch (Refusal $refusal) {
             return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
         } catch (PDOException $e) {
+            // Le détail SQL reste dans le journal : il peut contenir le numéro de
+            // permis ou la plaque, et décrit la base.
             error_log("Erreur DB : " . $e->getMessage());
-            return $this->jsonResponse(
-                $response,
-                ['error' => $e->getMessage()],
-                400
-            );
-            //return $this->jsonResponse($response, ['error' => 'Erreur de base de données / Database error'], 500);
+            return $this->jsonResponse($response, ['error' => 'Inscription impossible : vérifiez les informations.'], 400);
         }
     }
 

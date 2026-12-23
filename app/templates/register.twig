@@ -51,10 +51,15 @@
 					<option value="driver">Conducteur / Driver</option>
 				</select>
 			</label>
-			<p class="text-sm text-gray-600">Un compte conducteur peut aussi réserver des places chez un autre conducteur. Un compte passager peut devenir conducteur plus tard, depuis son profil.</p>
+			<p class="text-sm text-gray-600">Un conducteur peut aussi réserver. Un passager peut demander à conduire plus tard.</p>
 
-			{# Bloc véhicule (visible uniquement si rôle driver) / Vehicle block (driver only) #}
+			{# Permis et véhicule (visibles uniquement si rôle driver) / Licence and vehicle (driver only) #}
 			<div id="vehicle-details" class="hidden">
+				<label class="block mt-4">
+					<span class="text-gray-700">Numéro de permis / Licence Number</span>
+					<input id="license_number" name="license_number" type="text" minlength="5" maxlength="20" pattern="[A-Za-z0-9]+" title="De 5 à 20 lettres ou chiffres, sans espace" autocomplete="off" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
+				</label>
+
 				<h3 class="text-lg font-semibold mt-4 mb-2">Détails du Véhicule / Vehicle Details</h3>
 
 				<label class="block">
@@ -112,7 +117,16 @@ const vehBlock = document.getElementById('vehicle-details');
 const pwd = document.querySelector('input[name="password"]');
 const confirm = document.querySelector('input[name="password_confirm"]');
 
-roleSel.addEventListener('change', () => vehBlock.classList.toggle('hidden', roleSel.value !== 'driver'));
+// Obligatoires seulement quand ils sont visibles, sinon un passager ne pourrait
+// pas envoyer le formulaire. Aussi au chargement : le navigateur peut remettre
+// le choix précédent.
+const showDriverFields = () => {
+const drives = roleSel.value === 'driver';
+vehBlock.classList.toggle('hidden', !drives);
+vehBlock.querySelectorAll('input, select').forEach(field => field.required = drives);
+};
+roleSel.addEventListener('change', showDriverFields);
+showDriverFields();
 
 confirm.addEventListener('input', () => confirm.setCustomValidity(pwd.value === confirm.value ? '' : 'Passwords do not match'));
 });
