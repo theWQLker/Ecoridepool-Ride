@@ -131,7 +131,8 @@ ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
   aux tableaux des employés. Il tient sur une ligne si les deux noms ont la place, sinon les villes
   se mettent l'une sous l'autre. Le CSS compare la longueur des noms à la largeur disponible
   (`@container`) : pas de JavaScript, donc rien ne bouge au chargement. Un navigateur trop ancien
-  garde la version verticale. Dans une phrase, on écrit « Lyon – Paris ». Les maquettes montraient
+  garde la version verticale. L'espace employé est toujours en vertical : dans un tableau, mélanger
+  les deux sens se lisait mal. Dans une phrase, on écrit « Lyon – Paris ». Les maquettes montraient
   la flèche.
 - **Réservation confirmée** : le titre est la confirmation, à côté de la coche. La date était plus
   grosse que lui dans la maquette. Sur téléphone, le bouton « Voir mes trajets » se voit maintenant

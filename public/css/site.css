@@ -328,10 +328,9 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .site thead th { height: 40px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--secondaire); border-bottom-color: var(--trait); overflow-wrap: normal; }
 .site tbody th { font-weight: 400; }
 .site tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
-/* La largeur du tracé ne dépend pas de son texte : la colonne en réserve une. */
-.site :is(th, td):has(.trace) { width: 38%; min-width: 180px; }
-.site th a:has(.trace) { display: flex; }
-.site :is(th a, td) > .trace { flex: 1; }
+/* Espace employé : tracé toujours vertical, pour lire une colonne de haut en bas.
+   EN: staff pages always stack the route, so that a column reads top to bottom. */
+.travail .trace { container-type: normal; }
 .site tr.choisie { background: var(--fond); }
 .site tr.choisie th { font-weight: 600; box-shadow: inset 3px 0 var(--texte); }
 .site tfoot th, .site tfoot td { font-weight: 600; border-bottom: 0; }
