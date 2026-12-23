@@ -1,6 +1,6 @@
 # Maquettes EcoRide
 
-Ces maquettes précèdent la refonte de l'interface. Les pages publiques et passager les suivent maintenant ([fiche technique](../technique/ui-refonte-passager.md), avec les écarts voulus). Les pages conducteur, employé et admin restent à refaire.
+Ces maquettes précèdent la refonte de l'interface. Toutes les pages les suivent maintenant. Les écarts voulus sont expliqués dans deux fiches : [pages publiques et passager](../technique/ui-refonte-passager.md), [conducteur, employé et administration](../technique/ui-refonte-interne.md).
 
 ## Trois écrans en wireframe et en maquette
 
@@ -68,12 +68,7 @@ Karim conduit Léa à Paris le mardi 12, puis rentre à Lyon le jeudi 14 comme p
 
 Le prix conseillé vaut la distance divisée par 20, arrondie au-dessus, avec un minimum de 5. Lyon–Paris : 465 km, donc 24.
 
-## Fonctions prévues, pas encore codées
-
-| Écran | Prévu |
-|---|---|
-| Litiges, conducteurs à valider | liste et dossier côte à côte |
-| Utilisateurs | filtres par rôle et par compte suspendu |
+## Ce que l'application fait autrement
 
 Les maquettes de la liste montrent un trajet complet. L'application ne l'affiche pas : le sujet demande seulement les trajets avec au moins une place.
 

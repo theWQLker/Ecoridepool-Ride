@@ -22,7 +22,9 @@ Cible : niveau AA des WCAG 2.1, la référence du RGAA.
 
 ## Contrôles sur l'application
 
-Pages publiques et passager, le 23 décembre 2026, dans Chrome :
+### Pages publiques et passager
+
+Le 23 décembre 2026, dans Chrome :
 
 | Contrôle | Résultat |
 |---|---|
@@ -34,4 +36,19 @@ Pages publiques et passager, le 23 décembre 2026, dans Chrome :
 
 Les 2 alertes sont des « cibles trop petites » : axe mesure la page sans la faire défiler, et la barre du bas recouvre alors un bouton. En bas de page, l'alerte disparaît.
 
-Un outil automatique ne voit qu'une partie des défauts. **Pas encore fait** : la lecture avec NVDA, un essai sur un vrai téléphone, un audit RGAA complet. Les pages conducteur, employé et admin ont encore des défauts connus : champs sans étiquette, contrastes, pas de `h1`.
+### Pages conducteur, employé et administration
+
+Le 23 décembre 2026, dans Chrome :
+
+| Contrôle | Résultat |
+|---|---|
+| axe, mêmes règles : 136 analyses en 1440, 390 et 320 px et avec un zoom de 200 %, confirmations fermées puis ouvertes | 2 alertes à 320 px, sur « Mes trajets » : la même barre du bas. 0 ailleurs |
+| Largeur de 320 px et zoom à 200 % | rien ne déborde |
+| Clavier seul : publier, démarrer, arriver, annuler, décider, suspendre, changer un rôle | tout est atteint, avec un focus visible |
+| Barre du bas sur téléphone | aucun élément sélectionné au clavier n'est caché dessous |
+| Tableaux sur téléphone | chaque ligne devient une fiche, chaque valeur garde le nom de sa colonne |
+| Graphiques | chaque barre a sa valeur écrite et une phrase pour un lecteur d'écran ; un tableau donne tous les jours |
+
+### Limites
+
+Un outil automatique ne voit qu'une partie des défauts. **Pas encore fait** : la lecture avec NVDA, un essai sur un vrai téléphone, un audit RGAA complet.

@@ -29,7 +29,7 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 - **Email notifications** — passengers are notified on arrival and when the driver cancels (SMTP, optional)
 - **Credits** — 20 at sign-up, free kilometres, simulated top-up, history of every movement, eco bonus on electric trips
 - **Vehicles** — drivers add several vehicles and delete unused ones
-- **Role-based dashboards** — separate views for Admin, Driver, and Passenger
+- **Role-based areas** — drivers publish and run their trips; employees review driver applications, reports and reviews; admins search accounts, change roles, suspend, create employees and read the statistics. Every important action is confirmed in the page and works without JavaScript
 - **Search** — filter by departure, destination, date, free seats, price, duration, driver rating, and eco-friendly cars (electric or hybrid); when a day has no trip, the closest date is offered
 - **Preference management** — MongoDB-backed user preferences
 - **Input rules** — checked on the server, one class for every new account; a failed login never says whether the account exists
@@ -92,7 +92,7 @@ Requires Docker only, no PHP and no `.env`.
 docker compose -f compose.test.yaml run --rm --build tests
 ```
 
-92 PHPUnit tests: input and credit rules, then login, sign-up, search, trips, bookings and roles on a real MySQL 8.0 database. That database is separate from the local one and lives in memory; the tests refuse to start on any other. GitHub runs them on every pull request to `dev` and `main`, with a dependency audit and a build of the production image. To stop the test database afterwards: `docker compose -f compose.test.yaml down`.
+111 PHPUnit tests: input and credit rules, then login, sign-up, search, trips, bookings, roles and the admin area on a real MySQL 8.0 database. That database is separate from the local one and lives in memory; the tests refuse to start on any other. GitHub runs them on every pull request to `dev` and `main`, with a dependency audit and a build of the production image. To stop the test database afterwards: `docker compose -f compose.test.yaml down`.
 
 What they cover, and what they don't (in French): [docs/technique/securite-comptes.md](docs/technique/securite-comptes.md).
 

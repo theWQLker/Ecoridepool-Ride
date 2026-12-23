@@ -236,6 +236,7 @@ La quatrième, **depuis quel état ?**, est une autre tranche.
   [securite-comptes.md](securite-comptes.md).
 - Code mort (`rides`, `carpool.twig`, `ride-history.twig`,
   `driver-carpools.twig`) : `feature/nettoyage`.
-- Chart.js et Tailwind chargés depuis un CDN : passe dédiée.
+- Chart.js et Tailwind chargés depuis un CDN : retirés depuis, voir
+  [ui-refonte-interne.md](ui-refonte-interne.md).
 - Comptes hors jeu d'essai dans TiDB (8 lignes) et `employee2` absent :
   `feature/bdd-schema` (« la base ne contient que le jeu d'essai »).

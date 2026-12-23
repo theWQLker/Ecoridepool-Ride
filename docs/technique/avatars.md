@@ -68,7 +68,7 @@ navigateur reçoit du HTML déjà prêt : il n'a rien à télécharger ailleurs.
 
 ## 5. Ce qui reste (hors de cette tranche)
 
-La page charge encore `cdn.tailwindcss.com` (le CSS), et le tableau de bord
-admin charge `cdn.jsdelivr.net` (les graphiques). Ces services reçoivent l'IP du
-visiteur et la page d'origine, mais pas d'email. À traiter dans une autre
-tranche, en servant ces fichiers depuis le projet.
+La page chargeait encore `cdn.tailwindcss.com` (le CSS), et le tableau de bord
+admin `cdn.jsdelivr.net` (les graphiques). Ces services recevaient l'IP du
+visiteur et la page d'origine, mais pas d'email. Retirés depuis : voir
+[ui-refonte-interne.md](ui-refonte-interne.md).
