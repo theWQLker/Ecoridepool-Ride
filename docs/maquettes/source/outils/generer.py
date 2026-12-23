@@ -332,27 +332,34 @@ ecrire("14-statistiques.html", "Statistiques", espace(ADMIN, "Statistiques", "Ca
 
 
 # ---------------------------------------------------------------- Mes trajets, mes crédits
-def passage(titre, quand, qui, prix, etat, actions):
-    return f"""<article class="carte"><h3 style="font-size:16px">{titre}</h3><p class="petit sec">{quand} · {qui}</p>
-<dl class="lignes"><div><dt>{etat}</dt><dd>{prix} crédits</dd></div></dl>{actions}</article>"""
+def tete(titre, date, details, prix, etat, ton, passe=False):
+    """Haut d'un trajet : date, lieux, statut, prix. « date » : jour, numéro, mois, année ou rien."""
+    jour, numero, mois, annee = date
+    bloc = (f'<p class="jour-passe">{numero} {mois} {annee}</p>' if passe else
+            f'<p class="jour ton-{ton}">{jour}<b>{numero}</b>{mois}{f"<span>{annee}</span>" if annee else ""}</p>')
+    return f"""<div class="voyage">{bloc}<div><h3>{titre}</h3><p class="petit sec">{details}</p></div>
+<p class="fort">{prix} crédits</p><p><span class="etat ton-{ton}">{etat}</span></p></div>"""
 
 
-mes = ('<div class="mobile"><h1>Mes trajets</h1><h2>À venir</h2>'
-       + passage("Lyon → Paris", "Mar. 12 janv., 08:00", "Karim B.", 24, "Réservation confirmée",
-                 '<div class="paire"><a class="bouton" href="02-detail.html">Voir le détail</a><button type="button" class="bouton">Annuler la réservation</button></div>')
-       + '<h2>À valider</h2>'
-       + passage("Grenoble → Lyon", "Dim. 20 déc.", "Sofia R.", 6, "Comment s'est passé ce trajet ?",
-                 '<button type="button" class="bouton principal large">Tout s\'est bien passé</button><a class="lien" href="#probleme">Il y a eu un problème</a>')
-       + '<h2>Passés</h2>'
-       + passage("Lyon → Grenoble", "Ven. 18 déc.", "Nadia T.", 6, "Terminé, avis envoyé", "")
-       + "</div>")
+def passage(*args, actions=""):
+    return f'<article class="carte">{tete(*args)}{actions}</article>'
+
+
+VENIR = '<div class="paire"><a class="bouton" href="02-detail.html">Voir le détail</a><button type="button" class="bouton">Annuler la réservation</button></div>'
+mes = ('<div class="mobile"><h1>Mes trajets</h1><h2>À valider</h2>'
+       + passage("Grenoble → Lyon", ("dim.", 20, "déc.", 2026), "Départ à 17:00 · Sofia R. · 1 place", 6, "Votre réponse est attendue", "attente",
+                 actions='<p style="margin-top:10px">Comment s\'est passé ce trajet ?</p><div class="paire"><button type="button" class="bouton principal">Tout s\'est bien passé</button><button type="button" class="bouton">Il y a eu un problème</button></div>')
+       + '<h2>À venir</h2>'
+       + passage("Lyon → Paris", ("mar.", 12, "janv.", ""), "Départ à 08:00 · Karim B. · 1 place", 24, "Réservation confirmée", "repere", actions=VENIR)
+       + '<h2>Passés</h2><div class="carte">'
+       + tete("Lyon → Grenoble", ("ven.", 18, "déc.", 2026), "Départ à 07:30 · Nadia T. · 1 place", 6, "Terminé, avis envoyé", "neutre", passe=True)
+       + "</div></div>")
 ecrire("15-mes-trajets.html", "Mes trajets", public(mes, "Mes trajets", onglet="Mes trajets"))
 
 # Un conducteur a deux listes : les trajets qu'il conduit, ceux où il est passager.
 mes_conducteur = ('<nav class="onglets" aria-label="Mes trajets"><a href="#conduis">Je conduis</a><a href="#passager" aria-current="page">Je suis passager</a></nav>'
                   '<div class="mobile"><h1>Mes trajets</h1><h2>À venir</h2>'
-                  + passage("Paris → Lyon", "Jeu. 14 janv., 17:00", "Sofia R.", 24, "Réservation confirmée",
-                            '<div class="paire"><a class="bouton" href="02-detail.html">Voir le détail</a><button type="button" class="bouton">Annuler la réservation</button></div>')
+                  + passage("Paris → Lyon", ("jeu.", 14, "janv.", ""), "Départ à 17:00 · Sofia R. · 1 place", 24, "Réservation confirmée", "repere", actions=VENIR)
                   + "</div>")
 ecrire("15b-mes-trajets-conducteur.html", "Mes trajets", public(mes_conducteur, "Mes trajets", onglet="Mes trajets"))
 
@@ -502,21 +509,30 @@ def ratio(a, b):
 
 
 def pastille(c):
-    return f'<span style="display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #c9c9c5;background:{c};margin-right:8px;vertical-align:-2px"></span>{c}'
+    return f'<span style="white-space:nowrap"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #c9c9c5;background:{c};margin-right:8px;vertical-align:-2px"></span>{c}</span>'
 
 
 COULEURS = [("Action", "#15803d", "Le bouton principal de l'écran, et le logo."),
             ("Texte", "#1f2937", "Titres, valeurs, liens, élément sélectionné, focus."),
             ("Texte secondaire", "#4b5563", "Libellés, légendes, bordures de champ."),
             ("Statut en attente", "#b45309", "Litige ouvert, avis à relire."),
-            ("Statut refusé", "#b91c1c", "Complet, compte suspendu, crédits insuffisants.")]
+            ("Statut refusé", "#b91c1c", "Complet, compte suspendu, crédits insuffisants."),
+            ("Repère", "#1e4e79", "Une information : date à venir, réservation confirmée, solde.")]
+# Teintes : (nom, fond, texte posé dessus, usage)
+TEINTES = [("Repère", "#e4edf5", "#1e4e79", "Date à venir, statut confirmé ou en cours, liste vide."),
+           ("Attente", "#fdf0dd", "#8a3c06", "Réponse attendue, problème signalé, réservation pas encore payée."),
+           ("Refus", "#fdecec", "#b91c1c", "Trajet ou réservation annulés."),
+           ("Neutre", "#eceae7", "#1f2937", "Trajet terminé, en attente de passagers."),
+           ("Bloc du solde", "#1e4e79", "#ffffff", "Mon compte : nom et solde."),
+           ("Bloc du solde, texte secondaire", "#1e4e79", "#dbe7f2", "Mon compte : rôle, note, légendes.")]
+teintes = "".join(f'<tr><th scope="row">{n}</th><td>{pastille(f)}</td><td>{pastille(t)}</td><td>{ratio(t, f)}</td><td>{o}</td></tr>' for n, f, t, o in TEINTES)
 couleurs = "".join(
     f'<tr><th scope="row"><b>{n}</b></th><td>{pastille(c)}</td><td>{ratio(c, "#ffffff")}</td><td>{ratio(c, "#f4f4f3")}</td><td>{o}</td></tr>'
     for n, c, o in COULEURS)
 neutres = "".join(f'<tr><th scope="row">{n}</th><td>{pastille(c)}</td><td>{o}</td></tr>' for n, c, o in [
     ("Fond de page", "#f4f4f3", "Fond des écrans, cartes blanches dessus."), ("Blanc", "#ffffff", "Cartes, barres, texte du bouton principal."),
     ("Contour de carte", "#e5e5e3", "Décoratif."), ("Séparateur", "#efefed", "Entre deux lignes."),
-    ("Contour de bouton", "#c9c9c5", "Bouton secondaire, identifié par son texte."), ("Menu actif", "#eceae7", "Entrée choisie."),
+    ("Contour de bouton", "#c9c9c5", "Bouton secondaire, identifié par son texte."), ("Menu actif", "#eceae7", "Entrée choisie, statut terminé."),
     ("Ligne choisie", "#f7f6f4", "Tableau, citation."), ("Barre de graphique", "#d6d5d1", "Toujours avec sa valeur écrite.")])
 
 securite = "".join(f'<tr><th scope="row">{a}</th><td>{b}</td><td>{c}</td><td>{d}</td></tr>' for a, b, c, d in [
@@ -537,7 +553,10 @@ table{{font-size:11.5px}} th,td{{height:auto;padding:6px 8px}} thead th{{height:
 <h2>Couleurs</h2>
 <table><thead><tr><th>Rôle</th><th>Valeur</th><th>Sur blanc</th><th>Sur #f4f4f3</th><th>Où</th></tr></thead><tbody>{couleurs}
 <tr><th scope="row" class="rouge">Retiré</th><td>{pastille("#16a34a")}</td><td class="rouge">{ratio("#16a34a", "#ffffff")}</td><td class="rouge">{ratio("#16a34a", "#f4f4f3")}</td><td>Ancien vert : sous 4,5:1 pour du texte.</td></tr></tbody></table>
-<div class="bloc" style="margin-top:14px;border-left:3px solid #15803d;background:#f4f4f3;padding:14px 18px"><p><b>Règle du vert unique.</b> Le vert veut dire « tapez ici ». Une seule action verte par écran, hors logo (la feuille verte), et aucune sur un écran sans action principale. Jamais de vert sur un titre, une valeur, une énergie ou un statut.</p></div>
+<div class="bloc" style="margin-top:14px;border-radius:10px;background:#f4f4f3;padding:14px 18px"><p><b>Règle du vert unique.</b> Le vert veut dire « tapez ici ». Une seule action verte par écran, hors logo (la feuille verte), et aucune sur un écran sans action principale. Jamais de vert sur un titre, une valeur, une énergie ou un statut. Seule exception : si plusieurs trajets attendent une réponse, chacun garde son bouton vert.</p></div>
+<div class="bloc"><h2>Repère et teintes</h2>
+<p><b>Règle du repère.</b> Le bleu « Repère » veut dire « à savoir ». Il montre une information, jamais un bouton ni un lien. Les teintes sont des fonds, pour une date ou un statut. Le statut est toujours écrit en mots : la couleur ne le dit jamais seule. Pas de barre de couleur sur le bord d'une carte.</p>
+<table style="margin-top:10px"><thead><tr><th>Teinte</th><th>Fond</th><th>Texte</th><th>Contraste</th><th>Où</th></tr></thead><tbody>{teintes}</tbody></table></div>
 <div class="bloc"><h2>Neutres</h2><table><thead><tr><th>Rôle</th><th>Valeur</th><th>Où</th></tr></thead><tbody>{neutres}</tbody></table></div>
 <div class="bloc"><h2>Typographie</h2>
 <p><b>Famille</b> : Inter dans les maquettes, pile système à l'implémentation (aucune police téléchargée).</p>
@@ -547,10 +566,11 @@ table{{font-size:11.5px}} th,td{{height:auto;padding:6px 8px}} thead th{{height:
 <div class="ex"><button class="bouton principal">Action principale</button><button class="bouton">Action secondaire</button><button class="bouton choisi">Sélectionné</button><button class="bouton inactif" disabled>Inactif</button>
 <button class="bouton" style="outline:3px solid #1f2937;outline-offset:2px">Focus visible</button></div>
 <div class="ex" style="margin-top:14px"><div class="champ" style="width:220px"><label for="x">Étiquette visible</label><input id="x" type="text" value="Valeur saisie"></div>
-<span class="attente"><span class="pastille"></span>Ouvert</span><span class="rouge">Complet</span></div>
+<span class="attente"><span class="pastille"></span>Ouvert</span><span class="rouge">Complet</span>
+<p class="jour ton-repere" style="width:64px">mar.<b>12</b>janv.</p><span class="etat ton-repere">Réservation confirmée</span><span class="etat ton-attente">Votre réponse est attendue</span><span class="etat ton-refus">Annulé</span><span class="etat ton-neutre">Terminé</span></div>
 <p style="margin-top:12px"><b>Focus</b> : contour #1f2937 de 3 px, décalé de 2 px. <b>Cible tactile</b> : 44 × 44 px minimum. <b>Champ</b> : bordure #4b5563. <b>Lien</b> : texte #1f2937 souligné.</p></div>
 <div class="bloc"><h2>Besoins d'éco-conception</h2>
-<p>1. Poids de page : moins de 500 Ko par écran, images comprises. 2. Une feuille de style et un script par page ; Chart.js seulement sur Statistiques.
+<p>1. Poids de page : moins de 500 Ko par écran, images comprises. 2. Une feuille de style et un script par page, aucune bibliothèque : les graphiques sont en HTML et CSS.
 3. Images à leur taille d'affichage, en WebP, avec width et height. 4. Aucune police externe à l'implémentation. 5. Listes bornées : une journée de trajets, un historique paginé.</p></div>
 <div class="bloc"><h2>Sécurisation, écran par écran</h2>
 <table><thead><tr><th>Écran</th><th>Session</th><th>Rôle exigé</th><th>Données personnelles affichées</th></tr></thead><tbody>{securite}</tbody></table>
