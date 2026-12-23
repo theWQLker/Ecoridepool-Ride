@@ -18,7 +18,9 @@
 	<div class="travail">
 		<section aria-labelledby="titre">
 			<h1 id="titre">Utilisateurs</h1>
-			<p class="intro">{{ found }} compte{{ found > 1 ? 's' }}{{ criteria ? ' pour cette recherche' }}. {{ found > accounts|length ? 'Les ' ~ accounts|length ~ ' premiers sont affichés : précisez la recherche. ' }}Choisissez un nom pour le modifier.</p>
+			{# Filtre refusé : aucune liste, donc ni nombre ni filtre choisi. #}
+			{% set refuse = error and not accounts %}
+			{% if not refuse %}<p class="intro">{{ found }} compte{{ found > 1 ? 's' }}{{ criteria ? ' pour cette recherche' }}. {{ found > accounts|length ? 'Les ' ~ accounts|length ~ ' premiers sont affichés : précisez la recherche. ' }}Choisissez un nom pour le modifier.</p>{% endif %}
 			{% include 'partials/messages.twig' %}
 
 			<form class="outils" method="GET" action="/admin/users" role="search">
@@ -32,7 +34,7 @@
 			<nav class="pilules" aria-label="Filtrer les comptes">
 				{% for nom, valeurs in filtres %}
 					{% set adresse = texte|merge(valeurs) %}
-					<a class="bouton" href="/admin/users{{ adresse ? '?' ~ adresse|url_encode }}"{% if choix == valeurs %} aria-current="true"{% endif %}>{{ nom }}</a>
+					<a class="bouton" href="/admin/users{{ adresse ? '?' ~ adresse|url_encode }}"{% if choix == valeurs and not refuse %} aria-current="true"{% endif %}>{{ nom }}</a>
 				{% endfor %}
 			</nav>
 
