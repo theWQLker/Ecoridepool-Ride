@@ -19,7 +19,7 @@ final class AccessTest extends DatabaseTestCase
 
         $this->assertSame(403, $this->send('POST', '/driver/carpools')->getStatusCode());
         $this->assertSame(403, $this->send('GET', '/employee')->getStatusCode());
-        $this->assertSame(403, $this->send('DELETE', '/admin/delete-user/1')->getStatusCode());
+        $this->assertSame(403, $this->send('POST', '/admin/users/1/delete')->getStatusCode());
     }
 
     #[TestDox('Un visiteur est renvoyé vers la connexion')]
