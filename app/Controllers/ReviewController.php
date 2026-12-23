@@ -38,13 +38,15 @@ class ReviewController
 
         try {
             $this->reviews->submit($bookingId, (int) $_SESSION['user']['id'], $rating, Input::text($data['comment'] ?? null));
+            $_SESSION['flash'] = 'Avis envoyé. Un employé va le relire avant de le publier.';
         } catch (Refusal $refusal) {
             // Avis déjà donné (double envoi) : retour à l'historique, comme
             // après un envoi réussi.
             if ($refusal->getCode() !== 409) {
-                $response->getBody()->write($refusal->getMessage());
-                return $response->withStatus($refusal->getCode());
+                return $this->renderForm($response, $bookingId, $refusal->getMessage(), array_filter($data, 'is_string'))
+                    ->withStatus($refusal->getCode());
             }
+            $_SESSION['flash'] = $refusal->getMessage();
         }
 
         return $response->withHeader('Location', '/rides')->withStatus(302);
@@ -70,24 +72,34 @@ class ReviewController
         ]);
     }
 
+    /**
+     * Formulaire d'avis pour un trajet terminé.
+     * EN: review form for a completed ride.
+     */
     public function showReviewForm(Request $request, Response $response, array $args): Response
     {
-        if (session_status() === PHP_SESSION_NONE) session_start();
+        return $this->renderForm($response, (int) $args['id']);
+    }
 
-        $userId = $_SESSION['user']['id'] ?? null;
-        $rideRequestId = (int) $args['id'];
+    /**
+     * Le formulaire, avec la raison d'un refus et ce qui était écrit ; ou une page
+     * 403 si ce trajet n'est pas à noter par ce compte.
+     * EN: the form, with the refusal and typed text, or a 403 page.
+     */
+    private function renderForm(Response $response, int $bookingId, ?string $error = null, array $form = []): Response
+    {
+        $ride = (new RideRequest($this->db))->findCompleted($bookingId, (int) $_SESSION['user']['id']);
 
-        $ride = (new RideRequest($this->db))->findCompleted($rideRequestId, (int) $userId);
-
-        if (!$ride) {
-            $response->getBody()->write("Unauthorized or invalid ride.");
-            return $response->withStatus(403);
+        if ($ride === null) {
+            return $this->view->render($response, 'message.twig', [
+                'titre'    => 'Avis impossible',
+                'texte'    => 'Vous ne pouvez noter que vos trajets terminés.',
+                'lien'     => '/rides',
+                'lien_nom' => 'Voir mes trajets',
+            ])->withStatus(403);
         }
 
-        return $this->view->render($response, 'review.twig', [
-            'ride' => $ride,
-            'ride_request_id' => $ride['id']
-        ]);
+        return $this->view->render($response, 'review.twig', ['ride' => $ride, 'error' => $error, 'form' => $form]);
     }
 
     /**

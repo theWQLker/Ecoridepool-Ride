@@ -1,0 +1,70 @@
+{% extends "layout.twig" %}
+{% set rubrique = 'compte' %}
+{% set regles = 'App\\Services\\CreditRules::' %}
+{% set km_offerts = (constant(regles ~ 'FREE_KM_CREDITS') * constant(regles ~ 'KM_PER_CREDIT'))|number_format(0, ',', ' ') %}
+
+{% block title %}Mes crédits{% endblock %}
+
+{% block content %}
+	<div class="etroit">
+		<a class="lien" href="{{ redirect ?? '/profile' }}">← {{ redirect ? 'Revenir au trajet' : 'Mon compte' }}</a>
+		<h1>Mes crédits</h1>
+		{% include 'partials/messages.twig' %}
+		<section class="carte" aria-label="Solde">
+			<p class="petit sec">Votre solde</p>
+			<p class="gros">{{ balance }} crédit{{ balance > 1 ? 's' }}</p>
+			<p class="petit sec">1 crédit = {{ constant(regles ~ 'KM_PER_CREDIT') }} km partagés</p>
+		</section>
+
+		{% if not free_km_used %}
+			<form class="carte pile" method="POST" action="/profile/free-km">
+				{% include 'partials/csrf.twig' %}
+				{% if redirect %}<input type="hidden" name="redirect" value="{{ redirect }}">{% endif %}
+				<div>
+					<h2>{{ km_offerts }} km offerts</h2>
+					<p class="petit sec">{{ constant(regles ~ 'FREE_KM_CREDITS') }} crédits ajoutés, une seule fois.</p>
+				</div>
+				<button type="submit" class="bouton principal large">Activer mes {{ km_offerts }} km offerts</button>
+			</form>
+		{% endif %}
+
+		{# Aucun champ de carte : rien n'est payé, et c'est écrit. #}
+		<form id="recharge" class="carte pile" method="POST" action="/profile/top-up">
+			{% include 'partials/csrf.twig' %}
+			{% if redirect %}<input type="hidden" name="redirect" value="{{ redirect }}">{% endif %}
+			<h2 id="titre-recharge">Recharger</h2>
+			<fieldset class="choix" aria-labelledby="titre-recharge">
+				{% for amount in constant(regles ~ 'TOP_UP_AMOUNTS') %}
+					<label><input type="radio" name="amount" value="{{ amount }}" required>{{ amount }} crédits</label>
+				{% endfor %}
+			</fieldset>
+			<button type="submit" class="bouton large">Ajouter les crédits choisis</button>
+			<p class="petit sec">Paiement simulé : aucune carte n'est demandée.</p>
+		</form>
+
+		<section class="carte">
+			<h2>Historique</h2>
+			{% set noms = {
+				'signup': 'Inscription',
+				'free_km': 'Kilomètres offerts',
+				'topup': 'Recharge (paiement simulé)',
+				'booking': 'Réservation',
+				'earning': 'Gain conducteur',
+				'eco_bonus': 'Bonus éco',
+				'refund': 'Remboursement'
+			} %}
+			{% set solde = balance %}
+			<ul class="mouvements">
+				{% for movement in history %}
+					<li>
+						<span>{{ noms[movement.type] }}{% if movement.pickup_location %} {{ movement.pickup_location }} → {{ movement.dropoff_location }}{% endif %}</span>
+						<span class="montant">{{ movement.amount > 0 ? '+' : '−' }}{{ movement.amount|abs }}</span>
+						<span class="sec">{{ movement.created_at|jour('court', true)|capitalize_premiere }} {{ movement.created_at|date('Y', 'Europe/Paris') }}</span>
+						<span class="sec solde">solde {{ solde }}</span>
+					</li>
+					{% set solde = solde - movement.amount %}
+				{% endfor %}
+			</ul>
+		</section>
+	</div>
+{% endblock %}

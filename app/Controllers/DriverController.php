@@ -5,7 +5,6 @@ namespace App\Controllers;
 use App\Services\AccountRules;
 use App\Services\AccountService;
 use App\Services\Refusal;
-use App\Services\VehicleService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
@@ -55,38 +54,6 @@ class DriverController
             error_log('registerDriver : ' . $e->getMessage());
             return $this->jsonResponse($response, ['error' => 'Inscription impossible pour le moment. Réessayez plus tard.'], 500);
         }
-    }
-
-    /**
-     * Ajoute un véhicule au conducteur connecté.
-     * EN: adds a vehicle to the logged-in driver.
-     */
-    public function addVehicle(Request $request, Response $response): Response
-    {
-        try {
-            (new VehicleService($this->db))->add((int) $_SESSION['user']['id'], (array) $request->getParsedBody());
-            $_SESSION['flash'] = 'Véhicule ajouté.';
-        } catch (Refusal $refusal) {
-            $_SESSION['flash'] = $refusal->getMessage();
-        }
-
-        return $response->withHeader('Location', '/profile')->withStatus(302);
-    }
-
-    /**
-     * Supprime un véhicule du conducteur connecté.
-     * EN: deletes one of the logged-in driver's vehicles.
-     */
-    public function deleteVehicle(Request $request, Response $response, array $args): Response
-    {
-        try {
-            (new VehicleService($this->db))->remove((int) $args['id'], (int) $_SESSION['user']['id']);
-            $_SESSION['flash'] = 'Véhicule supprimé.';
-        } catch (Refusal $refusal) {
-            $_SESSION['flash'] = $refusal->getMessage();
-        }
-
-        return $response->withHeader('Location', '/profile')->withStatus(302);
     }
 
     /**

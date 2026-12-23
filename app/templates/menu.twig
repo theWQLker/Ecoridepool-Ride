@@ -1,43 +1,53 @@
 {% extends "layout.twig" %}
+{% set rubrique = 'plan' %}
+
+{% block title %}Plan du site{% endblock %}
 
 {% block content %}
-	<div
-		class="max-w-md mx-auto mt-10 px-4 py-4 bg-white rounded-lg shadow-md text-center w-full px-2">
-
-		{# Titre / Title #}
-		<h2 class="text-xl font-semibold text-gray-800">Menu</h2>
-
-		{# Liens principaux / Main links #}
-		<ul class="mt-4 space-y-4">
-			<li>
-				<a href="/profile" class="block text-lg font-medium text-green-700 hover:underline">
-					My Profile
-				</a>
-			</li>
-
-			{# Un conducteur a deux listes : ses trajets et ses réservations. #}
-			{% if user.role == 'driver' %}
-				<li>
-					<a href="/driver/dashboard" class="block text-lg font-medium text-green-700 hover:underline">
-						Mes trajets de conducteur
-					</a>
-				</li>
+	<div class="etroit">
+		<h1>Plan du site</h1>
+		<section class="carte texte">
+			<h2>Voyager</h2>
+			<ul>
+				<li><a class="lien" href="/">Accueil</a></li>
+				<li><a class="lien" href="/carpools">Covoiturages</a></li>
+			</ul>
+		</section>
+		<section class="carte texte">
+			<h2>Votre compte</h2>
+			<ul>
+				{% if user %}
+					<li><a class="lien" href="/profile">Mon compte</a></li>
+					{% if user.role in ['user', 'driver'] %}
+						<li><a class="lien" href="/profile/credits">Mes crédits</a></li>
+						<li><a class="lien" href="/rides">Mes réservations</a></li>
+					{% endif %}
+					{% if user.role == 'driver' %}
+						<li><a class="lien" href="/driver/dashboard">Mes trajets de conducteur</a></li>
+						<li><a class="lien" href="/driver/carpools/create">Publier un trajet</a></li>
+					{% elseif user.role == 'employee' %}
+						<li><a class="lien" href="/employee">Espace employé</a></li>
+					{% elseif user.role == 'admin' %}
+						<li><a class="lien" href="/admin">Administration</a></li>
+					{% endif %}
+				{% else %}
+					<li><a class="lien" href="/login">Connexion</a></li>
+					<li><a class="lien" href="/register">Créer un compte</a></li>
+				{% endif %}
+			</ul>
+			{% if user %}
+				<form method="POST" action="/logout">
+					{% include 'partials/csrf.twig' %}
+					<button type="submit" class="bouton">Se déconnecter</button>
+				</form>
 			{% endif %}
-			<li>
-				<a href="/rides" class="block text-lg font-medium text-green-700 hover:underline">
-					Mes réservations
-				</a>
-			</li>
-
-			{# Liens /driver/requests et /support retirés : aucune route ne leur
-			   répondait (404). Les demandes de l'ancien modèle n'existent plus,
-			   le contact est dans le panneau d'information de l'en-tête. #}
-		</ul>
-
-		{# Bouton déconnexion / Logout button #}
-		<button onclick="logout()" class="mt-4 w-full bg-red-600 text-white py-2 rounded hover:bg-red-500">
-			Logout
-		</button>
+		</section>
+		<section class="carte texte">
+			<h2>EcoRide</h2>
+			<ul>
+				<li><a class="lien" href="/contact">Contact</a></li>
+				<li><a class="lien" href="/legal">Mentions légales</a></li>
+			</ul>
+		</section>
 	</div>
 {% endblock %}
-

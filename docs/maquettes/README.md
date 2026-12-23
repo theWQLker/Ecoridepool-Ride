@@ -1,6 +1,6 @@
 # Maquettes EcoRide
 
-Ces maquettes précèdent la refonte de l'interface. Elles montrent la cible : une partie des fonctions n'est pas encore codée (liste plus bas).
+Ces maquettes précèdent la refonte de l'interface. Les pages publiques et passager les suivent maintenant ([fiche technique](../technique/ui-refonte-passager.md), avec les écarts voulus). Les pages conducteur, employé et admin restent à refaire.
 
 ## Trois écrans en wireframe et en maquette
 
@@ -72,11 +72,10 @@ Le prix conseillé vaut la distance divisée par 20, arrondie au-dessus, avec un
 
 | Écran | Prévu |
 |---|---|
-| Liste | recherche par date et date la plus proche ; filtres prix, durée et note ; affichage des trajets complets |
-| Détail et confirmation | avis sur la page du trajet, écran de confirmation |
 | Litiges, conducteurs à valider | liste et dossier côte à côte |
 | Utilisateurs | filtres par rôle et par compte suspendu |
-| Menu et pied de page | page Contact |
+
+Les maquettes de la liste montrent un trajet complet. L'application ne l'affiche pas : le sujet demande seulement les trajets avec au moins une place.
 
 La suspension ne retire pas les trajets déjà publiés par le compte : l'écran « Utilisateurs » le dit tel quel.
 

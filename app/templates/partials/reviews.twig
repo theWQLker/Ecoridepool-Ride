@@ -1,0 +1,7 @@
+{# Avis reçus (reviewer_name) ou écrits (driver_name). Date en UTC dans la base.
+   EN: reviews received or written; dates are stored in UTC. #}
+<ul>
+	{% for review in reviews %}
+		<li><b>{{ review.rating }} sur 5</b> · {{ review.driver_name is defined ? 'pour ' ~ review.driver_name|nom_court : review.reviewer_name|nom_court }}{% if review.created_at is defined %}, le {{ review.created_at|jour('mois', true) }}{% endif %}<p>{{ review.comment }}</p></li>
+	{% endfor %}
+</ul>

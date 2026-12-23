@@ -8,6 +8,7 @@ use App\Services\PrefsService;
 use App\Services\Refusal;
 use App\Services\VehicleService;
 use App\Twig\CsrfExtension;
+use App\Twig\FrenchExtension;
 use DI\Container;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -190,6 +191,7 @@ abstract class DatabaseTestCase extends TestCase
         $csrf = new Guard(new ResponseFactory(), 'csrf', $tokens);
         $csrf->generateToken();
         $twig->addExtension(new CsrfExtension($csrf));
+        $twig->addExtension(new FrenchExtension());
 
         $container = new Container(['db' => $this->db, 'view' => $twig, 'prefs' => new PrefsService('')]);
         AppFactory::setContainer($container);

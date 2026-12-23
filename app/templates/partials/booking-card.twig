@@ -1,0 +1,71 @@
+{# Une réservation du passager. Les boutons suivent les règles du serveur, qui
+   revérifie tout. Annuler et valider demandent une confirmation dans la page, avec
+   <details> : sans JavaScript aussi.
+   EN: one booking. Cancel and validate are confirmed in the page with <details>. #}
+{% set paid = ride.passenger_count * ride.price_per_seat %}
+{% set etat = {
+	'to validate': "Comment s'est passé ce trajet ?",
+	'upcoming': 'Réservation confirmée',
+	'in progress': 'Trajet en cours',
+	'disputed': 'Problème signalé',
+	'completed': 'Terminé' ~ (ride.review_exists ? ', avis envoyé'),
+	'refunded': 'Remboursé',
+	'canceled': 'Annulé et remboursé'
+}[group] %}
+<article class="carte pile" aria-labelledby="trajet-{{ ride.id }}">
+	<div>
+		<h3 id="trajet-{{ ride.id }}">{{ ride.pickup_location }} → {{ ride.dropoff_location }}</h3>
+		<p class="petit sec">{{ ride.departure_time|jour('court')|capitalize_premiere }} {{ ride.departure_time|date('Y, H:i') }} · {{ ride.driver_name|nom_court }} · {{ ride.passenger_count }} place{{ ride.passenger_count > 1 ? 's' }}</p>
+		<dl class="lignes">
+			<div><dt>{{ etat }}</dt><dd>{{ paid }} crédits</dd></div>
+		</dl>
+		{% if group == 'disputed' %}
+			<p class="petit">Un employé va décider ; aucun crédit ne bouge avant.</p>
+		{% endif %}
+		{% if ride.report_comment %}
+			<p class="petit"><b>Votre signalement :</b> {{ ride.report_comment }}</p>
+		{% endif %}
+		{% if ride.decided_at %}
+			<p class="petit"><b>Décision :</b> {{ ride.status == 'refunded' ? 'vous êtes remboursé.' : 'le conducteur est payé.' }}</p>
+		{% endif %}
+	</div>
+
+	{% if group == 'upcoming' %}
+		<div class="paire">
+			<a class="bouton" href="/carpools/{{ ride.carpool_id }}">Voir le détail</a>
+			<details class="repli">
+				<summary class="bouton">Annuler la réservation</summary>
+				<form class="pile" method="POST" action="/rides/{{ ride.id }}/cancel">
+					{% include 'partials/csrf.twig' %}
+					<p>Annuler cette réservation ? {{ paid }} crédits vous seront remboursés.</p>
+					<button type="submit" class="bouton danger">Oui, annuler ma réservation</button>
+				</form>
+			</details>
+		</div>
+	{% elseif group == 'to validate' %}
+		<div class="paire">
+			<details class="repli">
+				<summary class="bouton principal">Tout s'est bien passé</summary>
+				<form class="pile" method="POST" action="/rides/{{ ride.id }}/validate">
+					{% include 'partials/csrf.twig' %}
+					<p>Confirmer ? Le conducteur sera payé, et votre réponse est définitive.</p>
+					<button type="submit" class="bouton principal">Oui, payer le conducteur</button>
+				</form>
+			</details>
+			<details class="repli">
+				<summary class="bouton">Il y a eu un problème</summary>
+				<form class="pile" method="POST" action="/rides/{{ ride.id }}/report">
+					{% include 'partials/csrf.twig' %}
+					<div class="champ">
+						<label for="comment-{{ ride.id }}">Décrivez le problème ({{ constant('App\\Services\\CarpoolService::MAX_REPORT_LENGTH') }} caractères au maximum)</label>
+						<textarea class="saisie" id="comment-{{ ride.id }}" name="comment" required maxlength="{{ constant('App\\Services\\CarpoolService::MAX_REPORT_LENGTH') }}"></textarea>
+					</div>
+					<p class="petit">Votre réponse est définitive.</p>
+					<button type="submit" class="bouton danger">Envoyer le signalement</button>
+				</form>
+			</details>
+		</div>
+	{% elseif group == 'completed' and not ride.review_exists %}
+		<a class="bouton" href="/review/{{ ride.id }}">Laisser un avis</a>
+	{% endif %}
+</article>

@@ -1,0 +1,18 @@
+{# Les quatre champs de recherche, sur l'accueil et sur la liste. Les limites sont
+   celles de CarpoolSearch, qui décide. EN: shared search fields. #}
+<div class="cellule">
+	<label for="pickup">Départ</label>
+	<input id="pickup" name="pickup" type="text" maxlength="255" placeholder="Ville de départ" value="{{ typed.pickup ?? '' }}"{% if errors.pickup ?? null %} aria-invalid="true" aria-describedby="erreurs"{% endif %}>
+</div>
+<div class="cellule">
+	<label for="dropoff">Arrivée</label>
+	<input id="dropoff" name="dropoff" type="text" maxlength="255" placeholder="Ville d'arrivée" value="{{ typed.dropoff ?? '' }}"{% if errors.dropoff ?? null %} aria-invalid="true" aria-describedby="erreurs"{% endif %}>
+</div>
+<div class="cellule">
+	<label for="date">Date</label>
+	<input id="date" name="date" type="date" value="{{ typed.date ?? '' }}"{% if errors.date ?? null %} aria-invalid="true" aria-describedby="erreurs"{% endif %}>
+</div>
+<div class="cellule courte">
+	<label for="min_seats">Places</label>
+	<input id="min_seats" name="min_seats" type="number" min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" value="{{ typed.min_seats ?? '' }}"{% if errors.min_seats ?? null %} aria-invalid="true" aria-describedby="erreurs"{% endif %}>
+</div>

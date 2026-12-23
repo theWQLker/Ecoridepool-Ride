@@ -1,159 +1,66 @@
+{# Mise en page commune. Une page étend ce fichier et remplit ses blocs.
+   « rubrique », posée par la page, dit quelle entrée du menu est la page ouverte.
+   EN: shared layout. "rubrique" is set by each page and marks the current menu entry. #}
+{% set rubrique = rubrique ?? '' %}
+{% set role = user.role ?? null %}
+{% set trajets = {
+	'driver': {url: '/driver/dashboard', nom: 'Mes trajets'},
+	'employee': {url: '/employee', nom: 'Espace employé'},
+	'admin': {url: '/admin', nom: 'Administration'}
+}[role] ?? {url: '/rides', nom: 'Mes trajets'} %}
+{% set compte = role ? {url: '/profile', nom: 'Mon compte'} : {url: '/login', nom: 'Connexion'} %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 	<head>
-		<meta charset="UTF-8"/>
-		<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-		<title>
-			{% block title %}EcoRide
-			{% endblock %}
-		</title>
-		<script src="https://cdn.tailwindcss.com"></script>
-		{# Jeton CSRF de la session, lu par le script ci-dessous. #}
-		<meta name="csrf-name-key" content="{{ csrf.keys.name }}">
-		<meta name="csrf-name" content="{{ csrf.name }}">
-		<meta name="csrf-value-key" content="{{ csrf.keys.value }}">
-		<meta name="csrf-value" content="{{ csrf.value }}">
-		<script>
-			// Ajoute le jeton CSRF en en-têtes à chaque fetch qui modifie quelque
-			// chose (tout sauf GET et HEAD) vers notre propre domaine. Un seul
-			// endroit pour tous les scripts de l'application : un fetch oublié
-			// recevrait 400, et le jeton ne part jamais vers un autre site.
-			// EN: adds the CSRF token headers to every state-changing fetch to our
-			// own origin; the token is never sent to another site.
-			(function () {
-				const meta = (n) => document.querySelector('meta[name="' + n + '"]').content;
-				const fetchOrigine = window.fetch.bind(window);
-				window.fetch = function (ressource, options = {}) {
-					const methode = (options.method || 'GET').toUpperCase();
-					const url = new URL(ressource instanceof Request ? ressource.url : ressource, location.href);
-					if (methode !== 'GET' && methode !== 'HEAD' && url.origin === location.origin) {
-						const entetes = new Headers(options.headers || {});
-						entetes.set(meta('csrf-name-key'), meta('csrf-name'));
-						entetes.set(meta('csrf-value-key'), meta('csrf-value'));
-						options = Object.assign({}, options, { headers: entetes });
-					}
-					return fetchOrigine(ressource, options);
-				};
-			})();
-		</script>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>{% block title %}Covoiturage entre villes{% endblock %} | EcoRide</title>
+		<meta name="description" content="{% block description %}EcoRide, covoiturage entre villes : des trajets payés en crédits, avec des conducteurs notés par leurs passagers.{% endblock %}">
+		{# Une page privée ou un formulaire de compte n'a rien à faire dans un moteur. #}
+		{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+		<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+		<link rel="stylesheet" href="/css/site.css">
+		{# La classe dit au CSS que JavaScript marche : sans elle, tout reste ouvert.
+		   EN: tells the CSS that JavaScript runs; without it nothing is collapsed. #}
+		<script>document.documentElement.classList.add('js')</script>
+		<script src="/js/site.js" defer></script>
+		{% block head %}{% endblock %}
 	</head>
+	<body class="{% block body_class %}site{% endblock %}">
+		<a class="evitement" href="#contenu">Aller au contenu</a>
+		<div class="page">
+			<header class="entete">
+				<a class="logo" href="/">
+					<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a>
+				<nav class="menu" aria-label="Navigation principale">
+					<a href="/"{% if rubrique == 'accueil' %} aria-current="page"{% endif %}>Accueil</a>
+					<a href="/carpools"{% if rubrique == 'covoiturages' %} aria-current="page"{% endif %}>Covoiturages</a>
+					<a href="{{ trajets.url }}"{% if rubrique == 'trajets' %} aria-current="page"{% endif %}>{{ trajets.nom }}</a>
+					<a href="/contact"{% if rubrique == 'contact' %} aria-current="page"{% endif %}>Contact</a>
+					<a href="{{ compte.url }}"{% if rubrique == 'compte' %} aria-current="page"{% endif %}>{{ compte.nom }}</a>
+				</nav>
+				<a class="lien-compte" href="{{ compte.url }}">{{ compte.nom }}</a>
+			</header>
 
-	{# Classe body : layout de base + overflow caché sur la page d’accueil /  
-	   Body classes: base layout + hide scroll on home page #}
-	<body
-		class="bg-gray-100 flex flex-col min-h-screen{% if block('title') matches '/Welcome/' %} overflow-hidden{% endif %}">
+			{# tabindex : le lien d'évitement y place vraiment le focus. #}
+			<main id="contenu" class="{% block main_class %}{% endblock %}" tabindex="-1">{% block content %}{% endblock %}</main>
 
-		{# En-tête : logo + boutons info / login /  
-		       Header: logo + info & login buttons #}
-		<header class="bg-green-800 text-white py-4 shadow-md flex items-center justify-between px-4">
-			<a href="/" class="flex items-center text-xl font-semibold">
-				<img src="/images/ecorlogo.svg" alt="EcoRide logo" class="w-12 h-12 md:w-14 md:h-14"/>
-				<span class="ml-1">EcoRide</span>
-			</a>
+			<footer class="pied">
+				<span>EcoRide, covoiturage entre villes</span>
+				<a href="mailto:contact@ecoride.com">contact@ecoride.com</a>
+				<a href="/contact">Contact</a>
+				<a href="/legal">Mentions légales</a>
+				<a href="/menu">Plan du site</a>
+			</footer>
 
-			<div
-				class="flex items-center gap-4">
-				{# Bouton info (ouvre panneau mentions) / Info toggle button #}
-				<button id="infoToggle" aria-label="Info">
-					<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" d="M8.227 9.469a3.75 3.75 0 017.546 0c0 2.06-1.334 3.03-2.657 3.71C12.11 13.84 11 14.5 11 16M12 18h.01"/>
-					</svg>
-				</button>
-
-				{# Lien login si utilisateur absent / Login link when not authenticated #}
-				{% if not user %}
-					<a href="/login" class="text-sm font-semibold flex items-center gap-1 hover:underline">
-						<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M15 12H3m0 0l4-4m-4 4l4 4m5 4h6a2 2 0 002-2V6a2 2 0 00-2-2h-6"/>
-						</svg>
-						<span>Login</span>
-					</a>
-				{% endif %}
-			</div>
-		</header>
-
-		{# Panneau déroulant “mentions légales” / Sliding info panel #}
-		<div id="infoPanel" class="hidden bg-white text-gray-800 shadow p-4 text-sm mx-4 mt-2 rounded-md">
-			<p>
-				<strong>Mentions légales:</strong>
-				EcoRide respecte la vie privée et la réglementation RGPD.</p>
-			<p>
-				<strong>Contact:</strong>
-				contact@ecoride.com</p>
-		</div>
-
-		{# Contenu principal injecté par chaque page / Main page-specific content #}
-		<main class="flex-grow w-full px-2 sm:px-4 md:px-6 mb-24"> {% block content %}{% endblock %}
-			</main>
-
-			{# URL “My Trips” déterminée selon rôle utilisateur. Un conducteur passe
-			       ensuite à ses réservations par trip-tabs.twig /
-			       Compute “My Trips” URL by user role #}
-			{% set myTripsUrl = '/login' %}
-			{% if user is defined %}
-				{% if user.role == 'driver' %}
-					{% set myTripsUrl = '/driver/dashboard' %}
-				{% elseif user.role == 'user' %}
-					{% set myTripsUrl = '/rides' %}
-				{% endif %}
-			{% endif %}
-
-			{# Barre nav fixe bas d’écran / Fixed bottom navigation bar #}
-			<nav class="fixed bottom-0 w-full bg-white border-t flex justify-around py-2 text-gray-700 text-xs shadow-md z-20">
-				<a href="/" class="flex flex-col items-center">
-					<svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
-					</svg>
-					<span>Search</span>
-				</a>
-
-				<a href="{{ myTripsUrl }}" class="flex flex-col items-center">
-					<svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" d="M3 13l2-5h14l2 5M5 13h14v5a1 1 0 01-1 1h-2a1 1 0 01-1-1H9a1 1 0 01-1 1H6a1 1 0 01-1-1v-5zM7 16h.01M17 16h.01"/>
-					</svg>
-					<span>My Trips</span>
-				</a>
-
-				<a href="{% if user %}/profile{% else %}/login{% endif %}" class="flex flex-col items-center">
-					<svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" d="M12 12c2.21 0 4-1.79 4-4S14.21 4 12 4 8 5.79 8 8s1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-					</svg>
-					<span>
-						{% if user %}Profile{% else %}Login
-						{% endif %}
-					</span>
-				</a>
+			<nav class="barre-basse" aria-label="Navigation mobile">
+				<a href="/carpools"{% if rubrique == 'covoiturages' %} aria-current="page"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Recherche</span></a>
+				<a href="{{ trajets.url }}"{% if rubrique == 'trajets' %} aria-current="page"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 11h16"/></svg><span>{{ trajets.nom }}</span></a>
+				<a href="{{ compte.url }}"{% if rubrique == 'compte' %} aria-current="page"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>{{ role ? 'Compte' : 'Connexion' }}</span></a>
 			</nav>
-
-			{# Script : ouvrir / fermer panneau info + logout fetch #}
-			<script>
-				const infoToggle = document.getElementById('infoToggle');
-const infoPanel = document.getElementById('infoPanel');
-
-infoToggle.addEventListener('click', e => {
-e.stopPropagation();
-infoPanel.classList.toggle('hidden');
-});
-
-document.addEventListener('click', e => {
-if (! infoPanel.classList.contains('hidden') && ! infoPanel.contains(e.target)) {
-infoPanel.classList.add('hidden');
-}
-});
-
-function logout() {
-// La copie de l'utilisateur faite par login.js ne doit pas survivre à la
-// déconnexion sur un poste partagé.
-localStorage.removeItem('user');
-fetch('/logout', {
-method: 'POST',
-credentials: 'same-origin'
-}).then(r => r.json()).then(d => {
-alert(d.message);
-window.location.href = "/";
-}).catch(() => alert("Logout Failed"));
-}
-			</script>
-		</body>
-	</html>
-
+		</div>
+		{# Toujours présente et vide : un lecteur d'écran n'annonce que ce qui y change.
+		   EN: permanent live region, filled by site.js. #}
+		<div id="annonce" class="masque" role="status"></div>
+	</body>
+</html>

@@ -18,6 +18,23 @@ Modèle à copier :
 
 ---
 
+## 2026-12-23 — Accessibilité : focus caché et erreur sans texte
+
+- **Date** : 2026-12-23
+- **Source** : W3C, WCAG 2.2, critère 2.4.11 « Focus Not Obscured (Minimum) », niveau AA —
+  https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html ;
+  critère 3.3.1 « Error Identification », niveau A —
+  https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html
+- **Impact EcoRide** : pas une faille, mais une personne peut être bloquée. Sur téléphone,
+  la barre du bas reste à l'écran : elle peut cacher le bouton sélectionné au clavier. Et
+  les refus passaient par une boîte `alert()`, ou par un code sans explication.
+- **Correction** : `scroll-padding` dans `public/css/site.css`, la solution citée par le
+  W3C, pour que la page défile avant la barre. Chaque refus est maintenant une phrase dans
+  la page, avec le focus dessus. Vérifié au clavier sur 16 pages en 320 px : aucun élément
+  caché. Reste ouvert : pas d'essai avec NVDA
+  ([contrôles](maquettes/accessibilite.md)). Leçon : la couleur rouge ne suffit pas, il
+  faut une phrase.
+
 ## 2026-12-23 — Connexion : deviner si un compte existe
 
 - **Date** : 2026-12-23

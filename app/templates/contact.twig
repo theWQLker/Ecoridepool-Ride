@@ -1,0 +1,28 @@
+{% extends "layout.twig" %}
+{% set rubrique = 'contact' %}
+
+{% block title %}Contact{% endblock %}
+{% block description %}Une question sur un trajet, vos crédits ou votre compte ? Voici comment joindre EcoRide et quoi écrire.{% endblock %}
+{% block robots %}{% endblock %}
+
+{% block content %}
+	<div class="etroit">
+		<h1>Contact</h1>
+		<section class="carte texte">
+			<h2>Par email</h2>
+			<p><a href="mailto:contact@ecoride.com">contact@ecoride.com</a></p>
+			<p>EcoRide est un projet d'examen : cette adresse est celle de l'entreprise fictive du sujet, n'y attendez pas de réponse.</p>
+			{# Pas de formulaire : l'envoi de mails est bloqué chez l'hébergeur, il
+			   ferait croire à un message parti. #}
+		</section>
+		<section class="carte texte">
+			<h2>Sans écrire</h2>
+			<ul>
+				<li>Un problème pendant un trajet : ouvrez <a href="/rides">Mes trajets</a>, puis « Il y a eu un problème ». Un employé étudie chaque signalement.</li>
+				<li>Annuler une réservation : dans <a href="/rides">Mes trajets</a>, avant le départ. Vos crédits sont rendus.</li>
+				<li>Vos crédits et leur historique : dans <a href="/profile/credits">Mes crédits</a>.</li>
+			</ul>
+		</section>
+		<p>Voir aussi les <a href="/legal">mentions légales</a>.</p>
+	</div>
+{% endblock %}

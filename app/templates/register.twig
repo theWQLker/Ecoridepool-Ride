@@ -1,144 +1,57 @@
 {% extends "layout.twig" %}
+{% set rubrique = 'compte' %}
+{% set regles = 'App\\Services\\AccountRules::' %}
+
+{% block title %}Créer un compte{% endblock %}
+{% block description %}Créez un compte EcoRide, passager ou conducteur, et recevez {{ constant('App\\Services\\CreditRules::SIGNUP_CREDITS') }} crédits à l'inscription.{% endblock %}
+{% block robots %}{% endblock %}
 
 {% block content %}
-	<div
-		class="max-w-md mx-auto mt-12 bg-white px-4 py-4 rounded-lg shadow-md w-full">
-
-		{# Titre de la page – Registration page title #}
-		<h2 class="text-xl font-semibold text-center">Inscription / Register</h2>
-
-		{# Formulaire POST vers la route register – Registration POST form #}
-		{# url_for et non path_for : path_for venait de Slim 3 et n'existe plus
-		   dans Twig-View 3, son appel faisait échouer toute la page en 500. #}
-		<form
-			id="registerForm" class="mt-4 space-y-4" method="POST" action="{{ url_for('register') }}" autocomplete="off" enctype="application/x-www-form-urlencoded">{% include 'partials/csrf.twig' %}
-
-			{# Nom complet / Full name #}
-			<label class="block">
-				<span class="text-gray-700">Nom Complet / Full Name</span>
-				<input id="name" name="name" type="text" required minlength="{{ constant('App\\Services\\AccountRules::MIN_NAME_LENGTH') }}" maxlength="{{ constant('App\\Services\\AccountRules::MAX_NAME_LENGTH') }}" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring" placeholder="Jean Dupont">
-			</label>
-
-			{# Le pattern demande seulement un point dans le domaine, comme le serveur.
-			   L'ancien n'était plus lu par les navigateurs récents (tiret non échappé)
-			   et refusait les majuscules. #}
-			<label class="block">
-				<span class="text-gray-700">Email</span>
-				<input id="email" name="email" type="email" required maxlength="{{ constant('App\\Services\\AccountRules::MAX_EMAIL_LENGTH') }}" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Une adresse complète, par exemple jean@exemple.fr" autocomplete="email" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring" placeholder="jean@example.com">
-			</label>
-
-			{# Mot de passe / Password. Pas de maxlength : le navigateur couperait un mot
-			   de passe collé trop long sans rien dire. Le serveur le refuse. #}
-			<label class="block">
-				<span class="text-gray-700">Mot de Passe / Password</span>
-				<input id="password" name="password" type="password" required pattern="{{ constant('App\\Services\\AccountRules::PASSWORD_PATTERN') }}" title="{{ constant('App\\Services\\AccountRules::PASSWORD_HELP') }}" aria-describedby="password_help" autocomplete="new-password" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-				<span id="password_help" class="text-sm text-gray-600">{{ constant('App\\Services\\AccountRules::PASSWORD_HELP') }}</span>
-			</label>
-
-			{# Confirmation mot de passe / Password confirmation #}
-			<label class="block">
-				<span class="text-gray-700">Confirmer le mot de passe / Confirm Password</span>
-				<input name="password_confirm" type="password" required autocomplete="new-password" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-			</label>
-
-			{# Téléphone / Phone #}
-			<label class="block">
-				<span class="text-gray-700">Numéro de Téléphone / Phone Number</span>
-				<input id="phone_number" name="phone_number" type="tel" required maxlength="{{ constant('App\\Services\\AccountRules::MAX_PHONE_LENGTH') }}" inputmode="tel" pattern="{{ constant('App\\Services\\AccountRules::PHONE_PATTERN') }}" title="De 6 à 15 chiffres, par exemple +33 6 12 34 56 78" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-			</label>
-
-			{# Choix du rôle – user ou driver / Role selection – user or driver #}
-			<label class="block">
-				<span class="text-gray-700">Inscription en tant que / Register As</span>
-				<select id="role" name="role" required class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-					<option value="user">Passager / Passenger</option>
-					<option value="driver">Conducteur / Driver</option>
-				</select>
-			</label>
-			<p class="text-sm text-gray-600">Un conducteur peut aussi réserver. Un passager peut demander à conduire plus tard.</p>
-
-			{# Véhicule et engagement (visibles uniquement si rôle driver) / Vehicle and commitment (driver only) #}
-			<div id="vehicle-details" class="hidden">
-				<h3 class="text-lg font-semibold mt-4 mb-2">Détails du Véhicule / Vehicle Details</h3>
-
-				<label class="block">
-					<span class="text-gray-700">Marque / Make</span>
-					<input id="make" name="make" type="text" maxlength="40" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-				</label>
-
-				<label class="block">
-					<span class="text-gray-700">Modèle / Model</span>
-					<input id="model" name="model" type="text" maxlength="40" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-				</label>
-
-				<label class="block">
-					<span class="text-gray-700">Année / Year (1980-2030)</span>
-					<input id="year" name="year" type="number" min="1980" max="2030" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-				</label>
-
-				<label class="block">
-					<span class="text-gray-700">Énergie / Energy Type</span>
-					<select id="energy_type" name="energy_type" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-						<option value="gasoline">Essence / Gasoline</option>
-						<option value="diesel">Diesel</option>
-						<option value="electric">Électrique / Electric</option>
-						<option value="hybrid">Hybride / Hybrid</option>
-					</select>
-				</label>
-
-				<label class="block">
-					<span class="text-gray-700">Immatriculation / License Plate</span>
-					<input id="plate" name="plate" type="text" maxlength="15" pattern="^[A-Z0-9\-]{4,15}$" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-				</label>
-
-				<label class="block">
-					<span class="text-gray-700">Sièges / Seats</span>
-					<input id="seats" name="seats" type="number" min="2" max="8" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring">
-				</label>
-
-				{% include 'partials/commitment-field.twig' only %}
+	<div class="etroit formulaire">
+		<h1>Créer un compte</h1>
+		<p class="sec">{{ constant('App\\Services\\CreditRules::SIGNUP_CREDITS') }} crédits sont offerts à l'inscription. Tous les champs sont obligatoires.</p>
+		{% include 'partials/messages.twig' %}
+		<form id="inscription" class="carte pile" method="POST" action="/register">
+			{% include 'partials/csrf.twig' %}
+			{% if redirect %}<input type="hidden" name="redirect" value="{{ redirect }}">{% endif %}
+			<div class="champ">
+				<label for="name">Nom complet</label>
+				<input class="saisie" id="name" name="name" type="text" required minlength="{{ constant(regles ~ 'MIN_NAME_LENGTH') }}" maxlength="{{ constant(regles ~ 'MAX_NAME_LENGTH') }}" autocomplete="name" value="{{ form.name ?? '' }}">
 			</div>
-
-			<button type="submit" class="w-full bg-green-600 text-white py-2 rounded-md hover:bg-green-700 focus:ring">
-				S'inscrire / Register
-			</button>
+			{# Le pattern demande seulement un point dans le domaine, comme le serveur. #}
+			<div class="champ">
+				<label for="email">Email</label>
+				<input class="saisie" id="email" name="email" type="email" required maxlength="{{ constant(regles ~ 'MAX_EMAIL_LENGTH') }}" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Une adresse complète, par exemple jean@exemple.fr" autocomplete="email" value="{{ form.email ?? '' }}">
+			</div>
+			<div class="champ">
+				<label for="phone_number">Numéro de téléphone</label>
+				<input class="saisie" id="phone_number" name="phone_number" type="tel" required maxlength="{{ constant(regles ~ 'MAX_PHONE_LENGTH') }}" pattern="{{ constant(regles ~ 'PHONE_PATTERN') }}" title="De 6 à 15 chiffres, par exemple +33 6 12 34 56 78" autocomplete="tel" value="{{ form.phone_number ?? '' }}">
+			</div>
+			{# Pas de maxlength sur le mot de passe : le navigateur couperait un mot de
+			   passe collé trop long sans rien dire. Le serveur le refuse. #}
+			<div class="champ">
+				<label for="password">Mot de passe</label>
+				<input class="saisie" id="password" name="password" type="password" required pattern="{{ constant(regles ~ 'PASSWORD_PATTERN') }}" title="{{ constant(regles ~ 'PASSWORD_HELP') }}" aria-describedby="aide-mot-de-passe" autocomplete="new-password">
+				<p id="aide-mot-de-passe" class="petit sec">{{ constant(regles ~ 'PASSWORD_HELP') }}</p>
+			</div>
+			<div class="champ">
+				<label for="password_confirm">Confirmer le mot de passe</label>
+				<input class="saisie" id="password_confirm" name="password_confirm" type="password" required autocomplete="new-password">
+			</div>
+			<fieldset class="choix">
+				<legend>Vous êtes</legend>
+				<label><input type="radio" name="role" value="user"{{ (form.role ?? 'user') != 'driver' ? ' checked' }}>Passager</label>
+				<label><input type="radio" name="role" value="driver"{{ (form.role ?? '') == 'driver' ? ' checked' }}>Conducteur</label>
+			</fieldset>
+			<p class="petit sec">Un conducteur peut aussi réserver. Un passager peut demander à conduire plus tard.</p>
+			<div id="vehicule" class="pile">
+				<h2>Votre véhicule</h2>
+				<p class="petit sec sans-js">À remplir seulement si vous êtes conducteur.</p>
+				{% include 'partials/vehicle-fields.twig' with {form: form, requis: false} only %}
+				{% include 'partials/commitment-field.twig' with {form: form, requis: false} only %}
+			</div>
+			<button type="submit" class="bouton principal large">Créer mon compte</button>
 		</form>
-
-		<p class="text-center text-sm mt-4">
-			Déjà un compte ? / Already have an account?
-			<a href="/login" class="text-green-600 hover:underline">Connectez-vous ici / Login here</a>
-		</p>
+		<p>Déjà un compte ? <a class="lien" href="/login{{ redirect ? '?redirect=' ~ redirect|url_encode }}">Se connecter</a></p>
 	</div>
-
-	{# JS : affiche bloc véhicule + vérifie confirmation mot de passe #}
-	<script defer>
-		document.addEventListener('DOMContentLoaded', () => {
-const roleSel = document.getElementById('role');
-const vehBlock = document.getElementById('vehicle-details');
-const pwd = document.querySelector('input[name="password"]');
-const confirm = document.querySelector('input[name="password_confirm"]');
-
-// Obligatoires seulement quand ils sont visibles, sinon un passager ne pourrait
-// pas envoyer le formulaire. Aussi au chargement : le navigateur peut remettre
-// le choix précédent.
-const showDriverFields = () => {
-const drives = roleSel.value === 'driver';
-vehBlock.classList.toggle('hidden', !drives);
-vehBlock.querySelectorAll('input, select').forEach(field => field.required = drives);
-};
-roleSel.addEventListener('change', showDriverFields);
-showDriverFields();
-
-// Sur les deux champs : corriger le premier après le second compte aussi.
-const comparePasswords = () => confirm.setCustomValidity(pwd.value === confirm.value ? '' : 'Les deux mots de passe sont différents.');
-pwd.addEventListener('input', comparePasswords);
-confirm.addEventListener('input', comparePasswords);
-});
-	</script>
-
-	{# Envoi du formulaire : UserController::register lit un corps JSON.
-	   Sans ce script, le navigateur envoie le formulaire encodé en URL et
-	   le contrôleur répond 400 « champs requis manquants ». #}
-	<script src="/js/register.js"></script>
 {% endblock %}
-

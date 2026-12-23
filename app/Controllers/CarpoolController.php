@@ -8,9 +8,14 @@ use Psr\Container\ContainerInterface;
 use PDO;
 use Slim\Views\Twig;
 use App\Models\Carpool;
+use App\Models\Review;
+use App\Models\RideRequest;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AccountService;
+use App\Services\CarpoolSearch;
 use App\Services\CarpoolService;
+use App\Services\CreditRules;
 use App\Services\PrefsService;
 use App\Services\Refusal;
 use App\Services\TripMailer;
@@ -50,36 +55,43 @@ class CarpoolController
         $this->service  = new CarpoolService($this->db);
     }
 
-    /*--------------------------------------------------------------------
-      listAvailable()
-      FR : Retourne la liste filtrée des covoiturages « upcoming »
-      EN : Return filtered list of upcoming carpools
-    --------------------------------------------------------------------*/
+    /**
+     * Liste des trajets à venir, selon les critères de l'URL. Un critère illisible
+     * donne 400 et une phrase, sans chercher : une liste faite avec la moitié des
+     * filtres serait trompeuse.
+     * EN: upcoming trips matching the URL. An unreadable criterion answers 400 and
+     * nothing is searched.
+     */
     public function listAvailable(Request $request, Response $response): Response
     {
-        $params  = $request->getQueryParams();
-        $filters = [
-            'pickup'   => $params['pickup']    ?? null,
-            'dropoff'  => $params['dropoff']   ?? null,
-            'minSeats' => $params['min_seats'] ?? null,
-            'energy'   => $params['energy']    ?? null,
-            'eco'      => $params['eco']       ?? null,
-        ];
+        $search   = new CarpoolSearch($request->getQueryParams());
+        $criteria = $search->criteria;
+        $carpools = $search->errors ? [] : $this->carpools->search($criteria);
+
+        // Rien ce jour-là : proposer le jour le plus proche, avec les mêmes filtres.
+        $nearest = !$search->errors && !$carpools && isset($criteria['date'])
+            ? $this->carpools->nearestDay($criteria)
+            : null;
 
         return $this->view->render($response, 'carpool-list.twig', [
-            'carpools' => $this->carpools->search($filters),
-            'filters'  => $filters,
-        ]);
+            'carpools'        => $carpools,
+            'criteria'        => $criteria,
+            'typed'           => $search->typed,
+            'errors'          => $search->errors,
+            'nearest'         => $nearest,
+            'filter_count'    => $search->filterCount(),
+            'without_filters' => $search->withoutFilters(),
+        ])->withStatus($search->errors ? 400 : 200);
     }
 
-    /*--------------------------------------------------------------------
-      viewDetail()
-      FR : Affiche détail d’un covoiturage + prefs conducteur
-      EN : Show carpool detail with driver preferences
-    --------------------------------------------------------------------*/
+    /**
+     * Détail d'un trajet. Avec « confirmer=1 », la page demande la deuxième
+     * confirmation : c'est le chemin sans JavaScript. Rien n'est débité par un GET.
+     * EN: trip detail. confirmer=1 shows the second confirmation step (no-JS path).
+     */
     public function viewDetail(Request $request, Response $response, array $args): Response
     {
-        return $this->renderDetail($response, (int) $args['id']);
+        return $this->renderDetail($request, $response, (int) $args['id']);
     }
 
     /**
@@ -101,7 +113,7 @@ class CarpoolController
         // dans CarpoolService::book.
         // EN: drivers may book too, except their own carpool.
         if (!AccountService::travels($_SESSION['user']['role'])) {
-            return $this->renderDetail($response, $carpoolId, 'Un compte employé ou administrateur ne réserve pas de trajet.')
+            return $this->renderDetail($request, $response, $carpoolId, 'Un compte employé ou administrateur ne réserve pas de trajet.')
                 ->withStatus(403);
         }
 
@@ -112,15 +124,13 @@ class CarpoolController
         try {
             $booking = $this->service->book($carpoolId, (int) $_SESSION['user']['id'], $seats);
         } catch (Refusal $refusal) {
-            return $this->renderDetail($response, $carpoolId, $refusal->getMessage())
+            return $this->renderDetail($request, $response, $carpoolId, $refusal->getMessage())
                 ->withStatus($refusal->getCode());
         }
 
-        return $this->renderDetail(
-            $response,
-            $carpoolId,
-            "Réservation confirmée : {$booking['cost']} crédits débités, dont {$booking['commission']} de commission."
-        );
+        // Une redirection : recharger l'écran de confirmation ne renvoie pas la
+        // réservation. EN: redirect after POST, so a reload never books again.
+        return $response->withHeader('Location', "/rides/{$booking['id']}/confirmation")->withStatus(302);
     }
 
     /**
@@ -129,7 +139,7 @@ class CarpoolController
      */
     public function startCarpool(Request $request, Response $response, array $args): Response
     {
-        return $this->driverAction($response, (int) $args['id'], $this->service->start(...));
+        return $this->driverAction($request, $response, (int) $args['id'], $this->service->start(...));
     }
 
     /**
@@ -138,7 +148,7 @@ class CarpoolController
      */
     public function completeCarpool(Request $request, Response $response, array $args): Response
     {
-        return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
+        return $this->driverAction($request, $response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
             $bookingIds = $this->service->arrive($carpoolId, $driverId);
             (new TripMailer($this->db))->arrived($bookingIds);
             $_SESSION['flash'] = 'Arrivée enregistrée. Vous serez payé quand vos passagers auront validé le trajet.';
@@ -151,7 +161,7 @@ class CarpoolController
      */
     public function cancelCarpool(Request $request, Response $response, array $args): Response
     {
-        return $this->driverAction($response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
+        return $this->driverAction($request, $response, (int) $args['id'], function (int $carpoolId, int $driverId): void {
             $bookingIds = $this->service->cancel($carpoolId, $driverId);
             (new TripMailer($this->db))->canceled($bookingIds);
             $_SESSION['flash'] = 'Trajet annulé, réservations remboursées : ' . count($bookingIds) . '.';
@@ -164,12 +174,12 @@ class CarpoolController
      *
      * @param callable(int, int): void $action
      */
-    private function driverAction(Response $response, int $carpoolId, callable $action): Response
+    private function driverAction(Request $request, Response $response, int $carpoolId, callable $action): Response
     {
         try {
             $action($carpoolId, (int) $_SESSION['user']['id']);
         } catch (Refusal $refusal) {
-            return $this->renderDetail($response, $carpoolId, $refusal->getMessage())
+            return $this->renderDetail($request, $response, $carpoolId, $refusal->getMessage())
                 ->withStatus($refusal->getCode());
         }
 
@@ -209,7 +219,7 @@ class CarpoolController
         try {
             $carpool = $this->service->findEditable($carpoolId, (int) $_SESSION['user']['id']);
         } catch (Refusal $refusal) {
-            return $this->renderDetail($response, $carpoolId, $refusal->getMessage())
+            return $this->renderDetail($request, $response, $carpoolId, $refusal->getMessage())
                 ->withStatus($refusal->getCode());
         }
 
@@ -273,16 +283,43 @@ class CarpoolController
     }
 
     /**
-     * Page de détail d'un trajet, avec un message éventuel.
-     * EN: carpool detail page, with an optional message.
+     * Page de détail d'un trajet, avec la raison d'un refus éventuel.
+     * EN: carpool detail page, with an optional refusal message.
      */
-    private function renderDetail(Response $response, int $carpoolId, ?string $message = null): Response
+    private function renderDetail(Request $request, Response $response, int $carpoolId, ?string $error = null): Response
     {
         $carpool = $this->carpools->findWithDetails($carpoolId);
 
         if ($carpool === null) {
-            $response->getBody()->write("Ce trajet n'existe pas.");
-            return $response->withStatus(404);
+            return $this->view->render($response, 'message.twig', [
+                'titre'    => 'Trajet introuvable',
+                'texte'    => "Ce trajet n'existe pas, ou n'existe plus.",
+                'lien'     => '/carpools',
+                'lien_nom' => 'Voir les trajets à venir',
+            ])->withStatus(404);
+        }
+
+        $query  = $request->getQueryParams();
+        $search = (new CarpoolSearch($query))->criteria;
+        $userId = (int) ($_SESSION['user']['id'] ?? 0);
+
+        // Le nombre de places choisi, sinon celui de la recherche, ramené à ce qui
+        // reste : seulement pour l'affichage, book() refuse un nombre incorrect.
+        $asked = ((array) $request->getParsedBody())['passenger_count'] ?? $query['passenger_count'] ?? $search['min_seats'] ?? 1;
+        $free  = (int) $carpool['total_seats'] - (int) $carpool['occupied_seats'];
+        $asked = (int) filter_var($asked, FILTER_VALIDATE_INT);
+        $seats = max(1, min($free, $asked));
+
+        $balance = $userId ? (int) (new User($this->db))->find($userId)['credits'] : 0;
+        $state   = $this->bookingState($carpool, $userId, $balance, $seats);
+        if (in_array($state, ['ouvert', 'solde'], true) && ($query['confirmer'] ?? '') === '1') {
+            // On ne confirme pas un autre nombre que celui demandé, sans le dire.
+            // EN: never confirm a silently reduced number of seats.
+            if ($asked !== $seats) {
+                $error ??= "Choisissez un nombre de places entre 1 et {$free}.";
+            } elseif ($state === 'ouvert') {
+                $state = 'confirmer';
+            }
         }
 
         // Préférences du conducteur (MongoDB) : si la base est injoignable, le
@@ -291,9 +328,41 @@ class CarpoolController
 
         return $this->view->render($response, 'carpool-detail.twig', [
             'carpool'           => $carpool,
+            'reviews'           => (new Review($this->db))->findApprovedFor((int) $carpool['driver_id']),
             'preferences'       => $preferences,
             'prefs_unavailable' => $this->prefs->isUnavailable(),
-            'join_message'      => $message,
+            'state'             => $state,
+            'seats'             => $seats,
+            'balance'           => $balance,
+            'eco_bonus'         => CreditRules::ecoBonus(
+                $seats * (int) $carpool['price_per_seat'],
+                $carpool['energy_type'],
+                CreditRules::commission($seats)
+            ),
+            'criteria'          => $search,
+            'error'             => $error,
         ]);
+    }
+
+    /**
+     * Ce que la carte « Réserver » propose à cette personne. La page n'affiche pas
+     * un bouton que CarpoolService::book refuserait ; lui seul décide.
+     * EN: what the booking card shows. CarpoolService::book remains the authority.
+     */
+    private function bookingState(array $carpool, int $userId, int $balance, int $seats): string
+    {
+        $closed = $carpool['status'] !== 'upcoming' || Carpool::hasLeft($carpool);
+        $booking = $userId ? (new RideRequest($this->db))->findFor($userId, (int) $carpool['id']) : null;
+
+        return match (true) {
+            $userId === (int) $carpool['driver_id']                      => 'proprietaire',
+            $booking !== null && $booking['status'] !== 'canceled'       => 'reserve',
+            $closed                                                      => 'ferme',
+            $carpool['occupied_seats'] >= $carpool['total_seats']        => 'complet',
+            $userId === 0                                                => 'visiteur',
+            !AccountService::travels($_SESSION['user']['role'])          => 'autre',
+            $balance < $seats * (int) $carpool['price_per_seat']         => 'solde',
+            default                                                      => 'ouvert',
+        };
     }
 }
