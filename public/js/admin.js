@@ -1,5 +1,5 @@
 document.addEventListener("DOMContentLoaded", function () {
-  // Update User Role & License Number
+  // Changer un rôle ou corriger un permis | Update role or licence number
   // Chaque compte apparaît deux fois (carte mobile et ligne de tableau) : on
   // lit le rôle et le permis dans le bloc du bouton cliqué, pas le premier
   // élément trouvé dans la page, qui est la carte mobile cachée.
@@ -19,20 +19,11 @@ document.addEventListener("DOMContentLoaded", function () {
         body: JSON.stringify({ role, license_number: license }),
       });
 
-      // Le serveur décide : on affiche son refus au lieu d'un faux succès.
+      // Le serveur décide : on affiche son refus au lieu d'un faux succès. La
+      // page est rechargée dans les deux cas, pour montrer l'état réel du compte.
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        alert(data.error || "Échec de la mise à jour / Update failed");
-        return;
-      }
-      alert(data.message || "User updated successfully");
-
-      if (role !== "driver") {
-        licenseInput.value = "";
-        licenseInput.disabled = true;
-      } else {
-        licenseInput.disabled = false;
-      }
+      alert(data.message || data.error || "Échec de la mise à jour / Update failed");
+      location.reload();
     });
   });
 
@@ -66,20 +57,11 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // Enable/Disable license field on role change
+  // Le permis ne concerne qu'un conducteur | Licence field for drivers only
   document.querySelectorAll(".role-select").forEach((select) => {
     select.addEventListener("change", function () {
-      const licenseInput = this.closest("[data-user-row]").querySelector(
-        ".license-input"
-      );
-      if (licenseInput) {
-        if (this.value === "driver") {
-          licenseInput.disabled = false;
-        } else {
-          licenseInput.value = "";
-          licenseInput.disabled = true;
-        }
-      }
+      const bloc = this.closest("[data-user-row]");
+      bloc.querySelector(".license-input").disabled = this.value !== "driver";
     });
   });
 });

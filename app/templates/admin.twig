@@ -38,6 +38,7 @@
 			<input
 			type="text" id="searchUser" class="w-full px-3 py-2 border border-gray-300 rounded text-sm mb-4" placeholder="Search users...">
 			{# FR : Champ de recherche utilisateur. | EN : User search field. #}
+			<p class="text-sm text-gray-600 mb-4">Un passager devient conducteur quand un employé accepte sa demande. Un conducteur qui a des trajets garde son rôle.</p>
 
 			<div class="max-h-80 overflow-y-auto space-y-4 pr-2">
 				{# FR : Zone défilable pour la liste des utilisateurs. | EN : Scrollable area for user list. #}
@@ -58,19 +59,13 @@
 							<!-- Role selector -->
 							<div>
 								<label class="text-sm font-medium">Role:</label>
-								<select class="role-select w-full border rounded text-sm px-2 py-1 mt-1" data-user-id="{{ user.id }}">
-									<option value="user" {% if user.role == 'user' %} selected {% endif %}>User</option>
-									<option value="driver" {% if user.role == 'driver' %} selected {% endif %}>Driver</option>
-									<option value="employee" {% if user.role == 'employee' %} selected {% endif %}>Employee</option>
-									<option value="admin" {% if user.role == 'admin' %} selected {% endif %}>Admin</option>
-								</select>
+								{% include 'partials/role-select.twig' with {account: user} only %}
 							</div>
 
-							{# Champ permis toujours présent, désactivé hors conducteur : admin.js
-							   doit pouvoir le remplir quand on promeut un passager. #}
+							{# Le permis d'un conducteur se corrige ici. Désactivé pour les autres. #}
 							<div>
 								<label class="text-sm font-medium">License #:</label>
-								<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm mt-1" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
+								<input type="text" autocomplete="off" class="license-input w-full border rounded px-2 py-1 text-sm mt-1" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
 							</div>
 
 							<!-- Action buttons -->
@@ -116,17 +111,12 @@
 
 									<!-- Role selector (desktop) -->
 									<td class="p-2 border">
-										<select class="role-select w-full border rounded text-sm px-2 py-1" data-user-id="{{ user.id }}">
-											<option value="user" {% if user.role == 'user' %} selected {% endif %}>User</option>
-											<option value="driver" {% if user.role == 'driver' %} selected {% endif %}>Driver</option>
-									<option value="employee" {% if user.role == 'employee' %} selected {% endif %}>Employee</option>
-											<option value="admin" {% if user.role == 'admin' %} selected {% endif %}>Admin</option>
-										</select>
+										{% include 'partials/role-select.twig' with {account: user} only %}
 									</td>
 
 									<!-- License field (desktop) -->
 									<td class="p-2 border">
-										<input type="text" class="license-input w-full border rounded px-2 py-1 text-sm" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
+										<input type="text" autocomplete="off" class="license-input w-full border rounded px-2 py-1 text-sm" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
 									</td>
 
 									<!-- Actions -->

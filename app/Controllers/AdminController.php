@@ -8,6 +8,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Models\Carpool;
 use App\Models\CreditMovement;
 use App\Services\AccountService;
+use App\Services\Refusal;
 use PDO;
 use PDOException;
 
@@ -74,29 +75,27 @@ class AdminController
     }
 
     /**
-     * Update User Role and License Number
+     * Changer un rôle, ou corriger le numéro de permis d'un conducteur. Les
+     * règles sont dans AccountService::changeRole.
+     * EN: changes a role or corrects a driver's licence number.
      */
     public function updateUser(Request $request, Response $response, array $args): Response
     {
-        if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
-            return $this->jsonResponse($response, ['error' => 'Non autorisé / Unauthorized'], 403);
+        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
+        $data = json_decode((string) $request->getBody(), true);
+        $data = is_array($data) ? $data : [];
+
+        try {
+            (new AccountService($this->db))->changeRole(
+                (int) $args['id'],
+                $data['role'] ?? null,
+                $data['license_number'] ?? null
+            );
+        } catch (Refusal $refusal) {
+            return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
         }
 
-        $data = json_decode($request->getBody()->getContents(), true);
-        $userId = $args['id'];
-
-        if ($data['role'] === 'driver' && empty($data['license_number'])) {
-            return $this->jsonResponse($response, ['error' => 'License number is required for drivers'], 400);
-        }
-
-        $stmt = $this->db->prepare("UPDATE users SET role = :role, license_number = :license WHERE id = :id");
-        $stmt->execute([
-            'role' => $data['role'],
-            'license' => $data['license_number'] ?? null,
-            'id' => $userId
-        ]);
-
-        return $this->jsonResponse($response, ['message' => 'User updated successfully']);
+        return $this->jsonResponse($response, ['message' => 'Compte mis à jour.']);
     }
 
     /**
@@ -240,13 +239,13 @@ class AdminController
                 'phone_number' => $phone !== '' ? $phone : null,
             ]);
             $_SESSION['flash_admin'] = 'Compte employé créé pour ' . $email . '.';
+        } catch (Refusal) {
+            // Sans permis ni véhicule, le seul refus possible est l'email.
+            $_SESSION['flash_admin'] = 'Compte employé non créé : cet email est déjà utilisé.';
         } catch (PDOException $e) {
-            // 23000 : violation de contrainte, ici l'email déjà pris (UNIQUE).
             // Le détail SQL reste dans le journal, jamais à l'écran.
             error_log('createEmployee : ' . $e->getMessage());
-            $_SESSION['flash_admin'] = $e->getCode() === '23000'
-                ? 'Compte employé non créé : cet email est déjà utilisé.'
-                : 'Compte employé non créé : erreur de base de données.';
+            $_SESSION['flash_admin'] = 'Compte employé non créé : erreur de base de données.';
         }
 
         return $response->withHeader('Location', '/admin')->withStatus(302);
