@@ -1,0 +1,10 @@
+{# Une liste vide : un rond, une phrase, puis de quoi continuer (bloc « suite »).
+   « dessin » : coche (tout est fait) ou agenda (rien pour l'instant).
+   EN: empty list. A round icon, one sentence, then a way forward ("suite" block). #}
+<div class="carte rien">
+	<span class="rond ton-repere"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="{{ dessin == 'coche' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M5 6h14v14H5zM8 3v4M16 3v4M5 11h14' }}"/></svg></span>
+	<div>
+		<h2>{{ titre }}</h2>
+		{% block suite %}{% endblock %}
+	</div>
+</div>

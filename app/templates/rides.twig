@@ -14,12 +14,11 @@
 		{% set sections = {
 			'À valider': ['to validate'],
 			'À venir': ['in progress', 'upcoming'],
-			'Problèmes signalés': ['disputed'],
-			'Passés': ['completed', 'refunded', 'canceled']
+			'Problèmes signalés': ['disputed']
 		} %}
 		{% for titre, groupes in sections %}
 			{% if groupes|filter(g => grouped_rides[g] ?? null) %}
-				<h2>{{ titre }}</h2>
+				<h2 class="titre-section">{{ titre }}</h2>
 				{% for group in groupes %}
 					{% for ride in grouped_rides[group] ?? [] %}
 						{% include 'partials/booking-card.twig' with {ride: ride, group: group} %}
@@ -27,12 +26,31 @@
 				{% endfor %}
 			{% endif %}
 		{% endfor %}
+
+		{# Une seule carte pour les trajets passés, le plus récent en premier.
+		   EN: past trips share one card, most recent first. #}
+		{% set passes = [] %}
+		{% for group in ['completed', 'refunded', 'canceled'] %}
+			{% for ride in grouped_rides[group] ?? [] %}
+				{% set passes = passes|merge([{ride: ride, group: group}]) %}
+			{% endfor %}
+		{% endfor %}
+		{% if passes %}
+			<h2 class="titre-section">Passés</h2>
+			<ul class="carte passes">
+				{% for ligne in passes|sort((a, b) => b.ride.departure_time <=> a.ride.departure_time) %}
+					<li>{% include 'partials/booking-card.twig' with {ride: ligne.ride, group: ligne.group, passe: true} %}</li>
+				{% endfor %}
+			</ul>
+		{% endif %}
+
 		{% if grouped_rides is empty %}
-			<div class="carte vide">
-				<h2>Aucune réservation</h2>
-				<p class="sec">Vos trajets réservés s'affichent ici.</p>
-				<a class="bouton principal" href="/carpools">Chercher un trajet</a>
-			</div>
+			{% embed 'partials/empty-state.twig' with {dessin: 'agenda', titre: 'Aucune réservation'} %}
+				{% block suite %}
+					<p class="petit sec">Vos trajets réservés s'affichent ici.</p>
+					<div class="restes"><a class="bouton principal" href="/carpools">Chercher un trajet</a></div>
+				{% endblock %}
+			{% endembed %}
 		{% endif %}
 	</div>
 {% endblock %}

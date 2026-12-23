@@ -7,15 +7,18 @@
 
 {% block content %}
 	<div class="etroit">
-		<h1>Mes trajets</h1>
+		{# Sans aucun trajet, ce bouton passe dans l'état vide : un seul vert par écran.
+		   EN: with no trip at all, this button moves to the empty state. #}
+		<div class="titre-action">
+			<h1>Mes trajets</h1>
+			{% if carpools %}<a class="bouton principal" href="/driver/carpools/create">Publier un trajet</a>{% endif %}
+		</div>
 		{% include 'partials/trip-tabs.twig' with {current: '/driver/dashboard'} %}
 		{% include 'partials/messages.twig' %}
-		<a class="bouton principal" href="/driver/carpools/create">Publier un trajet</a>
 
 		{% set sections = {
 			'En cours': carpools|filter(c => c.status == 'in progress'),
-			'À venir': carpools|filter(c => c.status == 'upcoming'),
-			'Passés': carpools|filter(c => c.status not in ['upcoming', 'in progress'])|reverse
+			'À venir': carpools|filter(c => c.status == 'upcoming')
 		} %}
 		{% for titre, trajets_section in sections %}
 			{% if trajets_section %}
@@ -25,11 +28,24 @@
 				{% endfor %}
 			{% endif %}
 		{% endfor %}
+
+		{% set passes = carpools|filter(c => c.status not in ['upcoming', 'in progress'])|reverse %}
+		{% if passes %}
+			<h2 class="titre-section">Passés</h2>
+			<ul class="carte passes">
+				{% for carpool in passes %}
+					<li>{% include 'partials/driver-carpool.twig' with {carpool: carpool, passe: true} %}</li>
+				{% endfor %}
+			</ul>
+		{% endif %}
+
 		{% if carpools is empty %}
-			<div class="carte vide">
-				<h2>Aucun trajet publié</h2>
-				<p class="sec">Les trajets que vous proposez s'affichent ici.</p>
-			</div>
+			{% embed 'partials/empty-state.twig' with {dessin: 'agenda', titre: 'Aucun trajet publié'} %}
+				{% block suite %}
+					<p class="petit sec">Les trajets que vous proposez s'affichent ici.</p>
+					<div class="restes"><a class="bouton principal" href="/driver/carpools/create">Publier un trajet</a></div>
+				{% endblock %}
+			{% endembed %}
 		{% endif %}
 
 		<section class="carte avis" aria-labelledby="titre-avis">

@@ -1,34 +1,45 @@
 {# Une réservation du passager. Les boutons suivent les règles du serveur, qui
    revérifie tout. Annuler et valider demandent une confirmation dans la page, avec
    <details> : sans JavaScript aussi.
-   EN: one booking. Cancel and validate are confirmed in the page with <details>. #}
+   « passe » : une ligne de la carte des trajets passés.
+   EN: one booking. Cancel and validate are confirmed in the page with <details>.
+   "passe" renders a row of the past trips card. #}
 {% set paid = ride.passenger_count * ride.price_per_seat %}
 {% set etat = {
-	'to validate': "Comment s'est passé ce trajet ?",
-	'upcoming': 'Réservation confirmée',
-	'in progress': 'Trajet en cours',
-	'disputed': 'Problème signalé',
-	'completed': 'Terminé' ~ (ride.review_exists ? ', avis envoyé'),
-	'refunded': 'Remboursé',
-	'canceled': 'Annulé et remboursé'
+	'to validate': ['Votre réponse est attendue', 'attente'],
+	'upcoming': ['Réservation confirmée', 'repere'],
+	'in progress': ['Trajet en cours', 'repere'],
+	'disputed': ['Problème signalé', 'attente'],
+	'completed': ['Terminé' ~ (ride.review_exists ? ', avis envoyé'), 'neutre'],
+	'refunded': ['Remboursé', 'neutre'],
+	'canceled': ['Annulé et remboursé', 'refus']
 }[group] %}
-<article class="carte pile" aria-labelledby="trajet-{{ ride.id }}">
-	<div>
-		<h3 id="trajet-{{ ride.id }}">{{ ride.pickup_location }} → {{ ride.dropoff_location }}</h3>
-		<p class="petit sec">{{ ride.departure_time|jour('court')|capitalize_premiere }} {{ ride.departure_time|date('Y, H:i') }} · {{ ride.driver_name|nom_court }} · {{ ride.passenger_count }} place{{ ride.passenger_count > 1 ? 's' }}</p>
-		<dl class="lignes">
-			<div><dt>{{ etat }}</dt><dd>{{ paid }} crédits</dd></div>
-		</dl>
-		{% if group == 'disputed' %}
-			<p class="petit">Un employé va décider ; aucun crédit ne bouge avant.</p>
-		{% endif %}
-		{% if ride.report_comment %}
-			<p class="petit"><b>Votre signalement :</b> {{ ride.report_comment }}</p>
-		{% endif %}
-		{% if ride.decided_at %}
-			<p class="petit"><b>Décision :</b> {{ ride.status == 'refunded' ? 'vous êtes remboursé.' : 'le conducteur est payé.' }}</p>
-		{% endif %}
-	</div>
+<article{% if not (passe ?? false) %} class="carte pile"{% endif %} aria-labelledby="trajet-{{ ride.id }}">
+	{% embed 'partials/trip-head.twig' with {
+		id: ride.id,
+		titre: ride.pickup_location ~ ' → ' ~ ride.dropoff_location,
+		date: ride.departure_time,
+		details: ride.driver_name|nom_court ~ ' · ' ~ ride.passenger_count ~ ' place' ~ (ride.passenger_count > 1 ? 's'),
+		valeur: paid ~ ' crédits',
+		etats: [etat]
+	} %}
+		{% block suite %}
+			{% if group == 'to validate' %}
+				<p>Comment s'est passé ce trajet ?</p>
+			{% elseif group == 'disputed' %}
+				<p class="petit">Un employé va décider ; aucun crédit ne bouge avant.</p>
+			{% endif %}
+			{% if ride.report_comment %}
+				<p class="petit"><b>Votre signalement :</b> {{ ride.report_comment }}</p>
+			{% endif %}
+			{% if ride.decided_at %}
+				<p class="petit"><b>Décision :</b> {{ ride.status == 'refunded' ? 'vous êtes remboursé.' : 'le conducteur est payé.' }}</p>
+			{% endif %}
+			{% if group == 'completed' and not ride.review_exists %}
+				<a class="bouton" href="/review/{{ ride.id }}">Laisser un avis<span class="masque"> sur le trajet {{ titre }}</span></a>
+			{% endif %}
+		{% endblock %}
+	{% endembed %}
 
 	{% if group == 'upcoming' %}
 		<div class="paire">
@@ -65,7 +76,5 @@
 				</form>
 			</details>
 		</div>
-	{% elseif group == 'completed' and not ride.review_exists %}
-		<a class="bouton" href="/review/{{ ride.id }}">Laisser un avis</a>
 	{% endif %}
 </article>
