@@ -24,7 +24,7 @@
 					</tbody>
 				</table>
 			{% else %}
-				<p class="carte">Aucune demande à traiter.</p>
+				{% include 'partials/employee-empty.twig' with {titre: 'Aucune demande à traiter'} %}
 			{% endif %}
 		</section>
 		{% if case %}{% include 'partials/driver-application.twig' with {application: case, open: true, form: form} %}{% endif %}

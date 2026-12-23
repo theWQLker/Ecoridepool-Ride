@@ -25,7 +25,7 @@
 					</tbody>
 				</table>
 			{% else %}
-				<p class="carte">Aucun avis à relire.</p>
+				{% include 'partials/employee-empty.twig' with {titre: 'Aucun avis à relire'} %}
 			{% endif %}
 		</section>
 		{% if case %}

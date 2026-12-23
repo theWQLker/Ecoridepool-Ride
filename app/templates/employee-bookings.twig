@@ -27,7 +27,7 @@
 					</tbody>
 				</table>
 			{% else %}
-				<p class="carte">{{ litiges ? 'Aucun litige à traiter.' : 'Aucun trajet sans réponse.' }}</p>
+				{% include 'partials/employee-empty.twig' with {titre: litiges ? 'Aucun litige à traiter' : 'Aucun trajet sans réponse'} %}
 			{% endif %}
 		</section>
 		{% if case %}{% include 'partials/booking-case.twig' with {case: case, open: true} %}{% endif %}
