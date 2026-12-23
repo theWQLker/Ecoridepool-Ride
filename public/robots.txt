@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /admin
+Disallow: /driver
+Disallow: /employee
+Disallow: /profile
+Disallow: /review
+Disallow: /rides
+
+Sitemap: https://ecoridepool.onrender.com/sitemap.xml

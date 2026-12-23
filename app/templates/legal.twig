@@ -1,57 +1,36 @@
 {% extends "layout.twig" %}
+{% set rubrique = 'legal' %}
 
-{% block title %}Legal Notice | EcoRide
-{% endblock %}
+{% block title %}Mentions légales{% endblock %}
+{% block description %}Qui a fait EcoRide, où le site est hébergé, quelles données sont gardées et quels sont vos droits.{% endblock %}
+{% block robots %}{% endblock %}
 
 {% block content %}
-	<div
-		class="max-w-md mx-auto mt-6 bg-white rounded-xl shadow-md p-5 text-sm text-gray-800 border border-green-600 space-y-4">
-
-		{# Titre section légal / Legal section heading #}
-		<h3 class="text-lg font-semibold text-green-700 text-center">
-			Legal Notice & Support – Mentions légales et contact
-		</h3>
-
-		{# Engagement RGPD / GDPR commitment #}
-		<p>
-			<strong>EcoRide</strong>
-			is committed to protecting your personal data in accordance with the
-			<strong>General Data Protection Regulation&nbsp;(GDPR / RGPD)</strong>.
-		</p>
-
-		{# Données stockées / Data stored #}
-		<p>
-			<strong>Data collected:</strong>
-			name, email, ride history, vehicle and carpool preferences
-						(stored in a secure MongoDB database).
-			For drivers, the date on which they certified that they hold a valid driving licence and an insured car. We do
-			not ask for the licence number. When a passenger applies to drive, an employee reads the name, email and
-			vehicle declared.
-		</p>
-
-		{# Droits utilisateurs / User rights #}
-		<p>
-			<strong>Your rights:</strong>
-			In accordance with the RGPD, you can:
-			<ul class="list-disc list-inside ml-4 mt-1">
-				<li>Request access to your data</li>
-				<li>Correct inaccurate information</li>
-				<li>Request deletion of your personal data</li>
+	<div class="etroit">
+		<h1>Mentions légales</h1>
+		<section class="carte texte">
+			<h2>Le site</h2>
+			<p>EcoRide est un projet réalisé pour l'examen du titre professionnel Développeur web et web mobile. L'entreprise est fictive : aucun trajet réel n'est vendu et les paiements sont simulés.</p>
+			<p>Contact : <a href="mailto:contact@ecoride.com">contact@ecoride.com</a>, l'adresse fictive du sujet. Voir la page <a href="/contact">Contact</a>.</p>
+		</section>
+		<section class="carte texte">
+			<h2>Hébergement</h2>
+			<p>L'application est hébergée par Render, la base des comptes et des trajets par TiDB Cloud, et la base des préférences par MongoDB Atlas.</p>
+		</section>
+		<section class="carte texte">
+			<h2>Vos données</h2>
+			<p>Le site garde :</p>
+			<ul>
+				<li>votre nom, votre email, votre numéro de téléphone et votre mot de passe, haché, donc illisible ;</li>
+				<li>vos trajets, vos réservations, vos mouvements de crédits, vos avis et vos signalements ;</li>
+				<li>vos préférences de voyage, dans une base MongoDB à part ;</li>
+				<li>pour un conducteur, ses véhicules et la date à laquelle il a certifié avoir un permis valide et une voiture assurée. Le numéro de permis n'est pas demandé.</li>
 			</ul>
-		</p>
-
-		{# Contact assistance / Support contact #}
-		<p>
-			<strong>Support contact:</strong>
-			<a href="mailto:contact@ecoride.com" class="text-green-700 hover:underline">contact@ecoride.com</a>
-		</p>
-
-		{# Note examen / Exam disclaimer #}
-		<p class="text-xs text-gray-500 italic mt-4">
-			This platform is developed as part of the “Développeur Web et Web Mobile” national certification exam.
-						All features — including data compliance — try to reflect real-world development practices.
-		</p>
-
+			<p>Les visiteurs voient le prénom et l'initiale d'un conducteur, sa voiture sans la plaque, sa note, ses préférences et ses avis, signés du prénom et de l'initiale du passager. Quand un passager demande à conduire, un employé lit son nom, son email et le véhicule déclaré. En cas de problème sur un trajet, un employé lit le nom et l'email du passager et du conducteur.</p>
+			<h3>Cookie</h3>
+			<p>Un seul cookie, celui de la session : il garde votre connexion et protège les formulaires. Il disparaît quand vous fermez le navigateur. Aucune mesure d'audience, aucune publicité.</p>
+			<h3>Vos droits</h3>
+			<p>Le règlement européen sur la protection des données (RGPD) vous donne le droit de demander l'accès à vos données, leur correction et leur suppression.</p>
+		</section>
 	</div>
 {% endblock %}
-
