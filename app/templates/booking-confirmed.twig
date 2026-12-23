@@ -5,10 +5,12 @@
 
 {% block content %}
 	<div class="centre">
-		<div class="coche"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-		<p class="sec" role="status" tabindex="-1" data-focus>Réservation confirmée</p>
-		<h1 class="date">{{ booking.departure_time|jour('court')|capitalize_premiere }}<br>{{ booking.departure_time|date('H:i') }}</h1>
+		<div class="confirme">
+			<div class="coche"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+			<h1 tabindex="-1" data-focus>Réservation confirmée</h1>
+		</div>
 		<p class="route">{% include 'partials/route.twig' with {depart: booking.pickup_location, arrivee: booking.dropoff_location} only %}</p>
+		<p class="sec">{{ booking.departure_time|jour('sans annee')|capitalize_premiere }} à {{ booking.departure_time|date('H:i') }}</p>
 		<dl class="carte lignes">
 			<div><dt>Conducteur</dt><dd>{{ booking.driver_name|nom_court }} · {{ booking.driver_rating is null ? 'pas encore noté' : booking.driver_rating|note ~ ' sur 5' }}</dd></div>
 			<div><dt>Véhicule</dt><dd>{{ booking.make }} {{ booking.model }}, {{ booking.energy_type|energie }}</dd></div>
