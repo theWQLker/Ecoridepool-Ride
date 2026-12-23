@@ -128,14 +128,41 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .repli > div, .repli > form { margin-top: 12px; padding: 14px; background: var(--fond); border-radius: 8px; }
 .paire .repli > summary { width: 100%; }
 
-/* Départ et arrivée d'un trajet : rond vide, trait, rond plein. Des bordures et non des
-   fonds, pour rester visibles en contraste élevé. EN: route drawn with borders, so that
-   it survives high contrast mode. */
-.trace { display: grid; gap: 3px; padding-left: 21px; text-align: left; }
-.trace > span { position: relative; overflow-wrap: anywhere; }
-.trace > span::before { content: ""; position: absolute; left: -21px; top: calc(0.65em - 5px); width: 11px; height: 11px; border: 2.5px solid var(--repere); border-radius: 50%; }
-.trace > span:last-child::before { border-width: 5.5px; background: var(--repere); }
-.trace > span:first-child::after { content: ""; position: absolute; left: -16.5px; top: calc(0.65em + 6px); bottom: calc(2px - 0.65em); border-left: 2px solid var(--repere); }
+/* Départ et arrivée d'un trajet : rond vide, trait, rond plein. Des bordures, pour rester
+   visibles en contraste élevé. L'un sous l'autre par défaut.
+   EN: route drawn with borders, so that it survives high contrast mode. Stacked first. */
+.trace { display: block; container-type: inline-size; text-align: left; }
+.trace > span { display: grid; gap: 3px; padding-left: 21px; }
+.trace > span > span { position: relative; overflow-wrap: anywhere; }
+.trace > span > span::before { content: ""; position: absolute; left: -21px; top: calc(0.65em - 5px); width: 11px; height: 11px; border: 2.5px solid var(--repere); border-radius: 50%; }
+.trace > span > span:last-child::before { width: 0; height: 0; margin: -0.5px; border-width: 6px; }
+.trace > span > span:first-child::after { content: ""; position: absolute; left: -16.5px; top: calc(0.65em + 6px); bottom: calc(2px - 0.65em); border: solid var(--repere); border-width: 0 0 0 2px; }
+/* Sur une ligne quand les deux noms tiennent : chaque seuil est la largeur qu'il faut pour
+   ce nombre de lettres, trait compris. EN: on one line when that many letters fit. */
+@container (min-width: 16.5em) {
+  .trace > .lettres-26 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-26 > span::before { left: -20px; }
+  .trace > .lettres-26 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-26 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
+@container (min-width: 19em) {
+  .trace > .lettres-30 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-30 > span::before { left: -20px; }
+  .trace > .lettres-30 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-30 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
+@container (min-width: 24em) {
+  .trace > .lettres-40 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-40 > span::before { left: -20px; }
+  .trace > .lettres-40 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-40 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
+@container (min-width: 31em) {
+  .trace > .lettres-54 { display: flex; gap: 62px; padding-left: 0; }
+  .trace > .lettres-54 > span::before { left: -20px; }
+  .trace > .lettres-54 > span:first-child::before { left: calc(100% + 9px); }
+  .trace > .lettres-54 > span:first-child::after { left: calc(100% + 20px); top: 0.65em; bottom: auto; width: 22px; border-width: 2px 0 0; }
+}
 
 /* ── Accueil ───────────────────────────────────────────────────────────── */
 .accueil { display: flex; flex-direction: column; background: var(--blanc); }
@@ -244,10 +271,10 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 
 /* ── Confirmation ──────────────────────────────────────────────────────── */
 .centre { width: 100%; max-width: 560px; margin: 0 auto; padding: 40px 20px 48px; }
-.coche { width: 48px; height: 48px; margin-bottom: 16px; border-radius: 50%; background: var(--texte); display: flex; align-items: center; justify-content: center; }
-.centre .date { margin-top: 6px; font-size: 2.375rem; line-height: 1.12; letter-spacing: -1px; }
-.centre .route { margin-top: 12px; font-size: 1.1875rem; }
-.centre .carte { margin-top: 22px; padding: 4px 16px; }
+.confirme { display: flex; align-items: center; gap: 12px; }
+.coche { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--texte); display: flex; align-items: center; justify-content: center; }
+.centre .route { margin-top: 18px; font-size: 1.125rem; font-weight: 600; }
+.centre .carte { margin-top: 16px; padding: 4px 16px; }
 .centre > .bouton { margin-top: 24px; }
 
 /* ── Mes crédits ───────────────────────────────────────────────────────── */
@@ -301,6 +328,10 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .site thead th { height: 40px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--secondaire); border-bottom-color: var(--trait); overflow-wrap: normal; }
 .site tbody th { font-weight: 400; }
 .site tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
+/* La largeur du tracé ne dépend pas de son texte : la colonne en réserve une. */
+.site :is(th, td):has(.trace) { width: 38%; min-width: 180px; }
+.site th a:has(.trace) { display: flex; }
+.site :is(th a, td) > .trace { flex: 1; }
 .site tr.choisie { background: var(--fond); }
 .site tr.choisie th { font-weight: 600; box-shadow: inset 3px 0 var(--texte); }
 .site tfoot th, .site tfoot td { font-weight: 600; border-bottom: 0; }

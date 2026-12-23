@@ -126,11 +126,16 @@ ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
   libellés sont raccourcis à l'écran (« Voir », « Annuler ») ; un lecteur d'écran lit le libellé
   entier. Les maquettes mobiles montraient les boutons l'un sous l'autre.
 
-- **Départ et arrivée** : une ville par ligne, reliées par un trait, comme sur un plan de métro. La
-  flèche de texte était trop fine et se perdait quand le nom passait à la ligne. Le même dessin,
-  `partials/route.twig`, sert aux cartes, à la recherche et aux tableaux des employés. Il est fait
-  en CSS, sans image. Dans une phrase, on écrit « Lyon – Paris ». Un lecteur d'écran lit « Lyon vers
-  Paris ». Les maquettes montraient la flèche.
+- **Départ et arrivée** : deux ronds reliés par un trait, comme sur un plan de métro. La flèche de
+  texte était trop fine. Le même dessin, `partials/route.twig`, sert aux cartes, à la recherche et
+  aux tableaux des employés. Il tient sur une ligne si les deux noms ont la place, sinon les villes
+  se mettent l'une sous l'autre. Le CSS compare la longueur des noms à la largeur disponible
+  (`@container`) : pas de JavaScript, donc rien ne bouge au chargement. Un navigateur trop ancien
+  garde la version verticale. Dans une phrase, on écrit « Lyon – Paris ». Les maquettes montraient
+  la flèche.
+- **Réservation confirmée** : le titre est la confirmation, à côté de la coche. La date était plus
+  grosse que lui dans la maquette. Sur téléphone, le bouton « Voir mes trajets » se voit maintenant
+  sans faire défiler.
 
 Si plusieurs trajets attendent une réponse, chacun garde son bouton vert : c'est la seule
 exception à la règle du vert unique.
