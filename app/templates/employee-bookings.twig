@@ -1,0 +1,35 @@
+{# Litiges ouverts et trajets sans réponse : le même travail, donc la même page.
+   EN: open reports and unanswered trips share one page. #}
+{% extends "espace.twig" %}
+{% set litiges = page == 'reports' %}
+{% set titre = litiges ? 'Litiges ouverts' : 'Sans réponse du passager' %}
+
+{% block title %}{{ titre }}{% endblock %}
+
+{% block content %}
+	<div class="travail">
+		<section aria-labelledby="titre">
+			<h1 id="titre">{{ titre }}</h1>
+			<p class="intro">{{ litiges ? 'Le plus ancien en premier.' : 'Trajets arrivés depuis ' ~ answer_days ~ ' jours ou plus, sans validation ni signalement.' }} Les crédits restent retenus jusqu'à votre décision.</p>
+			{% include 'partials/messages.twig' %}
+			{% if cases %}
+				<table>
+					<thead><tr><th scope="col">Trajet</th><th scope="col">Date</th><th scope="col">Conducteur</th><th scope="col">{{ litiges ? 'Signalé par' : 'Passager' }}</th></tr></thead>
+					<tbody>
+						{% for ligne in cases %}
+							<tr{% if ligne.id == case.id %} class="choisie"{% endif %}>
+								<th scope="row"><a href="/employee/{{ page }}?dossier={{ ligne.id }}#dossier"{% if ligne.id == case.id %} aria-current="true"{% endif %}>{{ ligne.pickup_location }} → {{ ligne.dropoff_location }}</a></th>
+								<td data-nom="Date">{{ ligne.departure_time|jour('court') }}</td>
+								<td data-nom="Conducteur">{{ ligne.driver_name }}</td>
+								<td data-nom="{{ litiges ? 'Signalé par' : 'Passager' }}">{{ ligne.passenger_name }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			{% else %}
+				<p class="carte">{{ litiges ? 'Aucun litige à traiter.' : 'Aucun trajet sans réponse.' }}</p>
+			{% endif %}
+		</section>
+		{% if case %}{% include 'partials/booking-case.twig' with {case: case, open: true} %}{% endif %}
+	</div>
+{% endblock %}

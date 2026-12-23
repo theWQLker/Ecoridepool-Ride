@@ -137,7 +137,11 @@ return function (App $app) {
     // EMPLOYEE (MODERATION PANEL)
     // =========================
     $app->group('/employee', function ($group) {
-        $group->get('', EmployeeController::class . ':index');
+        $group->get('', EmployeeController::class . ':applications');
+        $group->get('/reports', EmployeeController::class . ':reports');
+        $group->get('/unanswered', EmployeeController::class . ':unanswered');
+        $group->get('/reviews', EmployeeController::class . ':reviews');
+        $group->get('/decisions', EmployeeController::class . ':decisions');
         $group->post('/driver-applications/{id}/approve', EmployeeController::class . ':approveApplication');
         $group->post('/driver-applications/{id}/reject', EmployeeController::class . ':rejectApplication');
         $group->post('/bookings/{id}/pay', EmployeeController::class . ':payDriver');

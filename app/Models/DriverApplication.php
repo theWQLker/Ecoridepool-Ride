@@ -104,8 +104,9 @@ class DriverApplication
     public function findDecided(): array
     {
         return $this->db->query("
-            SELECT a.id, a.make, a.model, a.year, a.plate, a.status, a.decided_at, a.decision_reason,
-                   u.name, e.name AS decided_by_name
+            SELECT a.id, a.make, a.model, a.year, a.plate, a.energy_type, a.seats, a.created_at,
+                   a.status, a.decided_at, a.decision_reason,
+                   u.name, u.email, e.name AS decided_by_name
               FROM driver_applications a
               JOIN users u ON u.id = a.user_id
               JOIN users e ON e.id = a.decided_by
