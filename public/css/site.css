@@ -246,7 +246,7 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .centre { width: 100%; max-width: 560px; margin: 0 auto; padding: 40px 20px 48px; }
 .coche { width: 48px; height: 48px; margin-bottom: 16px; border-radius: 50%; background: var(--texte); display: flex; align-items: center; justify-content: center; }
 .centre .date { margin-top: 6px; font-size: 2.375rem; line-height: 1.12; letter-spacing: -1px; }
-.centre .route { display: flex; justify-content: center; margin-top: 12px; font-size: 1.1875rem; }
+.centre .route { margin-top: 12px; font-size: 1.1875rem; }
 .centre .carte { margin-top: 22px; padding: 4px 16px; }
 .centre > .bouton { margin-top: 24px; }
 
