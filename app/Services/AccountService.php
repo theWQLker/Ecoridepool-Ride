@@ -133,10 +133,16 @@ class AccountService
      * EN: an admin changes a role.
      * Leaving the driver role is refused once the account has published a trip.
      *
+     * Un admin ne change pas son propre rôle : le dernier admin pourrait sinon fermer
+     * l'administration à tout le monde. EN: admins cannot change their own role.
+     *
      * @throws Refusal
      */
-    public function changeRole(int $userId, mixed $role): void
+    public function changeRole(int $userId, mixed $role, int $adminId): void
     {
+        if ($userId === $adminId) {
+            throw new Refusal('Changement refusé : un administrateur ne change pas son propre rôle.', 403);
+        }
         if ($role !== 'driver' && !in_array($role, self::ROLES_GIVEN_BY_ADMIN, true)) {
             throw new Refusal('Rôle inconnu.', 400);
         }

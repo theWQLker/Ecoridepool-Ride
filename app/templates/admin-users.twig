@@ -70,7 +70,9 @@
 					<div><dt>Compte</dt><dd{% if account.suspended %} class="rouge"{% endif %}>{{ account.suspended ? 'Suspendu' : 'Actif' }}{{ moi ? ', le vôtre' }}</dd></div>
 				</dl>
 
-				{% if has_trips and account.role == 'driver' %}
+				{% if moi %}
+					<p class="petit sec">Vous ne pouvez pas changer votre propre rôle.</p>
+				{% elseif has_trips and account.role == 'driver' %}
 					<p class="petit sec">Un conducteur qui a des trajets garde son rôle.</p>
 				{% else %}
 					<details class="repli">
@@ -86,7 +88,6 @@
 								{% endfor %}
 							</fieldset>
 							<p class="petit">Un employé ou un administrateur ne réserve plus de trajet.{% if account.role == 'driver' %} Quitter le rôle conducteur efface ses véhicules.{% endif %} Un passager devient conducteur quand un employé accepte sa demande.</p>
-							{% if moi %}<p class="petit rouge">C'est votre compte : avec un autre rôle, vous n'aurez plus accès à l'administration.</p>{% endif %}
 							<button type="submit" class="bouton principal">Oui, changer le rôle de {{ account.name }}</button>
 						</form>
 					</details>

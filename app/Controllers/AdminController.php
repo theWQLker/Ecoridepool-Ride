@@ -79,7 +79,7 @@ class AdminController
         $role = ((array) $request->getParsedBody())['role'] ?? null;
 
         return $this->settle($request, $response, (int) $args['id'], function (int $id) use ($role): string {
-            (new AccountService($this->db))->changeRole($id, $role);
+            (new AccountService($this->db))->changeRole($id, $role, (int) $_SESSION['user']['id']);
             return 'Rôle enregistré.';
         });
     }

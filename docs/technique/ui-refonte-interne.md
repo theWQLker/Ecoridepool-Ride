@@ -33,9 +33,10 @@ commission. JavaScript met l'affichage à jour, le serveur recalcule et décide.
 **Des graphiques sans bibliothèque.** Sept barres en HTML et CSS, avec leur valeur écrite. Un
 tableau donne tous les jours. Les deux lisent les mêmes nombres (`PlatformStats`).
 
-**Deux règles ajoutées sur le serveur.** Un avis se relit une seule fois : une page restée
+**Trois règles ajoutées sur le serveur.** Un avis se relit une seule fois : une page restée
 ouverte ne peut plus renverser la décision d'un collègue. Un compte administrateur ne se
-supprime pas, comme il ne se suspend pas.
+supprime pas, comme il ne se suspend pas. Un admin ne change pas son propre rôle : le dernier
+admin pourrait sinon fermer l'administration à tout le monde.
 
 ## 3. Avant et après
 
@@ -45,7 +46,7 @@ supprime pas, comme il ne se suspend pas.
 | Poids de l'espace employé | 140,9 Ko, 6 requêtes | 13,8 Ko, 4 requêtes |
 | Requêtes vers un autre site | 2 par page, 3 pour l'admin | 0 |
 | Boîtes `alert()` et `confirm()` sur ces pages | oui | aucune |
-| Tests automatiques | 92 | 111 |
+| Tests automatiques | 92 | 112 |
 
 Les totaux et les trois séries par jour ont été comparés avant et après, sur les mêmes données :
 identiques. Mesures : [éco-conception](../maquettes/eco-conception.md). Contrôles au clavier et
@@ -86,7 +87,6 @@ Un parcours complet dans Chrome, du compte créé au compte supprimé, joué qua
 ## 6. Limites
 
 - Les jours des statistiques changent à minuit UTC, soit 1 h ou 2 h à Paris.
-- Un admin peut encore retirer le rôle d'un autre admin, ou le sien. Rien n'empêche qu'il n'en
-  reste aucun.
+- Un admin peut retirer le rôle d'un autre admin.
 - La liste s'arrête à 50 comptes, sans page suivante : il faut préciser la recherche.
 - Pas d'essai avec un lecteur d'écran, ni sur un vrai téléphone.

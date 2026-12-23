@@ -123,6 +123,16 @@ final class AdminTest extends DatabaseTestCase
         $this->assertSame('employee', $this->value('SELECT role FROM users WHERE id = ?', [$id]));
     }
 
+    #[TestDox('Un admin ne change pas son propre rôle')]
+    public function testAdminKeepsOwnRole(): void
+    {
+        $admin = $this->createAccount('admin');
+        $this->actAs($admin);
+
+        $this->assertSame(403, $this->send('POST', "/admin/users/$admin/role", ['role' => 'user'])->getStatusCode());
+        $this->assertSame('admin', $this->value('SELECT role FROM users WHERE id = ?', [$admin]));
+    }
+
     #[TestDox('Un compte neuf se supprime ; un compte qui a publié un trajet reste, avec ses crédits')]
     public function testDeleteKeepsHistory(): void
     {

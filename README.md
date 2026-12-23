@@ -92,7 +92,7 @@ Requires Docker only, no PHP and no `.env`.
 docker compose -f compose.test.yaml run --rm --build tests
 ```
 
-111 PHPUnit tests: input and credit rules, then login, sign-up, search, trips, bookings, roles and the admin area on a real MySQL 8.0 database. That database is separate from the local one and lives in memory; the tests refuse to start on any other. GitHub runs them on every pull request to `dev` and `main`, with a dependency audit and a build of the production image. To stop the test database afterwards: `docker compose -f compose.test.yaml down`.
+112 PHPUnit tests: input and credit rules, then login, sign-up, search, trips, bookings, roles and the admin area on a real MySQL 8.0 database. That database is separate from the local one and lives in memory; the tests refuse to start on any other. GitHub runs them on every pull request to `dev` and `main`, with a dependency audit and a build of the production image. To stop the test database afterwards: `docker compose -f compose.test.yaml down`.
 
 What they cover, and what they don't (in French): [docs/technique/securite-comptes.md](docs/technique/securite-comptes.md).
 
