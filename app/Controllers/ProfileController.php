@@ -20,6 +20,9 @@ use PDO;
 
 class ProfileController
 {
+    /** Longueur maximum d'une préférence écrite • Longest free-text preference */
+    public const MAX_PREFERENCE_LENGTH = 100;
+
     /** @var Twig  Vue Twig • Twig view engine */
     protected Twig $view;
     /** @var PDO   Connexion MySQL • MySQL connection */
@@ -145,7 +148,20 @@ class ProfileController
         }
 
         $userId = $_SESSION['user']['id'];
-        $data   = $request->getParsedBody();
+        $data   = (array) $request->getParsedBody();
+
+        // MongoDB accepte n'importe quoi, un tableau ou 70 000 caractères compris :
+        // le contrôle se fait donc ici, avant d'écrire.
+        // EN: MongoDB stores anything, so the check happens before writing.
+        foreach (['music_preference', 'chat_preference'] as $field) {
+            $value = $data[$field] ?? '';
+            if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > self::MAX_PREFERENCE_LENGTH) {
+                return $this->renderProfile(
+                    $response,
+                    'Préférences non enregistrées : ' . self::MAX_PREFERENCE_LENGTH . ' caractères au maximum par champ.'
+                )->withStatus(400);
+            }
+        }
 
         /* Construction du tableau preferences • Build preferences array */
         $preferences = [

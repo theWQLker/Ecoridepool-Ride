@@ -18,6 +18,9 @@ use PDO;
  */
 class ReviewService
 {
+    /** Longueur maximum d'un commentaire. EN: longest comment accepted. */
+    public const MAX_COMMENT_LENGTH = 1000;
+
     private Review $reviews;
     private User $users;
     private RideRequest $bookings;
@@ -40,6 +43,11 @@ class ReviewService
         // Aussi vérifié par la base, sauf si elle ignore ses CHECK (TiDB).
         if ($rating === null || $rating < 1 || $rating > 5) {
             throw new Refusal('Avis refusé : la note est un nombre entier de 1 à 5.', 400);
+        }
+        // Déjà obligatoire dans la page. Trop long, il provoquait une erreur 500.
+        // EN: required by the page too; an oversized comment used to end in a 500.
+        if ($comment === '' || mb_strlen($comment) > self::MAX_COMMENT_LENGTH) {
+            throw new Refusal('Avis refusé : écrivez un commentaire de ' . self::MAX_COMMENT_LENGTH . ' caractères au maximum.', 400);
         }
 
         try {

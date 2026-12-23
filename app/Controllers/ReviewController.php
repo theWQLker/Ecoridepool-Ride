@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\RideRequest;
+use App\Services\Input;
 use App\Services\Refusal;
 use App\Services\ReviewService;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -31,11 +32,12 @@ class ReviewController
     {
         $data = (array) $request->getParsedBody();
         // Pas de conducteur dans le formulaire : il est lu dans la réservation.
-        $bookingId = (int) ($data['ride_request_id'] ?? 0);
+        // Un tableau donne 0, donc « introuvable » : (int) le transformait en 1.
+        $bookingId = (int) filter_var($data['ride_request_id'] ?? 0, FILTER_VALIDATE_INT);
         $rating = filter_var($data['rating'] ?? null, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
 
         try {
-            $this->reviews->submit($bookingId, (int) $_SESSION['user']['id'], $rating, trim((string) ($data['comment'] ?? '')));
+            $this->reviews->submit($bookingId, (int) $_SESSION['user']['id'], $rating, Input::text($data['comment'] ?? null));
         } catch (Refusal $refusal) {
             // Avis déjà donné (double envoi) : retour à l'historique, comme
             // après un envoi réussi.

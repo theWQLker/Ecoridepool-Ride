@@ -121,7 +121,9 @@ class AdminController
             return $this->jsonResponse($response, ['error' => 'Non autorisé / Unauthorized'], 403);
         }
 
-        $userId = $args['id'];
+        // « abc » donne 0, donc « introuvable ». Envoyé tel quel, il provoquait une
+        // erreur SQL et une 500.
+        $userId = (int) $args['id'];
 
         $this->db->beginTransaction();
 
@@ -183,7 +185,13 @@ class AdminController
         // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
         $userId = (int) $args['id'];
         $data = (array) $request->getParsedBody();
-        $suspendre = ($data['suspended'] ?? '1') === '1';
+        // Seulement « 1 » ou « 0 » : avant, toute autre valeur réactivait le compte.
+        // EN: anything but "1" or "0" is refused; it used to lift the suspension.
+        $etat = $data['suspended'] ?? '1';
+        if ($etat !== '1' && $etat !== '0') {
+            return $this->jsonResponse($response, ['error' => 'État demandé inconnu'], 400);
+        }
+        $suspendre = $etat === '1';
 
         $stmt = $this->db->prepare('SELECT role FROM users WHERE id = ?');
         $stmt->execute([$userId]);
