@@ -20,6 +20,18 @@ Cible : niveau AA des WCAG 2.1, la référence du RGAA.
 - Les bordures de champ passent de `#c9c9c5` (1,6:1) à `#4b5563` : un champ doit se voir.
 - Les petits textes de 11 px passent à 12 px, et les graisses se limitent à 400 et 600, comme le dit la charte.
 
-## Ce qui reste à vérifier à la refonte
+## Contrôles sur l'application
 
-Les maquettes sont des images et du HTML sans comportement. Il faudra tester sur l'application : le parcours au clavier, l'ouverture des filtres sur téléphone, l'ouverture et la fermeture de la fenêtre de confirmation (focus, touche Échap), la lecture avec NVDA et le zoom à 200 %.
+Pages publiques et passager, le 23 décembre 2026, dans Chrome :
+
+| Contrôle | Résultat |
+|---|---|
+| Analyse automatique avec axe (WCAG 2.0 à 2.2, A et AA, et bonnes pratiques) | bureau : 0 défaut. Téléphone : 2 alertes, expliquées sous ce tableau |
+| Largeur de 320 px et zoom à 200 %, 16 pages | rien ne déborde, 0 défaut |
+| Clavier seul, de l'accueil à l'annulation d'une réservation | tout est atteint, avec un focus visible |
+| Fenêtre de confirmation | le focus y entre, Échap la ferme et rend le focus au bouton |
+| Barre du bas sur téléphone | aucun élément sélectionné au clavier n'est caché dessous |
+
+Les 2 alertes sont des « cibles trop petites » : axe mesure la page sans la faire défiler, et la barre du bas recouvre alors un bouton. En bas de page, l'alerte disparaît.
+
+Un outil automatique ne voit qu'une partie des défauts. **Pas encore fait** : la lecture avec NVDA, un essai sur un vrai téléphone, un audit RGAA complet. Les pages conducteur, employé et admin ont encore des défauts connus : champs sans étiquette, contrastes, pas de `h1`.
