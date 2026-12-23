@@ -26,7 +26,11 @@
 		titre: trajet,
 		date: carpool.departure_time,
 		details: carpool.price_per_seat ~ ' crédits par place',
-		valeur: carpool.occupied_seats ~ ' place' ~ (carpool.occupied_seats > 1 ? 's') ~ ' réservée' ~ (carpool.occupied_seats > 1 ? 's') ~ ' sur ' ~ carpool.total_seats,
+		valeur: [
+			carpool.occupied_seats ~ ' place' ~ (carpool.occupied_seats > 1 ? 's'),
+			' réservée' ~ (carpool.occupied_seats > 1 ? 's'),
+			' sur ' ~ carpool.total_seats
+		],
 		etats: etats
 	} %}
 		{% block suite %}
@@ -40,7 +44,7 @@
 				<p class="petit">Le passager n'a pas encore validé, ou un employé étudie son signalement.</p>
 			{% endif %}
 			{% if passe ?? false %}
-				<a class="bouton" href="/carpools/{{ carpool.id }}">Voir le détail<span class="masque"> du trajet {{ trajet }}</span></a>
+				<a class="bouton" href="/carpools/{{ carpool.id }}"><span>Voir<span class="long"> le détail</span></span><span class="masque"> du trajet {{ trajet }}</span></a>
 			{% endif %}
 		{% endblock %}
 	{% endembed %}
@@ -59,7 +63,7 @@
 			{% elseif carpool.status == 'upcoming' %}
 				{% if reserve %}
 					<details class="repli">
-						<summary class="bouton">Démarrer le trajet</summary>
+						<summary class="bouton"><span>Démarrer<span class="long"> le trajet</span></span></summary>
 						<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/start">
 							{% include 'partials/csrf.twig' %}
 							<p>Démarrer {{ trajet }} ? Ni vous ni vos passagers ne pourrez plus annuler.</p>
@@ -70,7 +74,7 @@
 					<a class="bouton" href="/driver/carpools/{{ carpool.id }}/edit">Modifier<span class="masque"> le trajet {{ trajet }}</span></a>
 				{% endif %}
 				<details class="repli">
-					<summary class="bouton">Annuler le trajet</summary>
+					<summary class="bouton"><span>Annuler<span class="long"> le trajet</span></span></summary>
 					<form class="pile" method="POST" action="/driver/carpools/{{ carpool.id }}/cancel">
 						{% include 'partials/csrf.twig' %}
 						<p>Annuler {{ trajet }} ? {{ reserve ? 'Chaque passager sera remboursé en entier.' : "Personne n'a réservé, aucun crédit ne bouge." }} Un trajet annulé ne peut pas être rouvert.</p>
@@ -78,7 +82,7 @@
 					</form>
 				</details>
 			{% endif %}
-			<a class="bouton" href="/carpools/{{ carpool.id }}">Voir le détail<span class="masque"> du trajet {{ trajet }}</span></a>
+			<a class="bouton" href="/carpools/{{ carpool.id }}"><span>Voir<span class="long"> le détail</span></span><span class="masque"> du trajet {{ trajet }}</span></a>
 		</div>
 	{% endif %}
 </article>

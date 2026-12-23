@@ -3,6 +3,7 @@
    ligne du dessous. Chaque statut s'écrit en mots : la couleur ne fait que l'appuyer.
    « etats » : liste de [texte, ton] ; tons : repere, attente, refus, neutre.
    « passe » : une ligne de la liste des trajets passés, avec une date sans bloc.
+   « valeur » : [début, mots cachés sur téléphone, fin]. Un lecteur d'écran lit tout.
    Le bloc « suite » reçoit les explications propres à chaque page.
    EN: shared top of a trip. Screen readers get the full date in the text line. Every
    status is written in words. "passe" renders a compact row for past trips. #}
@@ -20,7 +21,7 @@
 		<h3 id="trajet-{{ id }}">{{ titre }}</h3>
 		<p class="petit sec"><span class="masque">{{ date|jour|capitalize_premiere }}. </span>Départ à {{ date|date('H:i') }} · {{ details }}</p>
 	</div>
-	<p class="valeur">{{ valeur }}</p>
+	<p class="valeur">{{ valeur[0] }}<span class="long">{{ valeur[1] ?? '' }}</span>{{ valeur[2] ?? '' }}</p>
 	<div class="suite-voyage">
 		<p class="etats">{% for etat in etats %}<span class="etat ton-{{ etat[1] }}">{{ etat[0] }}</span> {% endfor %}</p>
 		{% block suite %}{% endblock %}

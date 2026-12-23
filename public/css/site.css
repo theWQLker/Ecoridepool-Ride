@@ -391,10 +391,41 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .vide { padding: 24px 18px; }
   .vide .bouton { width: 100%; }
   .etroit { padding: 16px 16px 24px; gap: 12px; }
-  .voyage { grid-template-columns: 64px minmax(0, 1fr); gap: 4px 14px; }
-  .voyage .valeur { grid-column: 2; }
-  .jour, .jour-passe { grid-row: span 3; }
-  .passes { padding: 4px 14px; }
+  /* Un trajet tient en trois rangées : date et lieux, statut à gauche et valeur à droite,
+     boutons côte à côte. Les mots cachés restent lus par un lecteur d'écran.
+     EN: compact trip card on a phone. Hidden words are still read aloud. */
+  .long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .question { display: none; }
+  .carte:has(> .voyage) { gap: 10px; padding: 12px; }
+  .voyage { grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+  .voyage > div:not(.suite-voyage) { grid-column: 2 / -1; }
+  .carte > .voyage h3 { font-size: 1rem; line-height: 1.3; }
+  .suite-voyage { display: contents; }
+  .suite-voyage > * { grid-column: 1 / -1; }
+  .voyage .etats { grid-area: 2 / 2; }
+  .voyage .valeur { grid-area: 2 / 3; font-size: 0.875rem; text-align: right; }
+  .jour, .jour-passe { grid-area: 1 / 1 / span 2; align-self: start; }
+  .jour { padding: 6px 0; }
+  .jour b { font-size: 1.375rem; }
+  .etat { padding: 2px 8px; font-size: 0.75rem; }
+  /* Trajet passé : la valeur monte à droite des lieux, le bouton prend sa place. */
+  .passes { padding: 2px 12px; }
+  .passes > li { padding: 10px 0; }
+  .passes .voyage > div:not(.suite-voyage) { grid-column: 2; }
+  .passes .voyage .valeur { grid-area: 1 / 3; align-self: start; }
+  .passes .suite-voyage > p:not(.etats) { grid-column: 2 / -1; }
+  .passes h3 { font-size: 0.9375rem; line-height: 1.3; }
+  .passes .suite-voyage > .bouton { grid-area: 2 / 2 / auto / 4; justify-self: end; }
+  .passes .voyage:has(.bouton) .etats { grid-area: 2 / 2 / auto / 4; padding-right: 112px; }
+  .voyage + .paire, .compte .paire { gap: 8px; }
+  /* 18px : les marges d'un bouton, pour des largeurs égales. EN: equal widths. */
+  .voyage + .paire > *, .compte .paire > * { flex: 1 1 18px; min-width: 0; }
+  .voyage + .paire > .repli[open] { flex-basis: 100%; }
+  .voyage .bouton, .voyage + .paire > .bouton, .voyage + .paire > .repli > .bouton, .compte .bouton { padding: 6px 8px; font-size: 0.8125rem; gap: 5px; }
+  .compte { gap: 12px; padding: 14px; }
+  .compte-tete { flex-wrap: nowrap; align-items: flex-start; }
+  .compte-tete > div:last-child:not(:first-child) { flex: none; text-align: right; }
+  .compte .gros { font-size: 1.5rem; letter-spacing: -0.5px; }
   .publier { padding: 16px 16px 24px; gap: 12px; }
   .chiffres { gap: 10px; }
   .chiffres .carte { padding: 14px; }
@@ -433,6 +464,11 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 }
 
 @media (max-width: 360px) {
+  .compte-tete { flex-wrap: wrap; }
+  .compte-tete > div:last-child:not(:first-child) { text-align: left; }
+  .voyage + .paire { gap: 6px; }
+  .voyage + .paire > .bouton, .voyage + .paire > .repli > .bouton { padding: 6px 3px; gap: 3px; }
+  .voyage + .paire span { overflow-wrap: normal; }
   .chiffres, .champs { grid-template-columns: minmax(0, 1fr); }
   .groupe .cellule { padding: 8px 10px 4px; }
   .recherche .cellule { padding: 8px 10px 4px; }

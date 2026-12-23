@@ -121,6 +121,11 @@ ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
 - **Le solde** ressort dans « Mon compte », pour les comptes qui ont des crédits. Un employé ou un
   admin garde un bloc blanc, sans solde.
 
+- **Sur téléphone**, les cartes sont plus basses : la date à gauche, le statut à gauche et le prix
+  ou les places à droite, puis les boutons côte à côte, de 44 px de haut au minimum. Certains
+  libellés sont raccourcis à l'écran (« Voir », « Annuler ») ; un lecteur d'écran lit le libellé
+  entier. Les maquettes mobiles montraient les boutons l'un sous l'autre.
+
 Si plusieurs trajets attendent une réponse, chacun garde son bouton vert : c'est la seule
 exception à la règle du vert unique.
 

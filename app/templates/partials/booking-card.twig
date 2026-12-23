@@ -20,12 +20,12 @@
 		titre: ride.pickup_location ~ ' → ' ~ ride.dropoff_location,
 		date: ride.departure_time,
 		details: ride.driver_name|nom_court ~ ' · ' ~ ride.passenger_count ~ ' place' ~ (ride.passenger_count > 1 ? 's'),
-		valeur: paid ~ ' crédits',
+		valeur: [paid ~ ' crédits'],
 		etats: [etat]
 	} %}
 		{% block suite %}
 			{% if group == 'to validate' %}
-				<p>Comment s'est passé ce trajet ?</p>
+				<p class="question">Comment s'est passé ce trajet ?</p>
 			{% elseif group == 'disputed' %}
 				<p class="petit">Un employé va décider ; aucun crédit ne bouge avant.</p>
 			{% endif %}
@@ -43,9 +43,9 @@
 
 	{% if group == 'upcoming' %}
 		<div class="paire">
-			<a class="bouton" href="/carpools/{{ ride.carpool_id }}">Voir le détail</a>
+			<a class="bouton" href="/carpools/{{ ride.carpool_id }}"><span>Voir<span class="long"> le détail</span></span></a>
 			<details class="repli">
-				<summary class="bouton">Annuler la réservation</summary>
+				<summary class="bouton"><span>Annuler<span class="long"> la réservation</span></span></summary>
 				<form class="pile" method="POST" action="/rides/{{ ride.id }}/cancel">
 					{% include 'partials/csrf.twig' %}
 					<p>Annuler cette réservation ? {{ paid }} crédits vous seront remboursés.</p>
