@@ -28,7 +28,7 @@
 <ellipse cx="400" cy="775" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="780" text-anchor="middle" font-size="14">Annuler sa réservation</text>
 <ellipse cx="400" cy="840" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="845" text-anchor="middle" font-size="14">Valider le trajet</text>
 <ellipse cx="400" cy="905" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="910" text-anchor="middle" font-size="14">Signaler un problème</text>
-<ellipse cx="400" cy="970" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="975" text-anchor="middle" font-size="14">Devenir conducteur</text>
+<ellipse cx="400" cy="970" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="400" y="975" text-anchor="middle" font-size="14">Demander à devenir conducteur</text>
 <path d="M1310 335V60H28V660H50" fill="none" stroke="#1f2937" stroke-width="1.4"/><path d="M50 652L66 660L50 668Z" fill="#ffffff" stroke="#1f2937" stroke-width="1.4"/>
 <text x="1300" y="52" text-anchor="end" font-size="12" fill="#4b5563">un conducteur peut faire tout ce que fait un passager</text>
 <g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="90" cy="637" r="11" fill="#ffffff"/><path d="M90 648V679M72 660H108M90 679L76 701M90 679L104 701"/></g><text x="90" y="721" text-anchor="middle" font-size="14" font-weight="600">Passager</text>
@@ -47,10 +47,12 @@
 <ellipse cx="1010" cy="560" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="565" text-anchor="middle" font-size="14">Gérer son profil</text>
 <ellipse cx="1010" cy="625" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="630" text-anchor="middle" font-size="14">Recharger ses crédits</text>
 <g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="1310" cy="352" r="11" fill="#ffffff"/><path d="M1310 363V394M1292 375H1328M1310 394L1296 416M1310 394L1324 416"/></g><text x="1310" y="436" text-anchor="middle" font-size="14" font-weight="600">Conducteur</text>
-<line x1="1286" y1="742" x2="1145" y2="720" stroke="#6b7280" stroke-width="1.2"/>
-<line x1="1286" y1="742" x2="1145" y2="785" stroke="#6b7280" stroke-width="1.2"/>
-<ellipse cx="1010" cy="720" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="725" text-anchor="middle" font-size="14">Relire un avis</text>
-<ellipse cx="1010" cy="785" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="790" text-anchor="middle" font-size="14">Décider : payer ou rembourser</text>
+<line x1="1286" y1="742" x2="1145" y2="690" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="742" x2="1145" y2="748" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="1286" y1="742" x2="1145" y2="806" stroke="#6b7280" stroke-width="1.2"/>
+<ellipse cx="1010" cy="690" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="695" text-anchor="middle" font-size="14">Relire un avis</text>
+<ellipse cx="1010" cy="748" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="753" text-anchor="middle" font-size="14">Décider : payer ou rembourser</text>
+<ellipse cx="1010" cy="806" rx="135" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="1010" y="811" text-anchor="middle" font-size="14">Valider un conducteur</text>
 <g fill="none" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"><circle cx="1310" cy="712" r="11" fill="#ffffff"/><path d="M1310 723V754M1292 735H1328M1310 754L1296 776M1310 754L1324 776"/></g><text x="1310" y="796" text-anchor="middle" font-size="14" font-weight="600">Employé</text>
 <line x1="1286" y1="952" x2="1145" y2="870" stroke="#6b7280" stroke-width="1.2"/>
 <line x1="1286" y1="952" x2="1145" y2="935" stroke="#6b7280" stroke-width="1.2"/>
@@ -64,5 +66,5 @@
 <ellipse cx="705" cy="415" rx="105" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="705" y="420" text-anchor="middle" font-size="14">Prévenir par mail</text>
 <ellipse cx="705" cy="710" rx="105" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="705" y="715" text-anchor="middle" font-size="14">Vérifier le solde</text>
 <ellipse cx="705" cy="840" rx="105" ry="25" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/><text x="705" y="845" text-anchor="middle" font-size="14">Laisser un avis</text>
-<text x="255" y="1024" font-size="12" fill="#4b5563">Chaque action vérifie la session et le rôle. Un conducteur ne réserve pas</text><text x="255" y="1042" font-size="12" fill="#4b5563">son propre trajet. Flèche à pointe vide : hérite de.</text><text x="255" y="1064" font-size="12" fill="#4b5563">«include» : toujours fait avec. «extend» : possible ensuite,</text><text x="255" y="1082" font-size="12" fill="#4b5563">une fois le conducteur payé.</text>
+<text x="255" y="1024" font-size="12" fill="#4b5563">Chaque action vérifie la session et le rôle. Un conducteur ne réserve pas</text><text x="255" y="1042" font-size="12" fill="#4b5563">son propre trajet et ne refait pas de demande. Flèche à pointe vide : hérite de.</text><text x="255" y="1064" font-size="12" fill="#4b5563">«include» : toujours fait avec. «extend» : possible ensuite,</text><text x="255" y="1082" font-size="12" fill="#4b5563">une fois le conducteur payé.</text>
 </svg>

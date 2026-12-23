@@ -17,7 +17,8 @@ Un contrôleur lit la requête, appelle un service, répond. Les règles sont da
 |---|---|
 | `CreditRules` | Les nombres et les calculs : prix, commission, bonus. Aucun accès à la base. |
 | `CarpoolService` | Publier, modifier, réserver, annuler, démarrer, arriver, valider, signaler, décider. |
-| `AccountService` | Inscription, passage de passager à conducteur, kilomètres offerts, recharge simulée. |
+| `AccountService` | Inscription, changement de rôle par l'administrateur, kilomètres offerts, recharge simulée. |
+| `DriverApplicationService` | Demande d'un passager pour devenir conducteur, accord ou refus d'un employé. |
 | `VehicleService` | Ajouter ou supprimer un véhicule. |
 | `ReviewService` | Avis et note du conducteur. |
 | `TripMailer` | Mails aux passagers, après la transaction. |
@@ -32,7 +33,7 @@ Les règles :
 | Prix conseillé | distance / 20, arrondi au-dessus, 5 au minimum |
 | Prix autorisé | de 5 au prix conseillé |
 | Commission | 2 crédits par place, pris sur le prix |
-| Bonus éco | 1 crédit par tranche entière de 20 payés pour une réservation, voiture électrique seulement, rendu par la plateforme |
+| Bonus éco | 1 crédit par tranche entière de 20 payés pour une réservation, voiture électrique seulement, rendu par la plateforme, jamais plus que la commission de cette réservation |
 | Crédits reçus | 20 à l'inscription, 80 une seule fois (1 600 km offerts), recharge simulée de 10, 20 ou 50 |
 | Employé, admin | pas de crédits : ils ne voyagent pas |
 

@@ -70,16 +70,22 @@ final class CreditRules
      * Bonus rendu au passager pour UNE réservation terminée. Les restes ne
      * s'additionnent pas d'une réservation à l'autre : le passager peut
      * refaire le calcul avec le seul montant qu'il a payé.
-     * EN: bonus for one completed booking; remainders are not carried over.
+     *
+     * Jamais plus que la commission de cette réservation : c'est la plateforme
+     * qui rend le bonus. Sans cette limite, une place à 60 crédits rendait 3
+     * pour 2 de commission.
+     *
+     * EN: bonus for one completed booking; remainders are not carried over. The
+     * platform pays it, so it never exceeds the commission of that booking.
      */
-    public static function ecoBonus(int $creditsPaid, ?string $energyType): int
+    public static function ecoBonus(int $creditsPaid, ?string $energyType, int $commission): int
     {
         // Électrique seulement : l'hybride brûle encore du carburant.
         if ($energyType !== 'electric') {
             return 0;
         }
 
-        return intdiv($creditsPaid, self::ECO_BONUS_STEP);
+        return min(intdiv($creditsPaid, self::ECO_BONUS_STEP), $commission);
     }
 
     /**

@@ -21,7 +21,7 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 ## Features
 
 - **Authentication** — registration, login, session management
-- **One account to drive and ride** — a driver also books seats on other drivers' trips; a passenger becomes a driver from the profile page with a licence number and a first vehicle
+- **One account to drive and ride** — a driver also books seats on other drivers' trips; a passenger applies from the profile page with a first vehicle and a required box certifying a valid driving licence and an insured car, and an employee approves or rejects with a reason; signing up directly as a driver is immediate and asks for the same details
 - **Trip management** — drivers create trips, edit them while nobody has booked, start them, confirm arrival or cancel
 - **Booking system** — passengers and drivers search, filter, and join trips; booking runs in one locked transaction
 - **Cancellation** — a passenger or the driver cancels before the trip starts, every passenger gets a full refund
@@ -49,7 +49,7 @@ Ecoridepool-Ride/
 ├── public/
 │   ├── index.php       # Slim entry point
 │   └── js/             # Frontend scripts
-├── database/           # schema.sql, seed.sql (test data), checks.sql (consistency), backup.sh, restore.sh, migration for an existing database
+├── database/           # schema.sql, seed.sql (test data), checks.sql (consistency), backup.sh, restore.sh, migrations for an existing database
 ├── compose.yaml        # Local environment: app, MySQL, MongoDB, Mailpit
 ├── Dockerfile          # Image used both locally and on Render
 └── .env.example        # Local values to copy into .env
@@ -76,7 +76,7 @@ Then open http://localhost:8080. `http://localhost:8080/health` should answer `{
 - MySQL is created on first start from `database/schema.sql`, then filled by `database/seed.sql`. Trip dates are relative to that day. To reset the database, for example after a schema change: `docker compose down -v`, then `docker compose up`.
 - `.env` holds local-only values and is never committed.
 
-The seeded local database already contains the demo accounts listed below.
+The seeded local database already contains the demo accounts listed below. `user6` has a pending driver application, `user7` a rejected one.
 
 ---
 
@@ -107,7 +107,7 @@ docker compose exec mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_D
 
 ## Database
 
-Six tables, with foreign keys and constraints. Design, diagrams and decisions (in French): [docs/technique/bdd-schema.md](docs/technique/bdd-schema.md). Use cases and sequence diagrams: [docs/conception/README.md](docs/conception/README.md).
+Seven tables, with foreign keys and constraints. Design, diagrams and decisions (in French): [docs/technique/bdd-schema.md](docs/technique/bdd-schema.md). Use cases and sequence diagrams: [docs/conception/README.md](docs/conception/README.md).
 
 ```bash
 # Consistency checks, 0 expected on every line of the first two tables
@@ -118,9 +118,9 @@ docker compose run --rm db-tools backup.sh
 docker compose run --rm db-tools restore.sh <file> --ecraser
 ```
 
-The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md), driving and booking with one account in [docs/technique/double-role.md](docs/technique/double-role.md) (in French).
+The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md), driving and booking with one account in [docs/technique/double-role.md](docs/technique/double-role.md), driver applications in [docs/technique/validation-conducteur.md](docs/technique/validation-conducteur.md) (in French).
 
-A database created before passenger validation is updated with `database/migration-validation-passager.sql`; follow section 10 of [docs/deploiement.md](docs/deploiement.md).
+A database created before passenger validation is updated with `database/migration-validation-passager.sql`, then `database/migration-validation-conducteur.sql` for driver applications; follow sections 10 and 11 of [docs/deploiement.md](docs/deploiement.md).
 
 ---
 

@@ -8,6 +8,9 @@
 		{% if flash %}
 			<div class="p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</div>
 		{% endif %}
+		{% if error %}
+			<div class="p-3 rounded bg-red-100 text-red-800 text-center text-sm" role="alert">{{ error }}</div>
+		{% endif %}
 
 		{# Titre + résumé utilisateur | User heading + summary #}
 		<div class="text-center space-y-1">
@@ -138,18 +141,33 @@
 				</details>
 			</section>
 		{% elseif user.role == 'user' %}
-			<section class="mt-6 space-y-3 text-sm text-gray-700">
+			<section id="conduire" class="mt-6 space-y-3 text-sm text-gray-700">
 				<h3 class="text-lg font-semibold">Devenir conducteur</h3>
-				<p>Ajoutez votre permis et un premier véhicule pour publier des trajets. Vous gardez vos crédits et vos réservations, et vous pourrez toujours réserver.</p>
-				<details>
-					<summary class="cursor-pointer text-blue-600">Remplir la demande</summary>
-					<form method="POST" action="/profile/become-driver" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
-						<label class="block">Numéro de permis
-							<input name="license_number" required minlength="5" maxlength="20" pattern="[A-Za-z0-9]+" title="Lettres et chiffres, sans espace" class="w-full border border-gray-300 p-2 rounded"></label>
-						{% include 'partials/vehicle-fields.twig' only %}
-						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Devenir conducteur</button>
-					</form>
-				</details>
+				{% if application and application.status == 'pending' %}
+					<div class="border border-amber-300 bg-amber-50 p-4 rounded space-y-2">
+						<p><strong>Demande en attente</strong>, envoyée le {{ application.created_at|date('d/m/Y', 'Europe/Paris') }}.</p>
+						<p class="break-words">{{ application.make }} {{ application.model }} ({{ application.year }}), {{ application.plate }}</p>
+						<p>Un employé va la vérifier. En attendant, vous restez passager : vos crédits et vos réservations ne changent pas, et vous pouvez réserver.</p>
+					</div>
+				{% else %}
+					{% if application and application.status == 'rejected' %}
+						<div class="border border-red-300 bg-red-50 p-4 rounded space-y-2">
+							<p><strong>Demande refusée</strong> le {{ application.decided_at|date('d/m/Y', 'Europe/Paris') }}.</p>
+							<p class="break-words">{{ application.make }} {{ application.model }} ({{ application.year }}), {{ application.plate }}</p>
+							<p class="break-words"><strong>Motif :</strong> {{ application.decision_reason }}</p>
+							<p>Vous pouvez envoyer une nouvelle demande.</p>
+						</div>
+					{% endif %}
+					<p>Déclarez un premier véhicule. Un employé vérifie la voiture, la plaque et le nombre de places, puis vous pourrez publier des trajets. Vous gardez vos crédits et vos réservations, et vous pourrez toujours réserver.</p>
+					<details>
+						<summary class="cursor-pointer text-blue-600">Remplir la demande</summary>
+						<form method="POST" action="/profile/become-driver" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
+							{% include 'partials/vehicle-fields.twig' only %}
+							{% include 'partials/commitment-field.twig' only %}
+							<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Envoyer la demande</button>
+						</form>
+					</details>
+				{% endif %}
 			</section>
 		{% endif %}
 

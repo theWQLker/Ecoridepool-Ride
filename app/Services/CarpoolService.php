@@ -487,6 +487,12 @@ class CarpoolService
             }
             $this->requireUnpaid($bookingId);
 
+            // L'employé aussi : écrire « décidé par » le verrouille par la clé
+            // étrangère. Pris à son rang, il ne croise pas l'accord d'une demande
+            // de conducteur, qui verrouille les mêmes comptes.
+            // EN: the employee row is locked too, in the same ascending order.
+            $this->users->lockBalances([(int) $booking['passenger_id'], (int) $booking['driver_id'], $employeeId]);
+
             if ($payDriver) {
                 $this->pay($carpool, $booking);
             } else {
@@ -561,7 +567,7 @@ class CarpoolService
         $this->movements->record($driverId, 'earning', self::paid($booking) - $commission, $bookingId);
         $this->movements->recordForPlatform('commission', $commission, $bookingId);
 
-        $bonus = CreditRules::ecoBonus(self::paid($booking), $energy);
+        $bonus = CreditRules::ecoBonus(self::paid($booking), $energy, $commission);
         if ($bonus > 0) {
             $this->movements->record($passengerId, 'eco_bonus', $bonus, $bookingId);
             $this->movements->recordForPlatform('eco_bonus', -$bonus, $bookingId);

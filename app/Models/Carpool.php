@@ -23,6 +23,18 @@ class Carpool
     }
 
     /**
+     * Ce compte a-t-il publié au moins un trajet, même annulé ?
+     * EN: has this account ever published a trip?
+     */
+    public function existsForDriver(int $driverId): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM carpools WHERE driver_id = ? LIMIT 1');
+        $stmt->execute([$driverId]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
      * Nombre de trajets publiés par jour, pour le graphique de l'admin.
      * EN: trips published per day.
      */

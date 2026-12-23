@@ -113,7 +113,7 @@ Contrôles :
 
 Si `/health` renvoie 503, la ligne `"mysql":"error"` ou `"mongodb":"error"` dit
 quelle base ne répond pas. Le détail de l'erreur est dans la sortie du conteneur
-(jamais dans la réponse HTTP, voir section 11).
+(jamais dans la réponse HTTP, voir section 12).
 
 ## 5. Créer le service sur Render (une seule fois)
 
@@ -305,7 +305,7 @@ verrou : essayé sur un TiDB local avec les `CHECK` ignorées
 en_ligne -c '. ./connexion.sh
   for f in schema seed; do mysql --defaults-extra-file="$OPTIONS" "$DB_NAME" < $f.sql; done'
 sql -e "SELECT COUNT(*) FROM information_schema.check_constraints
-        WHERE constraint_schema = 'ecoridepool_prod'"                  # attendu : 13
+        WHERE constraint_schema = 'ecoridepool_prod'"                  # attendu : 16
 ```
 
 ### 4. Changer les mots de passe admin et employé
@@ -440,7 +440,73 @@ l'étape 1 : ce qui a été fait depuis est perdu.
 Essayé en local sur TiDB v8.5.3 avec les `CHECK` activées : étapes 1 à 3 et 5
 avec ces commandes, sans TLS. Pas encore fait en ligne.
 
-## 11. Contraintes de l'hébergement et décisions prises
+## 11. Mettre à jour la base pour la validation des conducteurs
+
+Un passager qui veut devenir conducteur envoie maintenant une demande, et un employé
+l'accepte ou la refuse ([explications](technique/validation-conducteur.md)). Une case
+obligatoire remplace le numéro de permis. Le script ajoute :
+
+- une table vide, `driver_applications` ;
+- une colonne vide dans `users`, `driver_commitment_at` : la date où un conducteur a
+  coché la case. Elle reste vide pour les conducteurs déjà inscrits, qui n'ont pas vu
+  cette case.
+
+Aucun compte, crédit ou rôle ne change. Les conducteurs restent conducteurs.
+
+`users.license_number` **reste en ligne**, avec ses valeurs, mais le nouveau code ne la
+lit plus et ne l'écrit plus. La supprimer maintenant casserait l'ancien code. Elle sera
+supprimée par une migration à part, quand on ne voudra plus revenir en arrière.
+
+**La base d'abord, le code ensuite.** L'ancien code ne connaît ni la table ni la
+colonne et continue de marcher. L'inverse non : l'inscription, le profil d'un passager
+et l'espace employé répondraient 500.
+
+La section 10 doit déjà être faite. Prendre un moment sans visite. Définir
+`en_ligne` et `sql` (section 8) avec `DB_NAME=ecoridepool_prod`, depuis un dépôt à
+jour.
+
+```bash
+migrer() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < migration-validation-conducteur.sql'; }
+controler() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < checks.sql'; }
+```
+
+1. **Vérifier le réglage** :
+   `sql -e "SHOW GLOBAL VARIABLES LIKE 'tidb_enable_check_constraint'"`.
+   Attendu : `ON`. Sinon, l'activer d'abord (section 9, étape 2) : une règle
+   ignorée à la création de la table ne revient pas après.
+2. **Noter les crédits** : `sql "$DB_NAME" -e "SELECT SUM(credits) FROM users"`.
+3. **Sauvegarder** : `en_ligne backup.sh`. Attendu : `Sauvegarde écrite : … (6 tables)`.
+   Sans ce fichier, on s'arrête là.
+4. **Migrer** : `migrer`. Attendu : 3 règles `CHECK`, 1 colonne, 0 demande en attente,
+   et la même somme de crédits qu'à l'étape 2. TiDB peut afficher les lignes dans un
+   autre ordre.
+5. **Contrôler** : `controler`. Attendu : 0 partout dans les deux premiers
+   tableaux, et `reste` à 0 dans le troisième. Une ligne « pour information » peut
+   compter des bonus versés avec l'ancienne règle : on ne les corrige pas.
+6. **Déployer le code** : fusion sur `main`, attendre le statut **Live**, puis
+   `/health` à 200.
+7. **Essayer** : envoyer une demande depuis le profil d'un passager de test, la
+   refuser depuis `/employee`, puis lire le motif dans le profil.
+
+**Si la migration échoue**, lire l'erreur et relancer `migrer`. Chaque étape
+regarde d'abord si elle est déjà faite : si le script s'est arrêté après la table, le
+relancer ajoute seulement la colonne.
+
+**Retour arrière.** Avant l'étape 6, rien à faire. Après, il suffit de redéployer
+l'ancien code, sans toucher à la base : la table et la colonne restent, l'ancien
+code ne les lit pas. Les conducteurs déjà acceptés gardent leur rôle et leur véhicule.
+Ils n'ont pas de numéro de permis : l'admin de l'ancien code en demandera un s'il
+modifie leur compte. Les demandes en attente ne se voient plus, et un passager peut de nouveau
+devenir conducteur sans accord.
+
+Essayé en local sur TiDB v8.5.3 avec les `CHECK` activées, sur une base remplie avec
+l'ancien schéma : migration lancée trois fois, puis reprise après un arrêt au milieu,
+ancien code avant et après. Pas
+encore fait en ligne.
+
+## 12. Contraintes de l'hébergement et décisions prises
 
 | Contrainte de Render (offre gratuite) | Décision |
 |---|---|

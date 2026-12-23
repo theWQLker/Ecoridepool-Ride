@@ -228,8 +228,9 @@ la laisser en attente.
 
 ## 6. Ce qui reste, hors de cette tranche
 
-- `updateUser` ne valide pas le rôle reçu, et la promotion en conducteur ne
-  demande pas de véhicule : `feature/validation`.
+- `updateUser` ne validait pas le rôle reçu, et la promotion en conducteur ne
+  demandait pas de véhicule. Corrigé depuis : voir
+  [validation-conducteur.md](validation-conducteur.md).
 - Le middleware global relit le compte en base à chaque requête d'un
   utilisateur connecté, pages publiques comprises. Si MySQL tombe, l'accueil
   d'un utilisateur connecté répond 500 au lieu de se dégrader ; un visiteur

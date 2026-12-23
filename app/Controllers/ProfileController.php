@@ -7,11 +7,13 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
 use App\Models\CreditMovement;
+use App\Models\DriverApplication;
 use App\Models\Review;
 use App\Models\RideRequest;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AccountService;
+use App\Services\DriverApplicationService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
 use PDO;
@@ -52,6 +54,16 @@ class ProfileController
                 ->withStatus(302);
         }
 
+        return $this->renderProfile($response);
+    }
+
+    /**
+     * Construit la page profil du compte connecté. $error : une demande refusée,
+     * affichée en rouge.
+     * EN: renders the profile page, with an optional refusal message.
+     */
+    private function renderProfile(Response $response, ?string $error = null): Response
+    {
         $userId = $_SESSION['user']['id'];
 
         /* 1) Infos utilisateur (MySQL) -------------------------------- */
@@ -83,6 +95,11 @@ class ProfileController
             $vehicles = (new Vehicle($this->db))->findAllByDriver((int) $userId);
         }
 
+        /* Si passager : sa demande pour devenir conducteur, s'il en a envoyé une. */
+        $application = $user['role'] === 'user'
+            ? (new DriverApplication($this->db))->latestFor((int) $userId)
+            : null;
+
         /* 6) Message laissé par update() -----------------------------
            FR : update() redirige vers cette page ; le message n'était
                 jamais transmis à la vue. On le lit puis on le retire, pour
@@ -99,6 +116,7 @@ class ProfileController
         /* 7) Rendu de la vue profil ----------------------------------- */
         return $this->view->render($response, 'profile.twig', [
             'flash'             => $flash,
+            'error'             => $error,
             'user'              => $user,
             'preferences'       => $preferences,
             'prefs_unavailable' => $prefsUnavailable,
@@ -106,6 +124,7 @@ class ProfileController
             'reviews_written'   => $reviewsWritten,
             'reviews_received'  => $reviewsReceived,
             'vehicles'          => $vehicles,
+            'application'       => $application,
             'has_credits'       => AccountService::travels($user['role']),
             'history'           => $history,
             'free_km_used'      => in_array('free_km', array_column($history, 'type'), true),
@@ -180,23 +199,27 @@ class ProfileController
     }
 
     /**
-     * Un passager devient conducteur, avec son permis et son premier véhicule.
-     * EN: a passenger becomes a driver.
+     * Un passager demande à devenir conducteur : il prend l'engagement et déclare
+     * son premier véhicule. Rien ne change dans sa session : il reste passager
+     * jusqu'à l'accord. Un refus réaffiche la page avec la raison et son code.
+     * EN: a passenger applies to drive, and stays a passenger until approval. A
+     * refusal renders the page again with the reason and its status code.
      */
-    public function becomeDriver(Request $request, Response $response): Response
+    public function applyToDrive(Request $request, Response $response): Response
     {
         $form = (array) $request->getParsedBody();
 
-        return $this->accountAction($response, function (AccountService $accounts, int $userId) use ($form): string {
-            $accounts->becomeDriver($userId, $form);
+        try {
+            // Le compte vient de la session, jamais du formulaire.
+            (new DriverApplicationService($this->db))->apply((int) $_SESSION['user']['id'], $form);
+        } catch (Refusal $refusal) {
+            return $this->renderProfile($response, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
+        }
 
-            // Le menu suit dès la page suivante. Ce n'est pas ce qui donne les
-            // droits : RoleMiddleware relit le rôle en base à chaque requête.
-            // EN: for the menu only, access rights are read from the database.
-            $_SESSION['user']['role'] = 'driver';
+        $_SESSION['flash'] = 'Demande envoyée. Un employé va la vérifier. En attendant, vous restez passager et vous pouvez réserver.';
 
-            return 'Vous êtes maintenant conducteur. Vous pouvez publier un trajet, et toujours réserver chez un autre conducteur.';
-        });
+        return $response->withHeader('Location', '/profile')->withStatus(302);
     }
 
     /**
