@@ -87,6 +87,8 @@ final class SearchTest extends DatabaseTestCase
         $this->publish(['departure_time' => $this->day(14) . 'T18:00', 'price_per_seat' => '5']);
 
         $this->assertSame([$this->day(9), 1], $this->nearest(['date' => $this->day(10)]));
+        // Un trajet existe avant, mais celui d'après est plus proche.
+        $this->assertSame([$this->day(14), 2], $this->nearest(['date' => $this->day(13)]));
         $this->assertSame([$this->day(14), 2], $this->nearest(['date' => $this->day(10), 'max_price' => '6']));
         $this->assertNull($this->nearest(['date' => $this->day(10), 'max_price' => '1']));
     }
