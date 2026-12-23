@@ -14,6 +14,9 @@ class Carpool
     /** Une voiture (permis B) a neuf places au plus, conducteur compris. */
     public const MAX_SEATS = 8;
 
+    /** Une liste sans date reste bornée. EN: longest list returned by a search. */
+    public const MAX_RESULTS = 50;
+
     /** @var PDO Connexion PDO • PDO connection */
     private PDO $db;
 
@@ -106,54 +109,103 @@ class Carpool
     }
 
     /**
-     * Trajets à venir où il reste une place, selon les filtres de la recherche.
+     * Trajets à venir où il reste une place, selon les critères de la recherche.
      * Un trajet en retard reste « upcoming » pour que son conducteur puisse
      * encore le démarrer, mais il n'est plus proposé.
-     * EN: upcoming carpools with a free seat, matching the search filters.
+     * EN: upcoming carpools with a free seat, matching the search criteria.
      *
-     * @param array $filters pickup, dropoff, minSeats, energy, eco (tous facultatifs)
+     * @param array $criteria Voir CarpoolSearch::$criteria : déjà contrôlés.
      */
-    public function search(array $filters): array
+    public function search(array $criteria): array
     {
-        $sql = "
-            SELECT c.*, u.name AS driver_name, v.energy_type
+        [$where, $values] = self::searchConditions($criteria);
+        if (isset($criteria['date'])) {
+            // Deux bornes plutôt que DATE(departure_time) = ? : l'index sur le
+            // départ reste utilisable. EN: a range keeps the index usable.
+            $where .= ' AND c.departure_time >= ? AND c.departure_time < ? + INTERVAL 1 DAY';
+            array_push($values, $criteria['date'], $criteria['date']);
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT c.*, u.name AS driver_name, u.driver_rating, v.make, v.model, v.energy_type
             FROM carpools c
             JOIN users    u ON c.driver_id  = u.id
             JOIN vehicles v ON c.vehicle_id = v.id
-            WHERE c.status = 'upcoming'
-              AND c.departure_time > ?
-              AND c.occupied_seats < c.total_seats
-        ";
-        $values = [self::parisNow()];
-
-        // Le texte SQL ne reçoit que des « ? » : les valeurs tapées par le
-        // visiteur partent à part et ne peuvent pas devenir du SQL.
-        if (!empty($filters['pickup'])) {
-            $sql .= ' AND c.pickup_location LIKE ?';
-            $values[] = '%' . $filters['pickup'] . '%';
-        }
-        if (!empty($filters['dropoff'])) {
-            $sql .= ' AND c.dropoff_location LIKE ?';
-            $values[] = '%' . $filters['dropoff'] . '%';
-        }
-        if (!empty($filters['minSeats'])) {
-            // Addition et non soustraction : une colonne UNSIGNED ne peut pas
-            // donner un résultat négatif.
-            $sql .= ' AND c.occupied_seats + ? <= c.total_seats';
-            $values[] = (int) $filters['minSeats'];
-        }
-        if (!empty($filters['energy'])) {
-            $sql .= ' AND v.energy_type = ?';
-            $values[] = $filters['energy'];
-        }
-        if (($filters['eco'] ?? null) === '1') {
-            $sql .= " AND v.energy_type IN ('electric', 'hybrid')";
-        }
-
-        $stmt = $this->db->prepare($sql . ' ORDER BY c.departure_time ASC');
+            WHERE $where
+            ORDER BY c.departure_time, c.id
+            LIMIT " . self::MAX_RESULTS);
         $stmt->execute($values);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Le jour le plus proche de celui demandé, avant ou après, qui a des trajets
+     * pour les mêmes critères. À égalité, le plus tôt.
+     * EN: closest day, before or after, with matching trips; earliest on a tie.
+     *
+     * @return array{day: string, trips: int}|null
+     */
+    public function nearestDay(array $criteria): ?array
+    {
+        [$where, $values] = self::searchConditions($criteria);
+        $stmt = $this->db->prepare("
+            SELECT day, trips
+              FROM (SELECT DATE(c.departure_time) AS day, COUNT(*) AS trips
+                      FROM carpools c
+                      JOIN users    u ON c.driver_id  = u.id
+                      JOIN vehicles v ON c.vehicle_id = v.id
+                     WHERE $where
+                     GROUP BY DATE(c.departure_time)) AS days
+             ORDER BY ABS(DATEDIFF(day, ?)), day
+             LIMIT 1
+        ");
+        $stmt->execute([...$values, $criteria['date']]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Les conditions communes à la recherche et au jour le plus proche, sans la
+     * date. Le texte SQL ne reçoit que des « ? » : les valeurs tapées par le
+     * visiteur partent à part et ne peuvent pas devenir du SQL.
+     * EN: conditions shared by both queries. Typed values are only ever bound.
+     *
+     * @return array{0: string, 1: array}
+     */
+    private static function searchConditions(array $criteria): array
+    {
+        $where = "c.status = 'upcoming' AND c.departure_time > ? AND c.occupied_seats < c.total_seats";
+        $values = [self::parisNow()];
+
+        $conditions = [
+            'pickup'       => 'c.pickup_location LIKE ?',
+            'dropoff'      => 'c.dropoff_location LIKE ?',
+            // Addition et non soustraction : une colonne UNSIGNED ne peut pas
+            // donner un résultat négatif.
+            'min_seats'    => 'c.occupied_seats + ? <= c.total_seats',
+            'max_price'    => 'c.price_per_seat <= ?',
+            // Durée ou note inconnue : NULL <= ? n'est pas vrai, le trajet est
+            // écarté. EN: an unknown duration or rating does not match.
+            'max_duration' => 'c.duration_min <= ? * 60',
+            'min_rating'   => 'u.driver_rating >= ?',
+        ];
+        foreach ($conditions as $field => $condition) {
+            if (!isset($criteria[$field])) {
+                continue;
+            }
+            $where .= ' AND ' . $condition;
+            // « % » et « _ » veulent dire « n'importe quoi » dans un LIKE : ici
+            // ce sont des caractères comme les autres.
+            $values[] = in_array($field, ['pickup', 'dropoff'], true)
+                ? '%' . addcslashes($criteria[$field], '\\%_') . '%'
+                : $criteria[$field];
+        }
+        if (isset($criteria['eco'])) {
+            $where .= " AND v.energy_type IN ('electric', 'hybrid')";
+        }
+
+        return [$where, $values];
     }
 
     /**

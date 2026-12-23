@@ -1,0 +1,19 @@
+{# Deuxième confirmation, avant tout débit : dans une fenêtre avec JavaScript, dans la
+   page sans lui. Le même contenu pour les deux. Le serveur recalcule le prix.
+   EN: second confirmation, shared by the dialog and the no-JavaScript step. #}
+<h2 id="titre-confirmation" tabindex="-1"{{ dans_fenetre ? '' : ' data-focus' }}>Confirmer la réservation ?</h2>
+<p class="sec petit">{{ trajet }}, {{ carpool.departure_time|jour('sans annee') }} à {{ carpool.departure_time|date('H:i') }} · <span data-texte="places">{{ seats }} place{{ seats > 1 ? 's' }}</span></p>
+<dl class="lignes">
+	<div><dt>Crédits débités</dt><dd data-texte="total">{{ total }} crédits</dd></div>
+	<div><dt data-texte="reste-nom">Solde après réservation</dt><dd data-texte="reste">{{ balance - total }} crédit{{ balance - total > 1 ? 's' }}</dd></div>
+</dl>
+<form method="POST" action="/carpools/{{ carpool.id }}/join{{ criteria ? '?' ~ criteria|url_encode }}">
+	{% include 'partials/csrf.twig' %}
+	<input type="hidden" name="passenger_count" value="{{ seats }}">
+	<button type="submit" class="bouton principal large" data-texte="payer">Confirmer et payer {{ total }} crédits</button>
+	{% if dans_fenetre %}
+		<button type="button" class="bouton large" data-ferme>Revenir au trajet</button>
+	{% else %}
+		<a class="bouton large" href="{{ ici }}">Revenir au trajet</a>
+	{% endif %}
+</form>

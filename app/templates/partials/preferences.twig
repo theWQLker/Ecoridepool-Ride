@@ -1,0 +1,7 @@
+{# Préférences de voyage, sur le trajet et sur le profil. EN: travel preferences. #}
+<dl class="lignes">
+	<div><dt>Tabac</dt><dd>{{ preferences.smoking_allowed ?? false ? 'Fumeur accepté' : 'Non fumeur' }}</dd></div>
+	<div><dt>Animaux</dt><dd>{{ preferences.allow_pets ?? false ? 'Acceptés' : 'Non acceptés' }}</dd></div>
+	<div><dt>Musique</dt><dd>{{ preferences.music_preference ?? '' ?: 'Non indiquée' }}</dd></div>
+	<div><dt>Discussion</dt><dd>{{ preferences.chat_preference ?? '' ?: 'Non indiquée' }}</dd></div>
+</dl>

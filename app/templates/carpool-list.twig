@@ -1,107 +1,102 @@
 {% extends "layout.twig" %}
+{% set rubrique = 'covoiturages' %}
 
-{% block title %}Available Carpools | EcoRide
-{% endblock %}
+{# « Lyon → Paris », « au départ de Lyon », « vers Paris » ou rien. #}
+{% set depart = criteria.pickup ?? null %}
+{% set arrivee = criteria.dropoff ?? null %}
+{% set trajet = depart and arrivee ? depart ~ ' → ' ~ arrivee : (depart ? 'au départ de ' ~ depart : (arrivee ? 'vers ' ~ arrivee : '')) %}
+{% set date = criteria.date ?? null %}
+
+{% block title %}{{ trajet ? 'Trajets ' ~ trajet : 'Trajets à venir' }}{% endblock %}
+{% block description %}Les prochains covoiturages entre villes, avec l'heure, le prix en crédits, les places libres, la note du conducteur et la voiture.{% endblock %}
+{# Une seule liste pour les moteurs de recherche, pas une page par recherche tapée. #}
+{% block robots %}{% if typed %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 
 {% block content %}
-	<div class="max-w-3xl mx-auto px-4 py-6 space-y-6 w-full px-2" w-full px-2>
-		{# Conteneur principal centré | Main centered container #}
-		<!-- Page Title --><h2 class="text-2xl font-bold text-green-700 text-center"> Available Carpools</h2>
-		{# Titre de la page | Page heading #}
+	{# Sur téléphone, la recherche se replie derrière ce résumé, si JavaScript marche. #}
+	<div class="carte resume">
+		<div id="resume" data-maj>
+			<b>{{ trajet ? trajet|capitalize_premiere : 'Toutes les villes' }}</b>
+			<div class="petit sec">{{ date ? date|jour|capitalize_premiere : 'Toutes les dates' }}{% if criteria.min_seats ?? null %} · {{ criteria.min_seats }} place{{ criteria.min_seats > 1 ? 's' }}{% endif %}</div>
+		</div>
+		<button type="button" class="bouton" data-ouvre="recherche" aria-controls="recherche" aria-expanded="{{ errors ? 'true' : 'false' }}">Modifier<span class="masque"> la recherche</span></button>
+	</div>
 
-		<!-- Filter Form -->
-		<form
-			method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-			{# Formulaire de filtres | Filter form #}
-			<input
-			type="text" name="pickup" placeholder="Departure" class="px-4 py-2 border rounded w-full" value="{{ filters.pickup|default('') }}">
-			{# Champ départ | Departure input #}
+	<form id="recherche" class="recherche{{ errors ? ' ouvert' }}" role="search" aria-label="Rechercher un trajet" method="GET" action="/carpools">
+		{% include 'partials/search-fields.twig' with {typed: typed, errors: errors} only %}
+		<button type="submit" class="bouton{{ carpools or errors ? ' principal' }}">Rechercher</button>
+	</form>
 
-			<input
-			type="text" name="dropoff" placeholder="Destination" class="px-4 py-2 border rounded w-full" value="{{ filters.dropoff|default('') }}">
-			{# Champ destination | Destination input #}
-
-			<input
-			type="number" name="min_seats" placeholder="Min Seats" min="1" class="px-4 py-2 border rounded w-full" value="{{ filters.min_seats|default('') }}">
-			{# Nombre minimum de places | Minimum seats #}
-
-			<select
-				name="energy" class="px-4 py-2 border rounded w-full">
-				{# Sélection type d’énergie | Energy type select #}
-				<option value="">All Energy Types</option>
-				<option value="electric" {% if filters.energy == 'electric' %} selected {% endif %}>Electric</option>
-				<option value="hybrid" {% if filters.energy == 'hybrid' %} selected {% endif %}>Hybrid</option>
-				<option value="diesel" {% if filters.energy == 'diesel' %} selected {% endif %}>Diesel</option>
-				<option value="gasoline" {% if filters.energy == 'gasoline' %} selected {% endif %}>Petrol</option>
-			</select>
-
-			<label class="flex items-center space-x-2 md:col-span-2">
-				<input type="checkbox" name="eco" value="1" class="form-checkbox" {% if filters.eco == '1' %} checked {% endif %}>
-				<span class="text-sm">Eco-friendly only</span>
-			</label>
-			{# Filtre éco-responsable | Eco-friendly filter #}
-
-			<button type="submit" class="md:col-span-4 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded">
-				Apply Filters
-			</button>
-			{# Bouton appliquer les filtres | Apply filters button #}
-		</form>
-
-		<!-- Results -->
-		{% if carpools is not empty %}
-			<div
-				class="space-y-4">
-				{# Liste des trajets | Carpools list #}
-				{% for carpool in carpools %}
-					<div class="bg-white border border-gray-200 rounded-xl shadow p-4 w-full space-y-3">
-						{# Carte trajet | Carpool card #}
-						<!-- Departure Info -->
-							<div class="flex justify-between items-center text-sm text-gray-600"> <div class="mr-2">
-								<strong>Departure:</strong>
-								{{ carpool.departure_time|date("D, M j,H:i") }}</div>
-							<div class="text-green-600 font-semibold">{{ carpool.energy_type|capitalize }}</div>
-						</div>
-						{# Infos départ + type énergie | Departure info + energy type #}
-
-						<!-- Route Info -->
-						<div class="flex justify-between items-center text-sm text-gray-800">
-							<div>
-								<strong>From:</strong>
-								{{ carpool.pickup_location }}</div>
-							<div>
-								<strong>To:</strong>
-								{{ carpool.dropoff_location }}</div>
-						</div>
-						{# Trajet | Route #}
-
-						<!-- Driver and Seats -->
-						<div class="flex justify-between items-center text-sm text-gray-700">
-							<div>
-								<strong>Driver:</strong>
-								{{ carpool.driver_name }}</div>
-							<div>
-								<strong>Seats:</strong>
-								{{ carpool.total_seats - carpool.occupied_seats }}</div>
-						</div>
-						{# Conducteur et places dispo | Driver and available seats #}
-						<div class="text-sm text-gray-700">
-							<strong>Prix :</strong>
-							{{ carpool.price_per_seat }} crédits par place</div>
-
-						<!-- CTA -->
-						<div class="pt-3 text-right">
-							<a href="/carpools/{{ carpool.id }}" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded text-sm">
-								View Details
-							</a>
-						</div>
-						{# Bouton voir détails | View details button #}
-					</div>
-				{% endfor %}
+	<div class="colonnes">
+		{# Hors du formulaire dans la page, mais envoyés avec lui (attribut « form »). #}
+		<div id="filtres" class="filtres{{ errors ? ' ouvert' }}">
+			<button type="button" class="bouton filtres-bouton" data-ouvre="filtres" aria-controls="panneau" aria-expanded="{{ errors ? 'true' : 'false' }}">Filtres <span id="nombre-filtres" data-maj>{{ filter_count ? '(' ~ filter_count ~ ')' }}</span></button>
+			<div class="contenu" id="panneau" role="group" aria-label="Filtres">
+				<h2>Filtres</h2>
+				<label class="case"><input form="recherche" type="checkbox" name="eco" value="1"{{ typed.eco ?? null ? ' checked' }}>Électrique ou hybride</label>
+				<div class="champ">
+					<label for="max_price">Prix maximum (crédits)</label>
+					<input form="recherche" class="saisie" id="max_price" name="max_price" type="text" inputmode="numeric" value="{{ typed.max_price ?? '' }}"{% if errors.max_price ?? null %} aria-invalid="true" aria-describedby="erreurs"{% endif %}>
+				</div>
+				<div class="champ">
+					<label for="max_duration">Durée maximale</label>
+					<select form="recherche" class="saisie" id="max_duration" name="max_duration">
+						<option value="">Toutes</option>
+						{% for heures in constant('App\\Services\\CarpoolSearch::DURATIONS') %}
+							<option value="{{ heures }}"{{ (typed.max_duration ?? '') == heures ? ' selected' }}>{{ heures }} h</option>
+						{% endfor %}
+					</select>
+				</div>
+				<div class="champ">
+					<label for="min_rating">Note minimale</label>
+					<select form="recherche" class="saisie" id="min_rating" name="min_rating">
+						<option value="">Toutes</option>
+						{% for note in constant('App\\Services\\CarpoolSearch::RATINGS') %}
+							<option value="{{ note }}"{{ (typed.min_rating ?? '') == note ? ' selected' }}>{{ note }} sur 5</option>
+						{% endfor %}
+					</select>
+				</div>
+				<p class="petit sec avec-js">Les résultats changent dès que vous modifiez un filtre.</p>
+				<button form="recherche" type="submit" class="bouton sans-js">Appliquer les filtres</button>
+				<div id="effacer" data-maj>{% if filter_count or errors %}<a class="lien" href="/carpools?{{ without_filters|url_encode }}">Effacer les filtres</a>{% endif %}</div>
 			</div>
-		{% else %}
-			<p class="text-center text-gray-500">No carpools available at the moment.</p>
-			{# Message aucun trajet disponible | No carpools message #}
-		{% endif %}
+		</div>
+
+		<section id="resultats" class="resultats" data-maj aria-labelledby="titre-resultats">
+			{% if errors %}
+				<h1 id="titre-resultats">Recherche à corriger</h1>
+				<div id="erreurs" class="message refus" role="alert" tabindex="-1" data-focus style="margin-top:14px">
+					{% for erreur in errors %}<p>{{ erreur }}</p>{% endfor %}
+				</div>
+			{% elseif carpools %}
+				{% set nombre = carpools|length %}
+				{% set limite = nombre == constant('App\\Models\\Carpool::MAX_RESULTS') %}
+				<h1 id="titre-resultats">{{ limite ? 'Les ' ~ nombre ~ ' premiers trajets' : nombre ~ ' trajet' ~ (nombre > 1 ? 's') }} {{ trajet ?: 'à venir' }}</h1>
+				<p class="intro">{{ date ? date|jour|capitalize_premiere : 'Toutes les dates' }} · du plus tôt au plus tard{{ limite ? ' · choisissez une date pour voir les suivants' }}</p>
+				{% set jour_precedent = date %}
+				{% for carpool in carpools %}
+					{% set jour = carpool.departure_time|slice(0, 10) %}
+					{% if jour != jour_precedent %}
+						<h2 class="titre-jour">{{ jour|jour }}</h2>
+						{% set jour_precedent = jour %}
+					{% endif %}
+					{% include 'partials/carpool-card.twig' with {carpool: carpool, criteria: criteria} only %}
+				{% endfor %}
+			{% else %}
+				<div class="carte vide">
+					<h1 id="titre-resultats">Aucun trajet {{ trajet }}{{ date ? ' le ' ~ date|jour('sans annee') }}</h1>
+					{% if nearest %}
+						<p class="sec">La date la plus proche avec des places est le {{ nearest.day|jour('sans annee') }} : {{ nearest.trips }} trajet{{ nearest.trips > 1 ? 's' }}{{ filter_count ? ' avec vos filtres' }}.</p>
+						<a class="bouton principal" href="/carpools?{{ criteria|merge({date: nearest.day})|url_encode }}">Voir le {{ nearest.day|jour('sans annee') }}</a>
+					{% elseif filter_count %}
+						<p class="sec">Aucune autre date ne convient avec vos filtres. Essayez avec moins de filtres.</p>
+						<a class="bouton principal" href="/carpools?{{ without_filters|url_encode }}">Effacer les filtres</a>
+					{% else %}
+						<p class="sec">Personne ne propose ce trajet pour le moment, à aucune date. Vérifiez le nom des villes, ou regardez tous les départs.</p>
+						<a class="bouton principal" href="/carpools">Voir tous les trajets</a>
+					{% endif %}
+				</div>
+			{% endif %}
+		</section>
 	</div>
 {% endblock %}
-

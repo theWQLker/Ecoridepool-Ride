@@ -1,190 +1,136 @@
 {% extends "layout.twig" %}
+{% set rubrique = 'covoiturages' %}
 
-{% block title %}Carpool Details | EcoRide
-{% endblock %}
+{% set trajet = carpool.pickup_location ~ ' → ' ~ carpool.dropoff_location %}
+{% set libres = max(carpool.total_seats - carpool.occupied_seats, 0) %}
+{% set total = seats * carpool.price_per_seat %}
+{% set ici = '/carpools/' ~ carpool.id ~ (criteria ? '?' ~ criteria|url_encode) %}
+
+{% block title %}{{ trajet }}, {{ carpool.departure_time|jour('sans annee') }}{% endblock %}
+{% block description %}Covoiturage {{ trajet }}, {{ carpool.departure_time|jour }} à {{ carpool.departure_time|date('H:i') }}, {{ carpool.price_per_seat }} crédits par place.{% endblock %}
+{# Un trajet passe et disparaît : seule la liste intéresse un moteur de recherche. #}
+{% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
 
 {% block content %}
-
-	<div
-		class="max-w-2xl mx-auto p-4 w-full px-2" w-full px-2>
-		{# FR : Conteneur principal centré pour la fiche trajet | EN : Centered main container for ride details #}
-		<h2 class="text-2xl font-bold text-green-700 mb-4 text-center">Carpool Details</h2>
-		{# FR : Titre de la page | EN : Page heading #}
-
-		<div
-			class="bg-white shadow rounded-xl px-4 py-4">
-			{# FR : Carte d’informations du covoiturage | EN : Card holding carpool information #}
-			<p class="text-sm text-gray-700">
-				<strong>Departure:</strong>
-				{{ carpool.pickup_location }}</p>
-			{# FR : Point de départ | EN : Pickup location #}
-
-			<p class="text-sm text-gray-700">
-				<strong>Destination:</strong>
-				{{ carpool.dropoff_location }}</p>
-			{# FR : Destination | EN : Drop-off location #}
-
-			<p class="text-sm text-gray-700">
-				<strong>Date:</strong>
-				{{ carpool.departure_time|date("D, M j · H:i") }}
-			</p>
-			{# FR : Date & heure du départ | EN : Departure date & time #}
-
-			<hr class="my-4">
-
-			<p class="text-sm text-gray-700">
-				<strong>Driver:</strong>
-				{{ carpool.driver_name }}</p>
-			{# FR : Nom du conducteur | EN : Driver name #}
-
-			{% if carpool.driver_rating is not null %}
-				<p class="text-sm text-gray-600">Rating:
-					{{ carpool.driver_rating }}/5</p>
-				{# FR : Note du conducteur | EN : Driver rating #}
-			{% endif %}
-
-			{% if preferences %}
-				<hr class="my-4">
-				<h3 class="text-sm font-semibold text-gray-800 mt-2">Driver Preferences</h3>
-				{# FR : Préférences du conducteur | EN : Driver preferences #}
-				<ul class="text-sm text-gray-600 mt-2 space-y-1">
-					{% if preferences.smoking_allowed is defined %}
-						<li>Smoking:
-							{{ preferences.smoking_allowed ? 'Allowed' : 'Not Allowed' }}</li>
-						{# FR : Fumeur / Non-fumeur | EN : Smoking allowed? #}
-					{% endif %}
-					{% if preferences.music_preference is defined %}
-						<li>Music:
-							{{ preferences.music_preference }}</li>
-						{# FR : Préférence musicale | EN : Music preference #}
-					{% endif %}
-					{% if preferences.chat_preference is defined %}
-						<li>Chat:
-							{{ preferences.chat_preference }}</li>
-						{# FR : Bavardage | EN : Chat preference #}
-					{% endif %}
-				</ul>
-			{% elseif prefs_unavailable %}
-				<hr class="my-4">
-				{# FR : Mongo injoignable — le reste du trajet s'affiche | EN : Mongo down — rest of trip still shows #}
-				<p class="text-sm text-amber-700">Driver preferences are temporarily unavailable.</p>
-			{% endif %}
-
-			<hr class="my-4">
-
-			<p class="text-sm text-gray-700">
-				<strong>Vehicle:</strong>
-				{{ carpool.make ?? 'Unknown' }}
-				{{ carpool.model ?? '' }}
-			</p>
-			{# FR : Marque & modèle | EN : Vehicle make & model #}
-
-			<p class="text-sm text-gray-700">
-				<strong>Energy Type:</strong>
-				{{ carpool.energy_type|capitalize }}
-			</p>
-			{# FR : Type d’énergie (essence, électrique, etc.) | EN : Energy type #}
-
-			<hr class="my-4">
-
-			<p class="text-sm text-gray-700">
-				<strong>Prix par place :</strong>
-				{{ carpool.price_per_seat }} crédits, dont {{ constant('App\\Services\\CreditRules::COMMISSION_PER_SEAT') }} pour la plateforme
-			</p>
-			{% if carpool.distance_km is not null %}
-				<p class="text-sm text-gray-700">
-					<strong>Distance :</strong>
-					{{ carpool.distance_km }} km</p>
-			{% endif %}
-			{% if carpool.duration_min is not null %}
-				<p class="text-sm text-gray-700">
-					<strong>Durée :</strong>
-					{{ carpool.duration_min // 60 }} h {{ '%02d'|format(carpool.duration_min % 60) }}</p>
-			{% endif %}
-
-			<p class="text-sm text-gray-700">
-				<strong>Available Seats:</strong>
-				{{ carpool.total_seats - carpool.occupied_seats }}
-			</p>
-			{# FR : Places disponibles restantes | EN : Remaining available seats #}
+	<div class="detail">
+		<div class="tete">
+			<a class="lien" href="/carpools{{ criteria ? '?' ~ criteria|url_encode }}">← Retour aux résultats</a>
+			<h1>{{ trajet }}, {{ carpool.departure_time|jour('sans annee') }}</h1>
 		</div>
 
-		<div class="mt-6 text-center space-y-4">
-			{# FR : Zone d’action (réserver / retour) | EN : Action area (join / back) #}
-
-			<!-- Join Form -->
-				{% if user and user.id == carpool.driver_id %}
-					{# Pas de bouton inutile : CarpoolService::book le refuserait. #}
-					<p class="text-sm text-gray-700">C'est votre trajet : vous ne pouvez pas le réserver.
-						<a href="/driver/dashboard" class="text-green-700 underline">Mes trajets de conducteur</a></p>
-				{% elseif user %}
-				<div id="joinSection" class="space-y-2"> <form id="joinForm" method="POST" action="/carpools/{{ carpool.id }}/join" class="text-center">{% include 'partials/csrf.twig' %}
-					<input
-					type="number" id="passengerCount" name="passenger_count" value="1" min="1" class="border rounded px-3 py-2 w-20 text-center" required oninput="updateCost()" onchange="updateCost()">
-					{# FR : Nombre de passagers à réserver | EN : Passenger seat count #}
-
-					<button type="submit" onclick="return confirmJoin()" class="ml-2 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded">
-						Join for
-						<span id="costPreview" class="text-black font-semibold">{{ carpool.price_per_seat }}</span>
-						credits
-					</button>
-					{# FR : Bouton de confirmation avec aperçu du coût | EN : Confirm button with cost preview #}
-				</form>
-
-				{% if join_message %}
-					<p class="text-sm text-green-700 text-center">{{ join_message }}</p>
-					{# FR : Message de succès / erreur | EN : Success / error message #}
-				{% endif %}
-			</div>
-				{% else %}
-					{# Visiteur : pas de formulaire de réservation (il coûterait des
-					   crédits qu'il n'a pas) mais les deux entrées du parcours.
-					   redirect ramène ici après la connexion ou l'inscription. #}
-					<div id="joinVisitor" class="space-y-2 text-sm">
-						<p>Pour réserver ce trajet, connectez-vous ou créez un compte ({{ constant('App\\Services\\CreditRules::SIGNUP_CREDITS') }} crédits offerts).</p>
-						<div class="flex justify-center gap-2">
-							<a href="/login?redirect={{ ('/carpools/' ~ carpool.id)|url_encode }}" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded">Se connecter</a>
-							<a href="/register?redirect={{ ('/carpools/' ~ carpool.id)|url_encode }}" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded">Créer un compte</a>
-						</div>
-					</div>
-				{% endif %}
-
-			<!-- Back Button -->
-			<a href="/carpools" class="inline-block bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-medium px-4 py-2 rounded">
-				← Back to Results
-			</a>
-			{# FR : Retour à la liste de résultats | EN : Back to results list #}
-
-			{% if join_message %}
-				<p class="mt-2 text-sm text-green-700 text-center">{{ join_message }}</p>
+		<section class="carte parcours" aria-label="Horaires">
+			<ul class="etapes">
+				<li><b>{{ carpool.departure_time|date('H:i') }}</b><span>{{ carpool.pickup_location }}<br><span class="petit sec">Départ</span></span></li>
+				<li><b>{{ carpool.duration_min ? carpool.departure_time|arrivee(carpool.duration_min) }}</b><span>{{ carpool.dropoff_location }}<br><span class="petit sec">Arrivée{{ carpool.duration_min ? ' prévue' }}</span></span></li>
+			</ul>
+			{% if carpool.distance_km or carpool.duration_min %}
+				<p class="petit sec">{{ [carpool.distance_km ? carpool.distance_km ~ ' km', carpool.duration_min ? carpool.duration_min|duree]|filter(v => v)|join(' · ') }}</p>
 			{% endif %}
+		</section>
+
+		<section class="carte reserver" aria-labelledby="titre-reserver">
+			<h2 id="titre-reserver" class="masque">Réserver</h2>
+			{% include 'partials/messages.twig' %}
+			{% if state == 'confirmer' %}
+				{# Sans JavaScript, la deuxième confirmation est une étape de la page. #}
+				<div class="etape">
+					{% include 'partials/booking-confirm.twig' with {dans_fenetre: false} %}
+				</div>
+			{% else %}
+				<p><span class="gros">{{ carpool.price_per_seat }}</span> <span class="sec">crédits par place</span></p>
+				<p class="petit sec">Dont {{ constant('App\\Services\\CreditRules::COMMISSION_PER_SEAT') }} pour la plateforme.</p>
+				{% if state == 'ouvert' or state == 'solde' %}
+					{% set manque = total - balance %}
+					<form id="reservation" method="GET" action="/carpools/{{ carpool.id }}" data-prix="{{ carpool.price_per_seat }}" data-solde="{{ balance }}">
+						{% for nom, valeur in criteria %}<input type="hidden" name="{{ nom }}" value="{{ valeur }}">{% endfor %}
+						<input type="hidden" name="confirmer" value="1">
+						<div class="compteur">
+							<label for="passenger_count">Nombre de places ({{ libres }} libre{{ libres > 1 ? 's' }})</label>
+							<span class="valeurs">
+								<button type="button" class="bouton avec-js" data-pas="-1" aria-label="Retirer une place">−</button>
+								<input class="saisie" id="passenger_count" name="passenger_count" type="number" min="1" max="{{ libres }}" required value="{{ seats }}">
+								<button type="button" class="bouton avec-js" data-pas="1" aria-label="Ajouter une place">+</button>
+							</span>
+						</div>
+						<dl class="lignes">
+							<div><dt>Total</dt><dd data-texte="total">{{ total }} crédits</dd></div>
+							<div><dt>Votre solde</dt><dd>{{ balance }} crédit{{ balance > 1 ? 's' }}</dd></div>
+							<div><dt data-texte="reste-nom">{{ manque > 0 ? 'Il vous manque' : 'Solde après réservation' }}</dt><dd data-texte="reste" class="{{ manque > 0 ? 'rouge' }}">{{ manque|abs }} crédit{{ manque|abs > 1 ? 's' }}</dd></div>
+						</dl>
+						<div data-si-possible{{ manque > 0 ? ' hidden' }}>
+							<button type="submit" class="bouton principal large" data-texte="bouton">Participer pour {{ total }} crédits</button>
+							<p class="petit sec">Rien n'est débité avant votre confirmation.</p>
+						</div>
+						<div data-si-manque{{ manque <= 0 ? ' hidden' }}>
+							<p class="rouge petit" role="alert" data-texte="manque">Solde insuffisant : cette réservation coûte {{ total }} crédits.</p>
+							<a class="bouton principal large" href="/profile/credits?redirect={{ ici|url_encode }}">Recharger</a>
+							<button type="submit" class="bouton large sans-js">Recalculer avec ces places</button>
+						</div>
+					</form>
+					<dialog id="confirmation" class="fenetre" aria-labelledby="titre-confirmation">
+						{% include 'partials/booking-confirm.twig' with {dans_fenetre: true} %}
+					</dialog>
+				{% elseif state == 'visiteur' %}
+					<p class="petit">Pour réserver, connectez-vous ou créez un compte : {{ constant('App\\Services\\CreditRules::SIGNUP_CREDITS') }} crédits sont offerts à l'inscription.</p>
+					<p class="petit">{{ libres }} place{{ libres > 1 ? 's' }} libre{{ libres > 1 ? 's' }}</p>
+					<a class="bouton principal large" href="/login?redirect={{ ici|url_encode }}">Se connecter</a>
+					<a class="bouton large" href="/register?redirect={{ ici|url_encode }}">Créer un compte</a>
+				{% elseif state == 'proprietaire' %}
+					<p class="petit">C'est votre trajet : vous ne pouvez pas le réserver.</p>
+					<a class="bouton large" href="/driver/dashboard">Mes trajets de conducteur</a>
+				{% elseif state == 'reserve' %}
+					<p class="petit">Vous avez déjà réservé ce trajet.</p>
+					<a class="bouton principal large" href="/rides">Voir mes trajets</a>
+				{% elseif state == 'complet' %}
+					<p class="rouge">Complet</p>
+					<p class="petit">Il n'y a plus de place dans cette voiture.</p>
+					<a class="bouton large" href="/carpools">Voir les autres trajets</a>
+				{% elseif state == 'ferme' %}
+					<p class="petit">{% include 'partials/carpool-closed.twig' with {status: carpool.status} only %}</p>
+					<a class="bouton large" href="/carpools">Voir les trajets à venir</a>
+				{% else %}
+					<p class="petit">Un compte employé ou administrateur ne réserve pas de trajet.</p>
+				{% endif %}
+			{% endif %}
+		</section>
+
+		<div class="infos">
+			<section class="carte">
+				<h2>Conducteur</h2>
+				<dl class="lignes">
+					<div><dt>Nom</dt><dd class="avec-avatar"><span class="avatar" aria-hidden="true">{{ carpool.driver_name|initiales }}</span>{{ carpool.driver_name|nom_court }}</dd></div>
+					<div><dt>Note</dt><dd>{% if carpool.driver_rating is null %}Pas encore noté{% else %}{{ carpool.driver_rating|note }} sur 5{% if reviews %} ({{ reviews|length }} avis){% endif %}{% endif %}</dd></div>
+				</dl>
+			</section>
+			<section class="carte">
+				<h2>Véhicule</h2>
+				<dl class="lignes">
+					<div><dt>Modèle</dt><dd>{{ carpool.make }} {{ carpool.model }}</dd></div>
+					<div><dt>Énergie</dt><dd>{{ carpool.energy_type|energie|capitalize_premiere }}</dd></div>
+					<div><dt>Voyage écologique</dt><dd>{{ carpool.energy_type == 'electric' ? 'Oui' : 'Non' }}</dd></div>
+					{% if eco_bonus %}
+						<div><dt>Bonus éco pour {{ seats }} place{{ seats > 1 ? 's' }}</dt><dd>{{ eco_bonus }} crédit{{ eco_bonus > 1 ? 's rendus' : ' rendu' }} après le trajet</dd></div>
+					{% endif %}
+				</dl>
+			</section>
+			{% if preferences or prefs_unavailable %}
+				<section class="carte preferences">
+					<h2>Préférences</h2>
+					{% if prefs_unavailable %}
+						<p class="petit attente">Les préférences du conducteur ne sont pas disponibles pour le moment.</p>
+					{% else %}
+						{% include 'partials/preferences.twig' with {preferences: preferences} only %}
+					{% endif %}
+				</section>
+			{% endif %}
+			<section class="carte avis">
+				<h2>Derniers avis</h2>
+				{% if reviews %}
+					{% include 'partials/reviews.twig' with {reviews: reviews|slice(0, 5)} only %}
+				{% else %}
+					<p class="petit sec">Aucun avis publié pour ce conducteur.</p>
+				{% endif %}
+			</section>
 		</div>
 	</div>
-
-	{# FR : Script local pour calculer le coût et confirmer l’inscription | EN : Local script to compute cost & confirm booking #}
-	<script>
-		// Prix lu en base, pour l'aperçu seulement : le serveur refait le calcul.
-const pricePerSeat = {{ carpool.price_per_seat }};
-const seatInput = document.getElementById('passengerCount');
-const costPreview = document.getElementById('costPreview');
-
-function updateCost() {
-const count = parseInt(seatInput.value) || 1;
-const cost = count * pricePerSeat;
-costPreview.textContent = cost;
-}
-
-function confirmJoin() {
-const count = parseInt(seatInput.value);
-const total = count * pricePerSeat;
-return confirm (`This ride will cost you ${total} credits. Do you want to continue?`);
-}
-
-// Initial render (le visiteur n'a pas de formulaire : rien à calculer)
-if (seatInput) {
-updateCost();
-}
-	</script>
-
 {% endblock %}
-
