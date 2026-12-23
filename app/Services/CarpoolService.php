@@ -561,7 +561,7 @@ class CarpoolService
         $this->movements->record($driverId, 'earning', self::paid($booking) - $commission, $bookingId);
         $this->movements->recordForPlatform('commission', $commission, $bookingId);
 
-        $bonus = CreditRules::ecoBonus(self::paid($booking), $energy);
+        $bonus = CreditRules::ecoBonus(self::paid($booking), $energy, $commission);
         if ($bonus > 0) {
             $this->movements->record($passengerId, 'eco_bonus', $bonus, $bookingId);
             $this->movements->recordForPlatform('eco_bonus', -$bonus, $bookingId);

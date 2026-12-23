@@ -177,3 +177,11 @@ SELECT SUM(CASE WHEN type = 'commission' THEN amount ELSE 0 END)                
          - (SELECT COALESCE(SUM(passenger_count * price_per_seat), 0)
               FROM ride_requests WHERE status IN ('accepted', 'disputed'))             AS reste
   FROM credit_movements;
+
+-- ── 4. Pour information, pas une anomalie ──────────────────────────────────
+-- Depuis le 23 décembre 2026, un bonus ne dépasse plus la commission de sa
+-- réservation (CreditRules::ecoBonus). Un bonus versé avant, pour une place à 60
+-- crédits ou plus, peut la dépasser : il reste, un mouvement ne se modifie pas.
+SELECT 'bonus versé au-dessus de la commission (ancienne règle)' AS information, COUNT(*) AS lignes
+  FROM credit_movements m JOIN ride_requests r ON r.id = m.ride_request_id
+ WHERE m.type = 'eco_bonus' AND m.user_id IS NOT NULL AND m.amount > r.commission;
