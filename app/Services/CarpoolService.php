@@ -25,6 +25,9 @@ class CarpoolService
     /** Longueur maximum d'un signalement, celle de la colonne report_comment. */
     public const MAX_REPORT_LENGTH = 500;
 
+    /** Longueur maximum d'un lieu, celle de sa colonne. EN: column length. */
+    private const MAX_PLACE_LENGTH = 255;
+
     private Carpool $carpools;
     private RideRequest $bookings;
     private User $users;
@@ -108,11 +111,16 @@ class CarpoolService
      */
     private function checkForm(int $driverId, array $form): array
     {
-        $pickup = trim((string) ($form['pickup_location'] ?? ''));
-        $dropoff = trim((string) ($form['dropoff_location'] ?? ''));
+        $pickup = Input::text($form['pickup_location'] ?? null);
+        $dropoff = Input::text($form['dropoff_location'] ?? null);
         if ($pickup === '' || $dropoff === '') {
             throw new Refusal("Indiquez le lieu de départ et le lieu d'arrivée.", 400);
         }
+        if (mb_strlen($pickup) > self::MAX_PLACE_LENGTH || mb_strlen($dropoff) > self::MAX_PLACE_LENGTH) {
+            throw new Refusal('Lieu trop long : ' . self::MAX_PLACE_LENGTH . ' caractères au maximum.', 400);
+        }
+
+        $departure = self::futureDeparture($form['departure_time'] ?? null);
 
         $distance = self::positiveInt($form['distance_km'] ?? null);
         $duration = self::positiveInt($form['duration_min'] ?? null);
@@ -148,12 +156,46 @@ class CarpoolService
             'vehicle_id'       => $vehicleId,
             'pickup_location'  => $pickup,
             'dropoff_location' => $dropoff,
-            'departure_time'   => $form['departure_time'] ?? null,
+            'departure_time'   => $departure,
             'distance_km'      => $distance,
             'duration_min'     => $duration,
             'price_per_seat'   => $price,
             'total_seats'      => $seats,
         ];
+    }
+
+    /**
+     * La date de départ, lisible et pas encore passée, au format de la base.
+     *
+     * Le navigateur envoie « 2027-01-15T08:00 », avec les secondes dans certains
+     * cas. Relire la date après l'avoir comprise refuse un 31 février, que PHP
+     * transformerait en 3 mars. Carpool::hasLeft compare à l'heure de Paris, alors
+     * que le serveur est réglé en UTC : la même règle que pour réserver.
+     *
+     * EN: a real departure time, still in the future in Paris time. Same rule as
+     * for booking.
+     *
+     * @throws Refusal
+     */
+    private static function futureDeparture(mixed $value): string
+    {
+        $text = Input::text($value);
+        foreach (['Y-m-d\TH:i', 'Y-m-d\TH:i:s'] as $format) {
+            // « ! » met à zéro ce qui n'est pas écrit, ici les secondes.
+            $date = \DateTimeImmutable::createFromFormat('!' . $format, $text);
+            if ($date === false || $date->format($format) !== $text) {
+                continue;
+            }
+
+            $departure = $date->format('Y-m-d H:i:s');
+            if (Carpool::hasLeft(['departure_time' => $departure])) {
+                throw new Refusal('Date refusée : le départ doit être dans le futur.', 400);
+            }
+
+            return $departure;
+        }
+
+        throw new Refusal("Date refusée : indiquez le jour et l'heure du départ.", 400);
     }
 
     /**
