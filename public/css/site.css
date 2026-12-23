@@ -15,6 +15,15 @@
   --trait-champ: #4b5563;  /* bordure de champ : 3:1 au minimum */
   --actif: #eceae7;
   --barre: #d6d5d1;        /* barres des graphiques, avec leur valeur écrite */
+  /* Repère : une information (date à venir, confirmé, solde), jamais un bouton.
+     Les teintes sont des fonds, avec un texte foncé de la même famille.
+     EN: "repere" marks information, never a button. Tints are backgrounds only. */
+  --repere: #1e4e79;
+  --repere-teinte: #e4edf5;
+  --repere-clair: #dbe7f2; /* texte secondaire sur fond repère */
+  --attente-teinte: #fdf0dd;
+  --attente-fonce: #8a3c06;
+  --refus-teinte: #fdecec;
   --police: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -169,6 +178,35 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .vide { padding: 36px 32px; }
 .vide h1 { margin-bottom: 8px; }
 .vide .bouton { margin: 20px 8px 0 0; }
+
+/* ── Mes trajets, listes vides, solde ──────────────────────────────────── */
+.ton-repere { background: var(--repere-teinte); color: var(--repere); }
+.ton-attente { background: var(--attente-teinte); color: var(--attente-fonce); }
+.ton-refus { background: var(--refus-teinte); color: var(--refus); }
+.ton-neutre { background: var(--actif); color: var(--texte); }
+.titre-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; }
+.voyage { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: start; gap: 6px 20px; }
+.carte > .voyage h3 { font-size: 1.1875rem; line-height: 1.35; }
+.jour { grid-row: span 2; display: flex; flex-direction: column; align-items: center; padding: 10px 0; border-radius: 10px; font-size: 0.75rem; line-height: 1.3; }
+.jour b { font-size: 1.75rem; line-height: 1.1; }
+.jour-passe { grid-row: span 2; padding-top: 2px; font-size: 0.8125rem; color: var(--secondaire); }
+.valeur { font-weight: 600; }
+.suite-voyage { grid-column: 2 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.etats { display: flex; flex-wrap: wrap; gap: 6px; }
+.etat { padding: 3px 10px; border-radius: 12px; font-size: 0.8125rem; font-weight: 600; }
+.passes { padding: 4px 20px; }
+.passes > li { padding: 14px 0; border-bottom: 1px solid var(--trait-fin); }
+.passes > li:last-child { border-bottom: 0; }
+.rien { display: flex; align-items: flex-start; gap: 18px; padding: 26px 24px; }
+.rond { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; }
+.restes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.compte { background: var(--repere); border-color: var(--repere); color: var(--blanc); }
+.compte .sec { color: var(--repere-clair); }
+.compte .avatar { background: var(--blanc); color: var(--repere); }
+.compte .bouton { border-color: var(--blanc); }
+/* Le contour foncé habituel ne se verrait pas sur ce fond. EN: white focus ring here. */
+.compte :focus-visible { outline-color: var(--blanc); }
+.compte-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 16px; }
 
 /* ── Détail d'un trajet ────────────────────────────────────────────────── */
 .detail { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "tete tete" "trajet reserver" "infos reserver"; grid-template-rows: auto auto 1fr; gap: 16px 32px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px 40px 40px; align-content: start; }
@@ -353,6 +391,10 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .vide { padding: 24px 18px; }
   .vide .bouton { width: 100%; }
   .etroit { padding: 16px 16px 24px; gap: 12px; }
+  .voyage { grid-template-columns: 64px minmax(0, 1fr); gap: 4px 14px; }
+  .voyage .valeur { grid-column: 2; }
+  .jour, .jour-passe { grid-row: span 3; }
+  .passes { padding: 4px 14px; }
   .publier { padding: 16px 16px 24px; gap: 12px; }
   .chiffres { gap: 10px; }
   .chiffres .carte { padding: 14px; }
