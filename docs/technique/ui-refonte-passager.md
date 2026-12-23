@@ -91,6 +91,8 @@ L'un d'eux ne voyait rien au départ, je l'ai renforcé.
   adaptés au bureau.
 - **Pause recharge et adresse précise du rendez-vous** : retirées, ces données n'existent
   pas.
+- **Accueil** : la photo garde sa propre hauteur et les trois atouts restent en bas de la
+  page. La maquette alignait la photo sur le formulaire.
 - **Date** : le champ du navigateur, dont le format suit la langue du téléphone.
 
 ## 6. Limites

@@ -121,13 +121,15 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .paire .repli > summary { width: 100%; }
 
 /* ── Accueil ───────────────────────────────────────────────────────────── */
-.accueil { background: var(--blanc); }
+.accueil { display: flex; flex-direction: column; background: var(--blanc); }
 .accueil > .message { margin: 16px 56px 0; }
-.hero { display: flex; gap: 56px; padding: 56px 56px 0; align-items: flex-start; }
+/* La photo garde sa propre hauteur ; les atouts restent en bas de la page.
+   EN: the photo keeps its own height, the three points sit at the bottom. */
+.hero { flex: 1 0 auto; display: flex; gap: 56px; padding: 56px 56px 72px; align-items: flex-start; }
 .hero > div { flex: 1; min-width: 0; }
 .hero h1 { font-size: 3rem; line-height: 1.1; letter-spacing: -1.4px; }
 .hero .chapeau { margin: 20px 0 32px; font-size: 1.0625rem; line-height: 1.6; color: var(--secondaire); max-width: 440px; }
-.hero img { flex: none; width: 560px; height: 420px; border-radius: 12px; object-fit: cover; }
+.hero img { flex: none; width: min(640px, 46vw); height: auto; border-radius: 12px; }
 .hero .groupe { max-width: 540px; }
 .groupe { border: 1px solid var(--trait-champ); border-radius: 12px; overflow: hidden; }
 .groupe .grille { display: grid; grid-template-columns: 1fr 1fr; }
@@ -139,7 +141,7 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 /* Le cadre entier montre le focus : la bordure du champ est celle de la case. */
 .cellule:focus-within { outline: 3px solid var(--texte); outline-offset: -3px; }
 .cellule input:focus-visible { outline: none; }
-.atouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 48px; padding: 36px 56px 40px; border-top: 1px solid var(--trait); }
+.atouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; padding: 36px 56px 40px; border-top: 1px solid var(--trait); }
 .atouts p { margin-top: 8px; font-size: 0.875rem; color: var(--secondaire); }
 
 /* ── Liste des trajets ─────────────────────────────────────────────────── */
@@ -211,13 +213,13 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 
 /* ── Écran moyen, ou grand écran agrandi à 200 % ───────────────────────── */
 @media (max-width: 960px) {
-  .hero { flex-direction: column; gap: 28px; padding: 32px 24px 0; }
+  .hero { flex-direction: column; gap: 28px; padding: 32px 24px 48px; }
   .hero > div { width: 100%; }
   .hero h1 { font-size: 2.25rem; }
   .hero .groupe { max-width: none; }
-  .hero img { width: 100%; height: auto; }
+  .hero img { width: 100%; }
   .accueil > .message { margin: 16px 24px 0; }
-  .atouts { gap: 24px; margin-top: 28px; padding: 28px 24px 32px; }
+  .atouts { gap: 24px; padding: 28px 24px 32px; }
   .menu { gap: 18px; }
   .recherche { display: grid; grid-template-columns: 1fr 1fr; }
   .recherche .cellule { padding: 8px 16px 6px; border-bottom: 1px solid var(--trait-champ); }
@@ -248,7 +250,7 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .barre-basse a[aria-current] { color: var(--texte); font-weight: 600; }
   html { scroll-padding-bottom: 84px; }
 
-  .hero { padding: 24px 16px 0; }
+  .hero { padding: 24px 16px 40px; }
   .hero h1 { font-size: 2rem; letter-spacing: -0.8px; }
   .hero .chapeau { margin: 12px 0 20px; font-size: 1rem; }
   .accueil > .message { margin: 12px 16px 0; }
