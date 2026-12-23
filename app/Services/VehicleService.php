@@ -20,6 +20,16 @@ class VehicleService
 {
     private const ENERGIES = ['electric', 'hybrid', 'gasoline', 'diesel'];
 
+    /**
+     * Limites reprises par le formulaire (partials/vehicle-fields.twig) : la page
+     * aide, le serveur décide, et la règle n'est écrite qu'ici.
+     * EN: limits reused by the HTML form, written only once.
+     */
+    public const MIN_YEAR = 1980;
+    /** Longueurs des colonnes de la table vehicles. EN: column lengths. */
+    public const MAX_NAME_LENGTH = 255;
+    public const MAX_PLATE_LENGTH = 20;
+
     private Vehicle $vehicles;
 
     public function __construct(private PDO $db)
@@ -118,7 +128,7 @@ class VehicleService
             'make' => $text('make'),
             'model' => $text('model'),
             // L'année prochaine est admise : les modèles sortent en avance.
-            'year' => $integer('year', 1980, (int) date('Y') + 1),
+            'year' => $integer('year', self::MIN_YEAR, (int) date('Y') + 1),
             'plate' => strtoupper($text('plate')),
             'seats' => $integer('seats', 1, Carpool::MAX_SEATS),
             'energy_type' => $text('energy_type') ?: null,
@@ -128,7 +138,8 @@ class VehicleService
             throw new Refusal('Véhicule refusé : marque, modèle et plaque sont obligatoires.', 400);
         }
         // Longueurs des colonnes : au-delà, la base répondrait par une erreur.
-        if (mb_strlen($vehicle['make']) > 255 || mb_strlen($vehicle['model']) > 255 || mb_strlen($vehicle['plate']) > 20) {
+        if (mb_strlen($vehicle['make']) > self::MAX_NAME_LENGTH || mb_strlen($vehicle['model']) > self::MAX_NAME_LENGTH
+            || mb_strlen($vehicle['plate']) > self::MAX_PLATE_LENGTH) {
             throw new Refusal('Véhicule refusé : texte trop long.', 400);
         }
         if ($vehicle['year'] === false) {

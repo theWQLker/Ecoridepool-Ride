@@ -16,6 +16,8 @@ use App\Services\AccountService;
 use App\Services\DriverApplicationService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
+use App\Services\ReturnPath;
+use App\Services\VehicleService;
 use PDO;
 
 class ProfileController
@@ -61,11 +63,15 @@ class ProfileController
     }
 
     /**
-     * Construit la page profil du compte connecté. $error : une demande refusée,
-     * affichée en rouge.
+     * Construit la page profil du compte connecté.
      * EN: renders the profile page, with an optional refusal message.
+     *
+     * @param string|null $error   Une demande refusée, affichée en rouge.
+     * @param string|null $section Où l'afficher : « vehicule », « conduire » ou
+     *                             « preferences ».
+     * @param array       $form    Ce qui a été saisi, pour ne pas le faire retaper.
      */
-    private function renderProfile(Response $response, ?string $error = null): Response
+    private function renderProfile(Response $response, ?string $error = null, ?string $section = null, array $form = []): Response
     {
         $userId = $_SESSION['user']['id'];
 
@@ -111,15 +117,13 @@ class ProfileController
         $flash = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
 
-        /* Crédits : seulement pour un compte qui voyage. */
-        $history = AccountService::travels($user['role'])
-            ? (new CreditMovement($this->db))->historyOf((int) $userId)
-            : [];
-
         /* 7) Rendu de la vue profil ----------------------------------- */
         return $this->view->render($response, 'profile.twig', [
             'flash'             => $flash,
             'error'             => $error,
+            'error_section'     => $section,
+            // Un champ envoyé en tableau ne peut pas être réaffiché.
+            'form'              => array_filter($form, 'is_scalar'),
             'user'              => $user,
             'preferences'       => $preferences,
             'prefs_unavailable' => $prefsUnavailable,
@@ -129,8 +133,6 @@ class ProfileController
             'vehicles'          => $vehicles,
             'application'       => $application,
             'has_credits'       => AccountService::travels($user['role']),
-            'history'           => $history,
-            'free_km_used'      => in_array('free_km', array_column($history, 'type'), true),
         ]);
     }
 
@@ -158,7 +160,9 @@ class ProfileController
             if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen($value) > self::MAX_PREFERENCE_LENGTH) {
                 return $this->renderProfile(
                     $response,
-                    'Préférences non enregistrées : ' . self::MAX_PREFERENCE_LENGTH . ' caractères au maximum par champ.'
+                    'Préférences non enregistrées : ' . self::MAX_PREFERENCE_LENGTH . ' caractères au maximum par champ.',
+                    'preferences',
+                    $data
                 )->withStatus(400);
             }
         }
@@ -167,8 +171,8 @@ class ProfileController
         $preferences = [
             'smoking_allowed'  => !empty($data['smoking_allowed']),
             'allow_pets'       => !empty($data['allow_pets']),
-            'music_preference' => $data['music_preference'] ?? 'None',
-            'chat_preference'  => $data['chat_preference']  ?? 'Casual',
+            'music_preference' => trim($data['music_preference'] ?? ''),
+            'chat_preference'  => trim($data['chat_preference'] ?? ''),
         ];
 
         /* Upsert dans Mongo (atlas) — dégradation douce si injoignable -
@@ -178,12 +182,50 @@ class ProfileController
                 the user instead of crashing. ------------------------- */
         $saved = $this->prefs->savePreferences($userId, $preferences);
 
-        $_SESSION['flash'] = $saved
-            ? 'Preferences saved successfully.'
-            : 'Preferences are temporarily unavailable — please try again later.';
+        if (!$saved) {
+            return $this->renderProfile(
+                $response,
+                'Préférences non enregistrées : le service est indisponible pour le moment. Réessayez plus tard.',
+                'preferences',
+                $data
+            )->withStatus(503);
+        }
+
+        $_SESSION['flash'] = 'Préférences enregistrées.';
 
         return $response->withHeader('Location', '/profile')
             ->withStatus(302);
+    }
+
+    /**
+     * Page « Mes crédits » : solde, offre, recharge simulée, historique.
+     * EN: credits page: balance, free offer, simulated top-up, history.
+     */
+    public function showCredits(Request $request, Response $response): Response
+    {
+        // Un employé ou un admin ne voyage pas : il n'a pas de crédits.
+        if (!AccountService::travels($_SESSION['user']['role'])) {
+            return $response->withHeader('Location', '/profile')->withStatus(302);
+        }
+
+        return $this->renderCredits($response, ReturnPath::clean($request->getQueryParams()['redirect'] ?? null));
+    }
+
+    private function renderCredits(Response $response, ?string $redirect, ?string $error = null): Response
+    {
+        $userId  = (int) $_SESSION['user']['id'];
+        $history = (new CreditMovement($this->db))->historyOf($userId);
+        $flash   = $_SESSION['flash'] ?? null;
+        unset($_SESSION['flash']);
+
+        return $this->view->render($response, 'credits.twig', [
+            'balance'      => (int) (new User($this->db))->find($userId)['credits'],
+            'history'      => $history,
+            'free_km_used' => in_array('free_km', array_column($history, 'type'), true),
+            'redirect'     => $redirect,
+            'flash'        => $flash,
+            'error'        => $error,
+        ]);
     }
 
     /**
@@ -192,7 +234,7 @@ class ProfileController
      */
     public function activateFreeKm(Request $request, Response $response): Response
     {
-        return $this->accountAction($response, function (AccountService $accounts, int $userId, string $role): string {
+        return $this->creditAction($request, $response, function (AccountService $accounts, int $userId, string $role): string {
             $accounts->activateFreeKm($userId, $role);
             return 'Vos kilomètres offerts sont activés.';
         });
@@ -208,10 +250,75 @@ class ProfileController
         // Une valeur qui n'est pas un entier donne 0, que la règle refuse.
         $amount = (int) filter_var($data['amount'] ?? 0, FILTER_VALIDATE_INT);
 
-        return $this->accountAction($response, function (AccountService $accounts, int $userId, string $role) use ($amount): string {
+        return $this->creditAction($request, $response, function (AccountService $accounts, int $userId, string $role) use ($amount): string {
             $accounts->topUp($userId, $role, $amount);
             return "Recharge simulée : {$amount} crédits ajoutés.";
         });
+    }
+
+    /**
+     * Fait l'action pour le compte connecté, puis revient à « Mes crédits ». Une
+     * redirection : recharger la page ne renvoie pas la demande.
+     * EN: redirect after success; a refusal renders the page with its status code.
+     *
+     * @param callable(AccountService, int, string): string $action
+     */
+    private function creditAction(Request $request, Response $response, callable $action): Response
+    {
+        // Le compte vient de la session, jamais du formulaire : personne ne
+        // peut agir sur le compte d'un autre.
+        $account  = $_SESSION['user'];
+        $redirect = ReturnPath::clean(((array) $request->getParsedBody())['redirect'] ?? null);
+
+        try {
+            $_SESSION['flash'] = $action(new AccountService($this->db), (int) $account['id'], $account['role']);
+        } catch (Refusal $refusal) {
+            return $this->renderCredits($response, $redirect, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
+        }
+
+        $query = $redirect === null ? '' : '?redirect=' . rawurlencode($redirect);
+
+        return $response->withHeader('Location', '/profile/credits' . $query)->withStatus(302);
+    }
+
+    /**
+     * Ajoute un véhicule au conducteur connecté.
+     * EN: adds a vehicle to the logged-in driver.
+     */
+    public function addVehicle(Request $request, Response $response): Response
+    {
+        $form = (array) $request->getParsedBody();
+
+        return $this->vehicleAction($response, $form, function (VehicleService $vehicles, int $driverId) use ($form): string {
+            $vehicles->add($driverId, $form);
+            return 'Véhicule ajouté.';
+        });
+    }
+
+    /**
+     * Supprime un véhicule du conducteur connecté.
+     * EN: deletes one of the logged-in driver's vehicles.
+     */
+    public function deleteVehicle(Request $request, Response $response, array $args): Response
+    {
+        return $this->vehicleAction($response, [], function (VehicleService $vehicles, int $driverId) use ($args): string {
+            $vehicles->remove((int) $args['id'], $driverId);
+            return 'Véhicule supprimé.';
+        });
+    }
+
+    /** @param callable(VehicleService, int): string $action */
+    private function vehicleAction(Response $response, array $form, callable $action): Response
+    {
+        try {
+            $_SESSION['flash'] = $action(new VehicleService($this->db), (int) $_SESSION['user']['id']);
+        } catch (Refusal $refusal) {
+            return $this->renderProfile($response, $refusal->getMessage(), 'vehicule', $form)
+                ->withStatus($refusal->getCode());
+        }
+
+        return $response->withHeader('Location', '/profile')->withStatus(302);
     }
 
     /**
@@ -229,32 +336,11 @@ class ProfileController
             // Le compte vient de la session, jamais du formulaire.
             (new DriverApplicationService($this->db))->apply((int) $_SESSION['user']['id'], $form);
         } catch (Refusal $refusal) {
-            return $this->renderProfile($response, $refusal->getMessage())
+            return $this->renderProfile($response, $refusal->getMessage(), 'conduire', $form)
                 ->withStatus($refusal->getCode());
         }
 
         $_SESSION['flash'] = 'Demande envoyée. Un employé va la vérifier. En attendant, vous restez passager et vous pouvez réserver.';
-
-        return $response->withHeader('Location', '/profile')->withStatus(302);
-    }
-
-    /**
-     * Fait l'action pour le compte connecté, puis revient au profil avec le
-     * résultat. Une redirection : recharger la page ne renvoie pas la demande.
-     *
-     * @param callable(AccountService, int, string): string $action
-     */
-    private function accountAction(Response $response, callable $action): Response
-    {
-        // Le compte vient de la session, jamais du formulaire : personne ne
-        // peut agir sur le compte d'un autre.
-        $account = $_SESSION['user'];
-
-        try {
-            $_SESSION['flash'] = $action(new AccountService($this->db), (int) $account['id'], $account['role']);
-        } catch (Refusal $refusal) {
-            $_SESSION['flash'] = $refusal->getMessage();
-        }
 
         return $response->withHeader('Location', '/profile')->withStatus(302);
     }

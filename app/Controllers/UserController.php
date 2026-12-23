@@ -7,12 +7,14 @@ use App\Services\AccountRules;
 use App\Services\AccountService;
 use App\Services\Input;
 use App\Services\Refusal;
+use App\Services\ReturnPath;
 use App\Services\VehicleService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use PDO;
 use PDOException;
+use Slim\Views\Twig;
 
 class UserController
 {
@@ -35,28 +37,30 @@ class UserController
     private PDO $db;
     private User $userModel;
     private AccountService $accounts;
+    private Twig $view;
 
     public function __construct(ContainerInterface $container)
     {
         $this->db = $container->get('db');
         $this->userModel = new User($this->db);
         $this->accounts = new AccountService($this->db);
+        $this->view = $container->get('view');
     }
 
     /**
-     * Register a new user (passenger or driver)
-     * Inscription d'un utilisateur (passager ou conducteur)
+     * Inscription d'un passager ou d'un conducteur, par le formulaire ou en JSON.
+     * EN: sign-up, from the HTML form or as JSON.
      */
     public function register(Request $request, Response $response): Response
     {
-        $data = json_decode((string) $request->getBody(), true);
-        $data = is_array($data) ? $data : [];
+        // Déjà lu par Slim, formulaire ou JSON. EN: already parsed by Slim.
+        $data = (array) $request->getParsedBody();
 
         $role = strtolower(Input::text($data['role'] ?? null));
         if ($role === "passenger") {
             $role = "user";
         } elseif (!in_array($role, ["user", "driver"], true)) {
-            return $this->jsonResponse($response, ['error' => 'Rôle non valide / Invalid role'], 400);
+            return $this->refuse($request, $response, 'register.twig', 'Choisissez passager ou conducteur.', 400);
         }
 
         try {
@@ -72,25 +76,30 @@ class UserController
                 'driver_commitment' => $data['driver_commitment'] ?? null
             ], $vehicle);
 
-            return $this->jsonResponse($response, ['message' => 'Utilisateur enregistré avec succès / User registered successfully'], 201);
+            if (self::isJson($request)) {
+                return $this->jsonResponse($response, ['message' => 'Compte créé. Vous pouvez vous connecter.'], 201);
+            }
+
+            // La page d'origine suit, pour revenir au trajet après la connexion.
+            $_SESSION['flash'] = 'Compte créé. Vous pouvez vous connecter.';
+            $redirect = ReturnPath::clean($data['redirect'] ?? null);
+
+            return $response
+                ->withHeader('Location', '/login' . ($redirect === null ? '' : '?redirect=' . rawurlencode($redirect)))
+                ->withStatus(302);
         } catch (Refusal $refusal) {
-            return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
+            return $this->refuse($request, $response, 'register.twig', $refusal->getMessage(), $refusal->getCode());
         } catch (PDOException $e) {
             // La saisie est déjà contrôlée : ici, c'est la base qui a un problème,
             // d'où 500. Le détail SQL reste dans le journal, il décrit la base.
             error_log("Erreur DB : " . $e->getMessage());
-            return $this->jsonResponse($response, ['error' => 'Inscription impossible pour le moment. Réessayez plus tard.'], 500);
+            return $this->refuse($request, $response, 'register.twig', 'Inscription impossible pour le moment. Réessayez plus tard.', 500);
         }
     }
 
     /**
-     * User login
-     * Connexion utilisateur
-     */
-
-    /**
-     * Handle user login
-     * Gère la connexion des utilisateurs
+     * Connexion, par le formulaire ou en JSON.
+     * EN: login, from the HTML form or as JSON.
      */
     public function login(Request $request, Response $response): Response
     {
@@ -107,7 +116,7 @@ class UserController
 
             // Aucune règle de forme ici : elle bloquerait les anciens comptes.
             if ($email === '' || !is_string($password) || $password === '') {
-                return $this->jsonResponse($response, ['error' => 'Indiquez votre email et votre mot de passe.'], 400);
+                return $this->refuse($request, $response, 'login.twig', 'Indiquez votre email et votre mot de passe.', 400);
             }
 
             $user = $this->userModel->findByEmail($email);
@@ -122,7 +131,7 @@ class UserController
             // Une seule réponse pour les deux cas : même code, même texte, et rien
             // dans le journal. EN: one identical answer for both cases.
             if ($user === null || !$passwordIsCorrect) {
-                return $this->jsonResponse($response, ['error' => self::MESSAGE_CONNEXION_REFUSEE], 401);
+                return $this->refuse($request, $response, 'login.twig', self::MESSAGE_CONNEXION_REFUSEE, 401);
             }
 
             // La suspension est annoncée APRÈS le mot de passe : seul le
@@ -133,10 +142,7 @@ class UserController
             // the reason and the steps to follow.
             if (!empty($user['suspended'])) {
                 error_log("Login attempt by suspended user id " . $user['id']);
-                return $this->jsonResponse($response, [
-                    'error' => self::MESSAGE_SUSPENSION,
-                    'suspended' => true
-                ], 403);
+                return $this->refuse($request, $response, 'login.twig', self::MESSAGE_SUSPENSION, 403);
             }
 
             // Start session if not already started
@@ -160,27 +166,59 @@ class UserController
                 "role" => $user['role']
             ];
 
-            // Successful login response
-            // Réponse de connexion réussie
-            return $this->jsonResponse($response, [
-                'message' => 'Login successful',
-                'fr' => 'Connexion réussie',
-                'user' => $_SESSION['user']
-            ]);
+            if (self::isJson($request)) {
+                return $this->jsonResponse($response, ['message' => 'Connexion réussie', 'user' => $_SESSION['user']]);
+            }
+
+            // Retour à la page d'origine s'il y en a une, sinon selon le rôle.
+            $next = ReturnPath::clean($data['redirect'] ?? null) ?? match ($user['role']) {
+                'driver'   => '/driver/dashboard',
+                'employee' => '/employee',
+                'admin'    => '/admin',
+                default    => '/',
+            };
+
+            return $response->withHeader('Location', $next)->withStatus(302);
         } catch (PDOException $e) {
             // Le détail reste dans le journal du serveur : il révèle tables et
             // requêtes. Pas de trace : elle contiendrait l'email.
             error_log("Login Database Error: " . $e->getMessage());
 
-            return $this->jsonResponse($response, ['error' => 'Connexion impossible pour le moment. Réessayez plus tard.'], 500);
+            return $this->refuse($request, $response, 'login.twig', 'Connexion impossible pour le moment. Réessayez plus tard.', 500);
         }
     }
 
-    // Existing jsonResponse method...
+    /** Une requête en JSON reçoit du JSON. EN: JSON in, JSON out. */
+    private static function isJson(Request $request): bool
+    {
+        return str_contains($request->getHeaderLine('Content-Type'), 'application/json');
+    }
 
     /**
-     * User logout
-     * Déconnexion
+     * Un refus : la même page avec la raison et la saisie, ou la raison en JSON. Les
+     * mots de passe ne reviennent jamais dans la page.
+     * EN: a refusal, as the form again (never with passwords) or as JSON.
+     */
+    private function refuse(Request $request, Response $response, string $template, string $error, int $status): Response
+    {
+        if (self::isJson($request)) {
+            return $this->jsonResponse($response, ['error' => $error], $status);
+        }
+
+        // Un champ envoyé en tableau ne peut pas être réaffiché.
+        $form = array_filter((array) $request->getParsedBody(), 'is_string');
+        unset($form['password'], $form['password_confirm']);
+
+        return $this->view->render($response, $template, [
+            'error'    => $error,
+            'form'     => $form,
+            'email'    => $form['email'] ?? '',
+            'redirect' => ReturnPath::clean($form['redirect'] ?? null),
+        ])->withStatus($status);
+    }
+
+    /**
+     * Déconnexion. EN: logout.
      */
     public function logout(Request $request, Response $response): Response
     {
@@ -203,7 +241,8 @@ class UserController
 
         // Déconnexion en POST seulement (la route GET est retirée) : une image
         // ou un lien sur un autre site ne peut plus déconnecter l'utilisateur.
-        return $this->jsonResponse($response, ['message' => 'Déconnexion réussie / Logout successful']);
+        // La session n'existe plus : le message passe par l'adresse.
+        return $response->withHeader('Location', '/?deconnecte=1')->withStatus(302);
     }
 
 

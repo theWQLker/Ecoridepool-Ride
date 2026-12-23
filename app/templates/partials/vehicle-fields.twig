@@ -1,20 +1,41 @@
-{# Champs d'un véhicule, les mêmes pour en ajouter un et pour devenir conducteur.
-   EN: vehicle fields, shared by both forms. #}
-<label class="block">Marque
-	<input name="make" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
-<label class="block">Modèle
-	<input name="model" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
-<label class="block">Année
-	<input name="year" type="number" required min="1980" max="{{ 'now'|date('Y') + 1 }}" class="w-full border border-gray-300 p-2 rounded"></label>
-<label class="block">Plaque
-	<input name="plate" required maxlength="15" class="w-full border border-gray-300 p-2 rounded"></label>
-<label class="block">Places
-	<input name="seats" type="number" required min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" class="w-full border border-gray-300 p-2 rounded"></label>
-<label class="block">Énergie
-	<select name="energy_type" required class="w-full border border-gray-300 p-2 rounded">
-		<option value="electric">Électrique</option>
-		<option value="hybrid">Hybride</option>
-		<option value="gasoline">Essence</option>
-		<option value="diesel">Diesel</option>
-	</select>
-</label>
+{# Champs d'un véhicule, les mêmes à l'inscription, pour en ajouter un et pour devenir
+   conducteur. Les limites sont celles de VehicleService et de Carpool : le serveur
+   décide, la page aide. Une plaque en minuscules est acceptée, le serveur la met en
+   majuscules.
+   « requis » est faux à l'inscription : sans JavaScript, ces champs restent visibles
+   pour un passager, et obligatoires ils bloqueraient son envoi.
+   EN: vehicle fields shared by three forms, with limits read from the server rules. #}
+{% set regles = 'App\\Services\\VehicleService::' %}
+{% set requis = requis ?? true %}
+{% set form = form ?? {} %}
+<div class="deux">
+	<div class="champ">
+		<label for="make">Marque</label>
+		<input class="saisie" id="make" name="make" type="text" data-requis{{ requis ? ' required' }} maxlength="{{ constant(regles ~ 'MAX_NAME_LENGTH') }}" value="{{ form.make ?? '' }}">
+	</div>
+	<div class="champ">
+		<label for="model">Modèle</label>
+		<input class="saisie" id="model" name="model" type="text" data-requis{{ requis ? ' required' }} maxlength="{{ constant(regles ~ 'MAX_NAME_LENGTH') }}" value="{{ form.model ?? '' }}">
+	</div>
+	<div class="champ">
+		<label for="year">Année</label>
+		<input class="saisie" id="year" name="year" type="number" data-requis{{ requis ? ' required' }} min="{{ constant(regles ~ 'MIN_YEAR') }}" max="{{ 'now'|date('Y') + 1 }}" value="{{ form.year ?? '' }}">
+	</div>
+	<div class="champ">
+		<label for="plate">Plaque d'immatriculation</label>
+		<input class="saisie majuscules" id="plate" name="plate" type="text" data-requis{{ requis ? ' required' }} maxlength="{{ constant(regles ~ 'MAX_PLATE_LENGTH') }}" autocapitalize="characters" value="{{ form.plate ?? '' }}">
+	</div>
+	<div class="champ">
+		<label for="seats">Places pour les passagers</label>
+		<input class="saisie" id="seats" name="seats" type="number" data-requis{{ requis ? ' required' }} min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" value="{{ form.seats ?? '' }}">
+	</div>
+	<div class="champ">
+		<label for="energy_type">Énergie</label>
+		<select class="saisie" id="energy_type" name="energy_type" data-requis{{ requis ? ' required' }}>
+			<option value="">Choisissez</option>
+			{% for valeur, nom in constant('App\\Twig\\FrenchExtension::ENERGIES') %}
+				<option value="{{ valeur }}"{{ (form.energy_type ?? '') == valeur ? ' selected' }}>{{ nom|capitalize_premiere }}</option>
+			{% endfor %}
+		</select>
+	</div>
+</div>
