@@ -27,7 +27,7 @@ class EmployeeController
     }
 
     /**
-     * Tableau de bord employé : demandes pour conduire, signalements, trajets
+     * Tableau de bord employé : conducteurs à valider, signalements, trajets
      * sans réponse, décisions prises et avis à relire.
      * EN: employee dashboard: driver applications, reports, unanswered trips,
      * past decisions, reviews.

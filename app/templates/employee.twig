@@ -17,7 +17,7 @@
 		{# Barre de navigation fixe | Sticky navigation bar #}
 		<div class="sticky top-16 bg-gray-100 bg-opacity-95 py-3 z-20 mb-6" style="backdrop-filter: blur(4px);">
 			<div class="flex flex-wrap justify-center gap-2">
-				{% for id, label in {'applicationsSection': 'Demandes pour conduire', 'reportsSection': 'Signalements', 'unansweredSection': 'Sans réponse', 'decidedSection': 'Décisions', 'reviewsSection': 'Avis à relire'} %}
+				{% for id, label in {'applicationsSection': 'Conducteurs à valider', 'reportsSection': 'Signalements', 'unansweredSection': 'Sans réponse', 'decidedSection': 'Décisions', 'reviewsSection': 'Avis à relire'} %}
 					<a href="#{{ id }}" class="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm">{{ label }}</a>
 				{% endfor %}
 			</div>
@@ -25,8 +25,8 @@
 
 		{# Demandes de passagers qui veulent conduire | Driver applications #}
 		<section id="applicationsSection" class="scroll-mt-32 space-y-4 mb-10">
-			<h3 class="text-xl font-semibold text-green-800">Demandes pour conduire</h3>
-			<p class="text-sm text-gray-600">Vérifiez que les informations déclarées sont complètes et cohérentes. L'application ne peut pas prouver que le permis existe.</p>
+			<h3 class="text-xl font-semibold text-green-800">Conducteurs à valider</h3>
+			<p class="text-sm text-gray-600">Vérifiez que la voiture, la plaque et le nombre de places vont ensemble. Le permis et l'assurance ne sont pas contrôlés ici : la personne s'y est engagée en cochant une case.</p>
 			{% for application in applications %}
 				{% include 'partials/driver-application.twig' with {application: application, open: true} %}
 			{% else %}
