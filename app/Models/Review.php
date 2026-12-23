@@ -53,11 +53,16 @@ class Review
     }
 
     /**
-     * EN: sets the moderation status of a review.
+     * Publie ou refuse un avis encore en attente. La condition est dans l'UPDATE : une
+     * page restée ouverte ne change pas ce qu'un autre employé a déjà décidé.
+     * EN: moderates a review only while it is still pending.
      */
-    public function setStatus(int $id, string $status): void
+    public function moderate(int $id, string $status): bool
     {
-        $this->db->prepare('UPDATE ride_reviews SET status = ? WHERE id = ?')->execute([$status, $id]);
+        $stmt = $this->db->prepare("UPDATE ride_reviews SET status = ? WHERE id = ? AND status = 'pending'");
+        $stmt->execute([$status, $id]);
+
+        return $stmt->rowCount() === 1;
     }
 
     /**
@@ -69,20 +74,22 @@ class Review
     }
 
     /**
-     * Avis à relire par un employé, avec leur auteur, le conducteur et le trajet.
-     * EN: reviews waiting for moderation.
+     * Avis à relire par un employé, avec leur auteur, le conducteur et le trajet. Le
+     * plus ancien en premier.
+     * EN: reviews waiting for moderation, oldest first.
      */
     public function findPending(): array
     {
         return $this->db->query("
             SELECT a.*, p.name AS author_name, d.name AS driver_name,
-                   r.pickup_location, r.dropoff_location
+                   r.pickup_location, r.dropoff_location, c.departure_time
               FROM ride_reviews a
               JOIN users p ON p.id = a.reviewer_id
               JOIN users d ON d.id = a.target_id
               JOIN ride_requests r ON r.id = a.ride_request_id
+              JOIN carpools c ON c.id = r.carpool_id
              WHERE a.status = 'pending'
-             ORDER BY a.created_at DESC
+             ORDER BY a.created_at, a.id
         ")->fetchAll(PDO::FETCH_ASSOC);
     }
 

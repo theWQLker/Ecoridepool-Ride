@@ -1,0 +1,36 @@
+{# Espace employé et administration : le menu à gauche, comme sur les maquettes, et en
+   haut sur un téléphone. Une page pose « page » pour marquer son entrée du menu.
+   EN: staff layout, side menu on desktop and tabs on top on a phone. #}
+{% extends "layout.twig" %}
+{% set liens = user.role == 'admin' ? [
+	{id: 'stats', url: '/admin', nom: 'Statistiques'},
+	{id: 'users', url: '/admin/users', nom: 'Utilisateurs'},
+	{id: 'employees', url: '/admin/employees', nom: 'Employés'}
+] : [
+	{id: 'applications', url: '/employee', nom: 'Conducteurs', suite: 'à valider'},
+	{id: 'reports', url: '/employee/reports', nom: 'Litiges', suite: 'ouverts'},
+	{id: 'unanswered', url: '/employee/unanswered', nom: 'Sans réponse'},
+	{id: 'reviews', url: '/employee/reviews', nom: 'Avis', suite: 'à relire'},
+	{id: 'decisions', url: '/employee/decisions', nom: 'Décisions', suite: 'prises'}
+] %}
+
+{% block page %}
+		<div class="espace">
+			<header class="cote">
+				{{ block('logo') }}
+				<nav aria-label="{{ user.role == 'admin' ? 'Administration' : 'Espace employé' }}">
+					{% for lien in liens %}
+						<a href="{{ lien.url }}"{% if lien.id == page %} aria-current="page"{% endif %}><span>{{ lien.nom }}{% if lien.suite is defined %}<span class="suite"> {{ lien.suite }}</span>{% endif %}</span>{% if counters[lien.id] is defined %} <span>{{ counters[lien.id] }}</span>{% endif %}</a>
+					{% endfor %}
+				</nav>
+				<div class="qui">
+					<p><b>{{ user.name ?? '' }}</b><br><span class="sec">{{ user.role == 'admin' ? 'Administration' : 'Espace employé' }}</span></p>
+					<a class="lien" href="/profile">Mon compte</a>
+				</div>
+			</header>
+			<div class="corps">
+				<main id="contenu" tabindex="-1">{{ block('content') }}</main>
+				{{ block('pied') }}
+			</div>
+		</div>
+{% endblock %}

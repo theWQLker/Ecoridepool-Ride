@@ -18,6 +18,22 @@ Modèle à copier :
 
 ---
 
+## 2026-12-23 — Scripts d'un autre site sur les pages d'administration
+
+- **Date** : 2026-12-23
+- **Source** : OWASP, Third Party JavaScript Management Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/Third_Party_Javascript_Management_Cheat_Sheet.html
+- **Impact EcoRide** : `/admin`, `/employee` et les pages conducteur chargeaient Tailwind
+  depuis `cdn.tailwindcss.com`, et `/admin` chargeait aussi Chart.js depuis
+  `cdn.jsdelivr.net`. Un script chargé par la page a les mêmes droits que les miens : il
+  lit l'écran et le jeton CSRF, et peut envoyer une action à la place de l'admin. Si l'un de
+  ces sites était piraté, la protection CSRF ne servirait à rien.
+- **Correction** (branche `feature/ui-refonte-interne`) : les deux bibliothèques sont
+  retirées, avec une feuille de style locale et des graphiques en HTML et CSS. Vérifié dans
+  Chrome : aucune requête vers un autre site sur ces pages.
+  Reste possible : un en-tête `Content-Security-Policy`, qui interdirait au navigateur tout
+  script venu d'ailleurs.
+
 ## 2026-12-23 — Accessibilité : focus caché et erreur sans texte
 
 - **Date** : 2026-12-23

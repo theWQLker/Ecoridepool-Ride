@@ -1,0 +1,32 @@
+{# Demandes de passagers qui veulent conduire. EN: driver applications to review. #}
+{% extends "espace.twig" %}
+
+{% block title %}Conducteurs à valider{% endblock %}
+
+{% block content %}
+	<div class="travail">
+		<section aria-labelledby="titre">
+			<h1 id="titre">Conducteurs à valider</h1>
+			<p class="intro">La demande la plus ancienne en premier. Le compte reste passager jusqu'à votre décision.</p>
+			{% include 'partials/messages.twig' %}
+			{% if cases %}
+				<table>
+					<thead><tr><th scope="col">Passager</th><th scope="col">Demande</th><th scope="col">Véhicule</th><th scope="col">Plaque</th></tr></thead>
+					<tbody>
+						{% for ligne in cases %}
+							<tr{% if ligne.id == case.id %} class="choisie"{% endif %}>
+								<th scope="row"><a href="/employee?dossier={{ ligne.id }}#dossier"{% if ligne.id == case.id %} aria-current="true"{% endif %}>{{ ligne.name }}</a></th>
+								<td data-nom="Demande">{{ ligne.created_at|jour('court', true) }}</td>
+								<td data-nom="Véhicule">{{ ligne.make }} {{ ligne.model }}</td>
+								<td data-nom="Plaque">{{ ligne.plate }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			{% else %}
+				<p class="carte">Aucune demande à traiter.</p>
+			{% endif %}
+		</section>
+		{% if case %}{% include 'partials/driver-application.twig' with {application: case, open: true, form: form} %}{% endif %}
+	</div>
+{% endblock %}

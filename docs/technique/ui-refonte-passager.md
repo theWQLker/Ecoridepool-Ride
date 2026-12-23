@@ -11,13 +11,13 @@
 
 Cette partie couvre l'accueil, la connexion, l'inscription, la recherche, le détail, la
 confirmation, « Mes trajets », les avis, le compte, les crédits, le contact, les mentions
-légales et le plan du site. Les pages conducteur, employé et admin viendront ensuite.
+légales et le plan du site. La suite : [conducteur, employé et administration](ui-refonte-interne.md).
 
 ## 2. Mes choix
 
 **Une feuille de style écrite à la main.** `public/css/site.css` reprend les couleurs de la
 charte en variables. Pas d'outil de construction, pas de dépendance, police du système. Les
-pages pas encore refaites gardent Tailwind dans `layout-ancien.twig`.
+pages internes ont suivi dans la deuxième partie.
 
 **La recherche se fait sur le serveur.** Les critères sont dans l'adresse : on peut la
 partager, revenir en arrière, et tout marche sans JavaScript. `CarpoolSearch` les contrôle.
@@ -97,8 +97,6 @@ L'un d'eux ne voyait rien au départ, je l'ai renforcé.
 
 ## 6. Limites
 
-- Les pages conducteur, employé et admin ont encore de l'anglais, des boîtes `confirm()` et
-  des défauts d'accessibilité.
 - Pas d'essai avec un lecteur d'écran, ni sur un vrai téléphone.
 - La liste sans date s'arrête à 50 trajets. L'historique n'est pas découpé en pages.
 - La page Contact donne l'adresse fictive du sujet : pas de formulaire, car aucun mail ne

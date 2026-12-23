@@ -62,7 +62,7 @@ class Carpool
     {
         $stmt = $this->db->prepare("
             SELECT id, pickup_location, dropoff_location, departure_time,
-                   total_seats, occupied_seats, status,
+                   price_per_seat, total_seats, occupied_seats, status,
                    (SELECT COUNT(*) FROM ride_requests r
                      WHERE r.carpool_id = carpools.id
                        AND r.status IN ('accepted', 'disputed')) AS unpaid_bookings

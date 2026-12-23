@@ -1,47 +1,51 @@
-{# Une réservation à étudier par un employé, ou déjà tranchée (open = false).
-   Affiche les noms et mails des deux personnes : à n'inclure que dans l'espace
-   employé.
-   L'arrivée est enregistrée par le serveur en UTC, le départ est déjà en heure
-   de Paris : seule la première est convertie.
-   EN: one booking to settle, or already settled. Shows names and emails, so
-   employee pages only. Arrival is stored in UTC, departure in Paris time. #}
-<article class="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-3 text-sm text-gray-700">
-	<div class="flex flex-wrap justify-between gap-2">
-		<strong>Covoiturage n° {{ case.carpool_id }}</strong>
-		<span>{{ case.passenger_count }} place{{ case.passenger_count > 1 ? 's' }}, {{ case.passenger_count * case.price_per_seat }} crédits</span>
+{# Une réservation à étudier par un employé, ou déjà tranchée (open = false). Affiche les
+   noms et mails des deux personnes : à n'inclure que dans l'espace employé.
+   L'arrivée est enregistrée par le serveur en UTC, le départ est déjà en heure de Paris :
+   seule la première est convertie.
+   EN: one booking to settle, or already settled. Shows names and emails, so employee
+   pages only. Arrival is stored in UTC, departure in Paris time. #}
+{% set paye = case.passenger_count * case.price_per_seat %}
+<aside class="carte pile" id="dossier" aria-labelledby="dossier-titre">
+	<div>
+		<p class="petit {{ open ? 'attente' : 'sec' }}"><span class="pastille"></span>{{ open ? (case.report_comment ? 'Litige ouvert' : 'Sans réponse') : (case.status == 'refunded' ? 'Passager remboursé' : 'Conducteur payé') }}</p>
+		<h2 class="dossier-titre" id="dossier-titre">{{ case.pickup_location }} → {{ case.dropoff_location }}</h2>
+		<p class="petit sec">Covoiturage n° {{ case.carpool_id }}<br>
+			Départ : {{ case.departure_time|jour('court') }} {{ case.departure_time|date('Y') }} à {{ case.departure_time|date('H:i') }}<br>
+			Arrivée : {{ case.completed_at|jour('court', true) }} {{ case.completed_at|date('Y', 'Europe/Paris') }} à {{ case.completed_at|date('H:i', 'Europe/Paris') }}</p>
 	</div>
-	<div class="grid sm:grid-cols-2 gap-3">
-		<p>
-			<strong>Départ :</strong>
-			{{ case.pickup_location }}<br>{{ case.departure_time|date("d/m/Y H:i") }}</p>
-		<p>
-			<strong>Arrivée :</strong>
-			{{ case.dropoff_location }}<br>{{ case.completed_at|date("d/m/Y H:i", "Europe/Paris") }}</p>
-		<p class="break-words">
-			<strong>Passager :</strong>
-			{{ case.passenger_name }}<br><a href="mailto:{{ case.passenger_email }}" class="text-blue-600 hover:underline">{{ case.passenger_email }}</a></p>
-		<p class="break-words">
-			<strong>Conducteur :</strong>
-			{{ case.driver_name }}<br><a href="mailto:{{ case.driver_email }}" class="text-blue-600 hover:underline">{{ case.driver_email }}</a></p>
-	</div>
-	<p class="p-3 bg-gray-50 rounded break-words">
-		<strong>Commentaire du passager :</strong>
-		{{ case.report_comment ?? 'aucune réponse du passager.' }}</p>
+	<dl class="lignes">
+		<div><dt>Conducteur</dt><dd>{{ case.driver_name }}<br><a href="mailto:{{ case.driver_email }}">{{ case.driver_email }}</a></dd></div>
+		<div><dt>{{ case.report_comment ? 'Signalé par' : 'Passager' }}</dt><dd>{{ case.passenger_name }}<br><a href="mailto:{{ case.passenger_email }}">{{ case.passenger_email }}</a></dd></div>
+		<div><dt>{{ open ? 'Crédits retenus' : 'Crédits payés par le passager' }}</dt><dd>{{ paye }} pour {{ case.passenger_count }} place{{ case.passenger_count > 1 ? 's' }}</dd></div>
+		{% if not open %}
+			<div><dt>Décision</dt><dd>{{ case.status == 'refunded' ? 'Passager remboursé' : 'Conducteur payé' }}<br>le {{ case.decided_at|jour('mois', true) }} à {{ case.decided_at|date('H:i', 'Europe/Paris') }}<br>{{ case.decided_by_name ? 'par ' ~ case.decided_by_name : 'reprise des anciennes données' }}</dd></div>
+		{% endif %}
+	</dl>
+	{% if case.report_comment %}
+		<div>
+			<p class="petit sec avant-citation">Message du passager</p>
+			<blockquote>{{ case.report_comment }}</blockquote>
+		</div>
+	{% endif %}
 
 	{% if open %}
-		<div class="flex flex-col sm:flex-row gap-2">
-			<form method="POST" action="/employee/bookings/{{ case.id }}/pay" class="flex-1" onsubmit="return confirm('Payer le conducteur ? Cette décision est définitive.')">{% include 'partials/csrf.twig' %}
-				<button class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">Payer le conducteur</button>
+		<p class="petit sec">Votre décision est définitive.</p>
+		<details class="repli">
+			<summary class="bouton principal large">Payer le conducteur</summary>
+			<form class="pile" method="POST" action="/employee/bookings/{{ case.id }}/pay">
+				{% include 'partials/csrf.twig' %}
+				<p>Payer ? {{ case.driver_name }} reçoit {{ paye - case.commission }} crédits, EcoRide garde {{ case.commission }} de commission. Rien n'est rendu à {{ case.passenger_name }}.</p>
+				<button type="submit" class="bouton principal">Oui, payer {{ case.driver_name }}</button>
 			</form>
-			<form method="POST" action="/employee/bookings/{{ case.id }}/refund" class="flex-1" onsubmit="return confirm('Rembourser le passager en entier ? Cette décision est définitive.')">{% include 'partials/csrf.twig' %}
-				<button class="w-full bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded">Rembourser le passager</button>
+		</details>
+		<details class="repli">
+			<summary class="bouton large">Rembourser le passager</summary>
+			<form class="pile" method="POST" action="/employee/bookings/{{ case.id }}/refund">
+				{% include 'partials/csrf.twig' %}
+				<p>Rembourser ? {{ case.passenger_name }} récupère ses {{ paye }} crédits, commission comprise. {{ case.driver_name }} ne reçoit rien pour cette réservation.</p>
+				<button type="submit" class="bouton danger">Oui, rembourser {{ case.passenger_name }}</button>
 			</form>
-		</div>
-	{% else %}
-		<p>
-			<strong>Décision :</strong>
-			{{ case.status == 'refunded' ? 'passager remboursé' : 'conducteur payé' }},
-			le {{ case.decided_at|date("d/m/Y H:i", "Europe/Paris") }}{% if case.decided_by_name %} par {{ case.decided_by_name }}{% else %}, reprise des anciennes données{% endif %}.
-		</p>
+		</details>
 	{% endif %}
-</article>
+	<a class="lien" href="/carpools/{{ case.carpool_id }}">Voir le trajet<span class="masque"> {{ case.pickup_location }} → {{ case.dropoff_location }}</span></a>
+</aside>

@@ -296,6 +296,24 @@ class RideRequest
         return $this->findCases("r.status = 'disputed'", 'r.completed_at, r.id');
     }
 
+    /**
+     * Combien de litiges attendent, et depuis combien de jours le plus ancien trajet est
+     * arrivé. Aucun nom : l'admin n'a pas la modération dans ses droits.
+     * EN: number of open reports and age of the oldest one, without personal data.
+     *
+     * @return array{count: int, oldest_days: int}
+     */
+    public function openReportsSummary(): array
+    {
+        $row = $this->db->query("
+            SELECT COUNT(*) AS count, COALESCE(MAX(DATEDIFF(NOW(), completed_at)), 0) AS oldest_days
+              FROM ride_requests
+             WHERE status = 'disputed'
+        ")->fetch(PDO::FETCH_ASSOC);
+
+        return array_map('intval', $row);
+    }
+
     /** EN: trips the passenger never answered about, oldest first. */
     public function findUnanswered(): array
     {
@@ -318,7 +336,7 @@ class RideRequest
     private function findCases(string $where, string $order): array
     {
         return $this->db->query("
-            SELECT r.id, r.carpool_id, r.status, r.passenger_count, r.price_per_seat,
+            SELECT r.id, r.carpool_id, r.status, r.passenger_count, r.price_per_seat, r.commission,
                    r.pickup_location, r.dropoff_location, r.completed_at,
                    r.report_comment, r.decided_at, c.departure_time,
                    p.name AS passenger_name, p.email AS passenger_email,

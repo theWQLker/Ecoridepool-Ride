@@ -1,172 +1,44 @@
-{% extends "layout-ancien.twig" %}
+{# Les trajets que le conducteur a publiés, et les avis reçus.
+   EN: the driver's own trips and received reviews. #}
+{% extends "layout.twig" %}
+{% set rubrique = 'trajets' %}
+
+{% block title %}Mes trajets de conducteur{% endblock %}
 
 {% block content %}
-	<div
-		class="max-w-2xl mx-auto mt-8 bg-white px-4 py-4 rounded-lg shadow-md space-y-8 w-full">
-
-		{# Titre du tableau de bord / Driver dashboard title #}
-		<h2 class="text-2xl font-semibold text-center text-green-800">Mes trajets de conducteur</h2>
+	<div class="etroit">
+		<h1>Mes trajets</h1>
 		{% include 'partials/trip-tabs.twig' with {current: '/driver/dashboard'} %}
+		{% include 'partials/messages.twig' %}
+		<a class="bouton principal" href="/driver/carpools/create">Publier un trajet</a>
 
-		{% if flash %}
-			<p class="p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</p>
+		{% set sections = {
+			'En cours': carpools|filter(c => c.status == 'in progress'),
+			'À venir': carpools|filter(c => c.status == 'upcoming'),
+			'Passés': carpools|filter(c => c.status not in ['upcoming', 'in progress'])|reverse
+		} %}
+		{% for titre, trajets_section in sections %}
+			{% if trajets_section %}
+				<h2 class="titre-section">{{ titre }}</h2>
+				{% for carpool in trajets_section %}
+					{% include 'partials/driver-carpool.twig' with {carpool: carpool} %}
+				{% endfor %}
+			{% endif %}
+		{% endfor %}
+		{% if carpools is empty %}
+			<div class="carte vide">
+				<h2>Aucun trajet publié</h2>
+				<p class="sec">Les trajets que vous proposez s'affichent ici.</p>
+			</div>
 		{% endif %}
 
-		{# Boutons rapides : ancre vers avis + création d’un covoiturage /  
-				   Quick-action buttons: scroll to reviews + new carpool #}
-		<div class="text-center space-y-2">
-			<a href="#reviewsSection" class="block bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded text-sm">
-				Voir les avis des passagers
-			</a>
-			<a href="/driver/carpools/create" class="block bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded text-sm">
-				Proposer un trajet
-			</a>
-		</div>
-
-		{# Covoiturages actifs / Active carpools (upcoming | in-progress) #}
-		<section class="space-y-4">
-			<h3 class="text-xl font-bold mb-4 text-gray-800">Trajets à venir et en cours</h3>
-			{% set active = carpools|filter(c => c.status in ['upcoming', 'in progress']) %}
-			{% if active is empty %}
-				<p class="text-sm text-gray-600">Aucun trajet à venir ni en cours.</p>
+		<section class="carte avis" aria-labelledby="titre-avis">
+			<h2 id="titre-avis">Avis des passagers</h2>
+			{% if reviews %}
+				{% include 'partials/reviews.twig' with {reviews: reviews} only %}
 			{% else %}
-				<ul class="space-y-4">
-					{% for carpool in active %}
-						<li
-							class="bg-white border border-gray-200 rounded-xl shadow p-4 space-y-2">
-
-							{# Lieux départ/arrivée + date + statut / Route, date, status #}
-							<div class="flex justify-between gap-4 text-sm text-gray-700">
-								<div>
-									<strong>Départ :</strong>
-									{{ carpool.pickup_location }}</div>
-								<div>
-									<strong>Arrivée :</strong>
-									{{ carpool.dropoff_location }}</div>
-							</div>
-							<div class="flex justify-between gap-4 text-sm text-gray-600">
-								<div>
-									<strong>Date :</strong>
-									{{ carpool.departure_time|date("d/m/Y H:i") }}</div>
-								<div>
-									<strong>Statut :</strong>
-									{% include 'partials/carpool-status.twig' with {status: carpool.status} only %}</div>
-							</div>
-							<p class="text-sm text-gray-600">
-								<strong>Places réservées :</strong>
-								{{ carpool.occupied_seats }}/{{ carpool.total_seats }}
-							</p>
-
-							{# Bouton contextuel : démarrer, puis arrivée à destination /
-							   Context-aware button: start, then arrival #}
-							{% if carpool.status == 'upcoming' %}
-								<form method="POST" action="/driver/carpools/{{ carpool.id }}/start">{% include 'partials/csrf.twig' %}
-									<button class="w-full bg-yellow-500 hover:bg-yellow-600 text-white text-sm px-4 py-2 rounded
-																						   {% if carpool.occupied_seats == 0 %}opacity-50 cursor-not-allowed{% endif %}" {% if carpool.occupied_seats == 0 %} disabled {% endif %}>
-										Démarrer le trajet
-									</button>
-								</form>
-								{% if carpool.occupied_seats == 0 %}
-									<a href="/driver/carpools/{{ carpool.id }}/edit" class="block w-full text-center bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm px-4 py-2 rounded">
-										Modifier le trajet
-									</a>
-								{% endif %}
-								<form method="POST" action="/driver/carpools/{{ carpool.id }}/cancel" onsubmit="return confirm('Annuler ce trajet ? Tous les passagers seront remboursés.')">{% include 'partials/csrf.twig' %}
-									<button class="w-full bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 rounded">
-										Annuler le trajet
-									</button>
-								</form>
-							{% elseif carpool.status == 'in progress' %}
-								<form method="POST" action="/driver/carpools/{{ carpool.id }}/complete" onsubmit="return confirm('Êtes-vous arrivé à destination ? Vos passagers pourront valider le trajet.')">{% include 'partials/csrf.twig' %}
-									<button class="w-full bg-green-600 hover:bg-green-700 text-white text-sm px-4 py-2 rounded">
-										Arrivée à destination
-									</button>
-								</form>
-							{% endif %}
-						</li>
-					{% endfor %}
-				</ul>
+				<p class="sec">Aucun avis pour le moment.</p>
 			{% endif %}
 		</section>
-
-		{# Covoiturages passés / Past carpools (completed, disputed, resolved, canceled) #}
-		<section class="space-y-4">
-			<h3 class="text-xl font-bold mb-4 text-gray-800">Trajets passés</h3>
-			{% set past = carpools|filter(c => c.status not in ['upcoming', 'in progress']) %}
-			{% if past is empty %}
-				<p class="text-sm text-gray-600">Aucun trajet passé.</p>
-			{% else %}
-				<ul class="space-y-4">
-					{% for carpool in past %}
-						<li
-							class="bg-white border border-gray-200 rounded-xl shadow p-4 space-y-2">
-
-							{# Récapitulatif trajet passé / Past-ride recap #}
-							<div class="flex justify-between gap-4 text-sm text-gray-700">
-								<div>
-									<strong>Départ :</strong>
-									{{ carpool.pickup_location }}</div>
-								<div>
-									<strong>Arrivée :</strong>
-									{{ carpool.dropoff_location }}</div>
-							</div>
-							<div class="flex justify-between gap-4 text-sm text-gray-600">
-								<div>
-									<strong>Date :</strong>
-									{{ carpool.departure_time|date("d/m/Y H:i") }}</div>
-								<div>
-									<strong>Statut :</strong>
-									{% include 'partials/carpool-status.twig' with {status: carpool.status} only %}</div>
-							</div>
-							<p class="text-sm text-gray-600">
-								<strong>Places réservées :</strong>
-								{{ carpool.occupied_seats }}/{{ carpool.total_seats }}
-							</p>
-							{% if carpool.unpaid_bookings > 0 %}
-								<p class="text-sm text-amber-700">
-									<strong>Réservations pas encore payées :</strong>
-									{{ carpool.unpaid_bookings }}. Le passager n'a pas encore validé, ou un employé étudie son signalement.
-								</p>
-							{% endif %}
-						</li>
-					{% endfor %}
-				</ul>
-			{% endif %}
-		</section>
-
-		{# Avis passagers / Passenger reviews (anchor target) #}
-		<section id="reviewsSection" class="space-y-4">
-			<h3 class="text-xl font-bold mb-4 text-gray-800">Avis des passagers</h3>
-			{% if reviews is empty %}
-				<p class="text-sm text-gray-600">Aucun avis pour le moment.</p>
-			{% else %}
-				<ul class="space-y-4">
-					{% for review in reviews %}
-						<li
-							class="bg-white border border-gray-200 rounded-xl shadow p-4 space-y-1">
-
-							{# Étoiles et commentaire / Star rating & comment #}
-							<p class="text-sm">
-								<strong>Note :</strong>
-								{% for i in 1..review.rating %}★
-								{% endfor %}
-								({{ review.rating }}/5)
-							</p>
-							<p class="text-sm">
-								<strong>Commentaire :</strong>
-								{{ review.comment }}</p>
-							<p class="text-xs text-gray-500">
-								Par
-								{{ review.reviewer_name }},
-								le
-								{{ review.created_at|date("d/m/Y") }}
-							</p>
-						</li>
-					{% endfor %}
-				</ul>
-			{% endif %}
-		</section>
-
 	</div>
 {% endblock %}
-

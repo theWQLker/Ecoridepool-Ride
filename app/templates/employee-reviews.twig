@@ -1,0 +1,65 @@
+{# Avis à relire. Sur un téléphone, la liste se replie : on relit un avis après l'autre.
+   EN: reviews to moderate. On a phone, one review at a time. #}
+{% extends "espace.twig" %}
+
+{% block title %}Avis à relire{% endblock %}
+
+{% block content %}
+	<div class="travail un-par-un">
+		<section aria-labelledby="titre">
+			<h1 id="titre">Avis à relire</h1>
+			<p class="intro">Le plus ancien en premier. Un avis n'est visible, et ne compte dans la note, qu'une fois publié.</p>
+			{% include 'partials/messages.twig' %}
+			{% if cases %}
+				<table>
+					<thead><tr><th scope="col">Conducteur</th><th scope="col">Écrit par</th><th scope="col">Trajet</th><th scope="col">Note</th></tr></thead>
+					<tbody>
+						{% for ligne in cases %}
+							<tr{% if ligne.id == case.id %} class="choisie"{% endif %}>
+								<th scope="row"><a href="/employee/reviews?dossier={{ ligne.id }}#dossier"{% if ligne.id == case.id %} aria-current="true"{% endif %}>{{ ligne.driver_name }}<span class="masque">, avis de {{ ligne.author_name }}</span></a></th>
+								<td data-nom="Écrit par">{{ ligne.author_name }}</td>
+								<td data-nom="Trajet">{{ ligne.pickup_location }} → {{ ligne.dropoff_location }}</td>
+								<td data-nom="Note">{{ ligne.rating }} sur 5</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			{% else %}
+				<p class="carte">Aucun avis à relire.</p>
+			{% endif %}
+		</section>
+		{% if case %}
+			{% set rang = 1 %}
+			{% for ligne in cases %}{% if ligne.id == case.id %}{% set rang = loop.index %}{% endif %}{% endfor %}
+			<aside class="carte pile" id="dossier" aria-labelledby="dossier-titre">
+				<div>
+					<p class="petit attente"><span class="pastille"></span>À relire</p>
+					<h2 class="dossier-titre" id="dossier-titre">Avis sur {{ case.driver_name }}</h2>
+					<p class="petit sec">Par {{ case.author_name }} · trajet {{ case.pickup_location }} → {{ case.dropoff_location }} du {{ case.departure_time|jour('court') }}</p>
+				</div>
+				<p class="etoiles" role="img" aria-label="Note : {{ case.rating }} sur 5">{% for i in 1..5 %}{{ i <= case.rating ? '★' : '☆' }}{% endfor %}</p>
+				<blockquote>{{ case.comment }}</blockquote>
+				<details class="repli">
+					<summary class="bouton principal large">Publier l'avis</summary>
+					<form class="pile" method="POST" action="/employee/reviews/{{ case.id }}/approve">
+						{% include 'partials/csrf.twig' %}
+						<p>Publier ? Tout le monde pourra lire cet avis, et la note de {{ case.driver_name }} sera recalculée.</p>
+						<button type="submit" class="bouton principal">Oui, publier l'avis de {{ case.author_name }}</button>
+					</form>
+				</details>
+				<details class="repli">
+					<summary class="bouton large">Refuser</summary>
+					<form class="pile" method="POST" action="/employee/reviews/{{ case.id }}/reject">
+						{% include 'partials/csrf.twig' %}
+						<p>Refuser ? Cet avis ne sera jamais affiché et ne comptera pas dans la note.</p>
+						<button type="submit" class="bouton danger">Oui, refuser l'avis de {{ case.author_name }}</button>
+					</form>
+				</details>
+				<p class="petit sec">{{ rang }} sur {{ cases|length }}{{ cases|length > 1 ? " · l'avis suivant s'affiche après votre décision" }}</p>
+				{% if cases|length > 1 %}
+					<a class="lien" href="/employee/reviews?dossier={{ cases[rang == cases|length ? 0 : rang].id }}#dossier">Lire un autre avis</a>
+				{% endif %}
+			</aside>
+		{% endif %}
+	</div>
+{% endblock %}

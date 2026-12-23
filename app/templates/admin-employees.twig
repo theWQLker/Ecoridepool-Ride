@@ -1,0 +1,57 @@
+{# Les comptes employés, et le formulaire pour en créer un. EN: employee accounts. #}
+{% extends "espace.twig" %}
+{% set page = 'employees' %}
+{% set regles = 'App\\Services\\AccountRules::' %}
+
+{% block title %}Employés{% endblock %}
+
+{% block content %}
+	<div class="travail">
+		<section aria-labelledby="titre">
+			<h1 id="titre">Employés</h1>
+			<p class="intro">Un employé valide les conducteurs, tranche les litiges et relit les avis. Choisissez un nom pour modifier son compte.</p>
+			{% include 'partials/messages.twig' %}
+			{% if accounts %}
+				<table>
+					<thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Compte</th></tr></thead>
+					<tbody>
+						{% for ligne in accounts %}
+							<tr>
+								<th scope="row"><a href="/admin/users?role=employee&amp;compte={{ ligne.id }}#dossier">{{ ligne.name }}</a></th>
+								<td class="sec" data-nom="E-mail">{{ ligne.email }}</td>
+								<td data-nom="Compte"{% if ligne.suspended %} class="rouge"{% endif %}><span class="pastille"></span>{{ ligne.suspended ? 'Suspendu' : 'Actif' }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			{% else %}
+				<p class="carte">Aucun compte employé.</p>
+			{% endif %}
+		</section>
+		<aside class="carte" aria-labelledby="creer">
+			{# Le rôle n'est pas un champ : le serveur crée toujours un employé. #}
+			<form class="pile" method="POST" action="/admin/employees">
+				{% include 'partials/csrf.twig' %}
+				<h2 class="dossier-titre" id="creer">Créer un compte employé</h2>
+				<div class="champ">
+					<label for="name">Nom</label>
+					<input class="saisie" id="name" name="name" type="text" required minlength="{{ constant(regles ~ 'MIN_NAME_LENGTH') }}" maxlength="{{ constant(regles ~ 'MAX_NAME_LENGTH') }}" autocomplete="off" value="{{ form.name ?? '' }}">
+				</div>
+				<div class="champ">
+					<label for="email">E-mail</label>
+					<input class="saisie" id="email" name="email" type="email" required maxlength="{{ constant(regles ~ 'MAX_EMAIL_LENGTH') }}" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="Une adresse complète, par exemple jean@exemple.fr" autocomplete="off" value="{{ form.email ?? '' }}">
+				</div>
+				<div class="champ">
+					<label for="password">Mot de passe</label>
+					<input class="saisie" id="password" name="password" type="password" required pattern="{{ constant(regles ~ 'PASSWORD_PATTERN') }}" title="{{ constant(regles ~ 'PASSWORD_HELP') }}" aria-describedby="aide-mdp" autocomplete="new-password">
+					<p class="petit sec" id="aide-mdp">{{ constant(regles ~ 'PASSWORD_HELP') }}</p>
+				</div>
+				<div class="champ">
+					<label for="phone_number">Téléphone (facultatif)</label>
+					<input class="saisie" id="phone_number" name="phone_number" type="tel" maxlength="{{ constant(regles ~ 'MAX_PHONE_LENGTH') }}" pattern="{{ constant(regles ~ 'PHONE_PATTERN') }}" title="De 6 à 15 chiffres, par exemple +33 6 12 34 56 78" autocomplete="off" value="{{ form.phone_number ?? '' }}">
+				</div>
+				<button type="submit" class="bouton principal large">Créer le compte employé</button>
+			</form>
+		</aside>
+	</div>
+{% endblock %}

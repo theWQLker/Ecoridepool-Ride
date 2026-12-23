@@ -2,283 +2,240 @@
 
 namespace App\Controllers;
 
+use App\Models\Carpool;
+use App\Models\CreditMovement;
+use App\Models\RideRequest;
+use App\Models\User;
+use App\Services\AccountRules;
+use App\Services\AccountService;
+use App\Services\PlatformStats;
+use App\Services\Refusal;
+use App\Services\UserSearch;
+use PDO;
+use PDOException;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use App\Models\Carpool;
-use App\Models\CreditMovement;
-use App\Services\AccountRules;
-use App\Services\AccountService;
-use App\Services\Refusal;
-use PDO;
-use PDOException;
+use Slim\Views\Twig;
 
+/**
+ * L'administration : statistiques, utilisateurs, employés.
+ *
+ * Le groupe /admin est fermé par RoleMiddleware (admin seulement). Le contrôleur lit la
+ * demande et montre le résultat ; les règles sont dans AccountService.
+ *
+ * EN: admin area. RoleMiddleware lets admins in only; the rules live in AccountService.
+ */
 class AdminController
 {
-    protected $container;
-    protected $db;
-    protected $view;
+    /** Jours montrés par les graphiques. Le tableau garde tous les jours. */
+    private const CHART_DAYS = 7;
+
+    private PDO $db;
+    private Twig $view;
+    private User $users;
 
     public function __construct(ContainerInterface $container)
     {
-        $this->container = $container;
         $this->db = $container->get('db');
         $this->view = $container->get('view');
+        $this->users = new User($this->db);
     }
 
     /**
-     * Display the Admin Dashboard with Users and Ride Requests
+     * Statistiques : totaux depuis le lancement, derniers jours, tous les jours.
+     * EN: platform totals, last days as charts, every day as a table.
      */
-    /**
-     * Display the Admin Dashboard with Users, Ride Requests, and Total Credits
-     */
-    public function dashboard(Request $request, Response $response): Response
+    public function stats(Request $request, Response $response): Response
     {
-        if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
-            return $this->jsonResponse($response, ['error' => 'Non autorisé / Unauthorized'], 403);
-        }
+        $perDay = (new PlatformStats($this->db))->perDay();
+        // Les dates viennent de l'horloge de la base, en UTC : « aujourd'hui » aussi.
+        $lastDays = PlatformStats::lastDays($perDay, self::CHART_DAYS, gmdate('Y-m-d'));
 
-        return $this->renderDashboard($response);
-    }
-
-    /**
-     * La page de l'admin. $error : une demande refusée, affichée en rouge.
-     * EN: renders the admin page, with an optional refusal message.
-     */
-    private function renderDashboard(Response $response, ?string $error = null): Response
-    {
-        // Fetch all users
-        $stmt = $this->db->query("
-        SELECT id, name, email, role, phone_number, 
-               COALESCE(suspended, 0) AS suspended
-        FROM users
-    ");
-        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        //  Fetch all ride requests
-        $stmt = $this->db->query("
-        SELECT r.id, r.passenger_id, r.driver_id, 
-               r.pickup_location, r.dropoff_location, 
-               r.status, r.created_at, 
-               p.name AS passenger_name, 
-               d.name AS driver_name
-        FROM ride_requests r
-        LEFT JOIN users p ON r.passenger_id = p.id
-        LEFT JOIN users d ON r.driver_id = d.id
-        ORDER BY r.created_at DESC
-    ");
-        $rideRequests = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        // Message laissé par l'action précédente (suspension, création de
-        // compte), affiché une seule fois : on le retire de la session.
-        $flash = $_SESSION['flash_admin'] ?? null;
-        unset($_SESSION['flash_admin']);
-
-        // Render the admin dashboard with all required data
-        return $this->view->render($response, 'admin.twig', [
-            'flash' => $flash,
-            'error' => $error,
-            'users' => $users,
-            'rides' => $rideRequests,
-            'totals' => (new CreditMovement($this->db))->platformTotals()
+        return $this->render($response, 'admin-stats.twig', [
+            'totals'    => (new CreditMovement($this->db))->platformTotals(),
+            'per_day'   => $perDay,
+            'last_days' => $lastDays,
+            'reports'   => (new RideRequest($this->db))->openReportsSummary(),
         ]);
     }
 
     /**
-     * Changer un rôle. Les règles sont dans AccountService::changeRole.
-     * EN: changes a role.
+     * Les comptes, avec la recherche et les filtres de l'URL.
+     * EN: accounts, filtered by the URL.
      */
-    public function updateUser(Request $request, Response $response, array $args): Response
+    public function users(Request $request, Response $response): Response
     {
-        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
-        $data = json_decode((string) $request->getBody(), true);
-        $data = is_array($data) ? $data : [];
+        $accountId = (int) filter_var($request->getQueryParams()['compte'] ?? 0, FILTER_VALIDATE_INT);
 
-        try {
-            (new AccountService($this->db))->changeRole(
-                (int) $args['id'],
-                $data['role'] ?? null
-            );
-        } catch (Refusal $refusal) {
-            return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
-        }
-
-        return $this->jsonResponse($response, ['message' => 'Compte mis à jour.']);
+        return $this->renderUsers($request, $response, $accountId);
     }
 
     /**
-     * Supprimer un compte sans historique.
-     *
-     * Un compte qui a voyagé, publié, noté ou bougé des crédits est refusé
-     * (409) : l'effacer ferait disparaître les trajets et les paiements des
-     * autres. L'admin le suspend à la place.
-     *
-     * EN: deletes an account with no history. Otherwise 409, suspend instead.
+     * Changer un rôle. EN: changes a role.
      */
-    public function deleteUser(Request $request, Response $response, array $args): Response
+    public function changeRole(Request $request, Response $response, array $args): Response
     {
-        if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
-            return $this->jsonResponse($response, ['error' => 'Non autorisé / Unauthorized'], 403);
-        }
+        $role = ((array) $request->getParsedBody())['role'] ?? null;
 
-        // « abc » donne 0, donc « introuvable ». Envoyé tel quel, il provoquait une
-        // erreur SQL et une 500.
-        $userId = (int) $args['id'];
-
-        $this->db->beginTransaction();
-
-        try {
-            // Le crédit d'inscription ne compte pas comme un historique : chaque
-            // compte en a un, et sans ce retrait aucun ne serait supprimable.
-            // Tout autre mouvement reste et bloque la suppression.
-            $this->db->prepare("DELETE FROM credit_movements WHERE user_id = ? AND type = 'signup'")
-                ->execute([$userId]);
-
-            // Pas de vérification avant : les clés étrangères décident. Un
-            // trajet, une réservation, un avis ou un mouvement de crédits
-            // suffit à refuser, même s'il arrive au dernier moment.
-            // EN: foreign keys decide, so nothing can slip in between a check
-            // and the delete.
-            $deleteStmt = $this->db->prepare("DELETE FROM users WHERE id = ?");
-            $deleteStmt->execute([$userId]);
-
-            if ($deleteStmt->rowCount() === 0) {
-                $this->db->rollBack();
-                return $this->jsonResponse($response, ['error' => 'Compte introuvable'], 404);
-            }
-
-            $this->db->commit();
-
-            return $this->jsonResponse($response, ['message' => 'Compte supprimé']);
-        } catch (PDOException $e) {
-            // Le crédit d'inscription revient avec le rollBack : un refus ne
-            // change rien en base.
-            $this->db->rollBack();
-
-            // 1451 : une autre table cite encore ce compte.
-            if (($e->errorInfo[1] ?? null) === 1451) {
-                return $this->jsonResponse($response, [
-                    'error' => 'Ce compte a un historique (trajets, réservations, avis ou crédits) : '
-                        . 'il ne peut pas être supprimé. Vous pouvez le suspendre.'
-                ], 409);
-            }
-
-            error_log('deleteUser : ' . $e->getMessage());
-            return $this->jsonResponse($response, ['error' => 'Suppression impossible : erreur de base de données.'], 500);
-        }
+        return $this->settle($request, $response, (int) $args['id'], function (int $id) use ($role): string {
+            (new AccountService($this->db))->changeRole($id, $role, (int) $_SESSION['user']['id']);
+            return 'Rôle enregistré.';
+        });
     }
 
     /**
      * Suspendre ou réactiver un compte.
      *
-     * Le formulaire envoie l'état voulu (suspended = 1 ou 0) plutôt qu'un
-     * « inverser » : deux clics ou un formulaire resté ouvert dans un autre
-     * onglet donnent le même résultat, au lieu d'annuler la suspension.
-     * L'effet est immédiat : RoleMiddleware relit suspended en base à chaque
-     * requête, la session ouverte du compte suspendu ne sert plus à rien.
+     * Le formulaire envoie l'état voulu (1 ou 0) plutôt qu'un « inverser » : deux clics,
+     * ou un formulaire resté ouvert dans un autre onglet, donnent le même résultat.
      *
-     * EN: sets the requested state (idempotent, no toggle). The effect is
-     * immediate, since RoleMiddleware re-reads `suspended` on every request.
+     * EN: sets the requested state (idempotent, no toggle).
      */
     public function suspendUser(Request $request, Response $response, array $args): Response
     {
-        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
-        $userId = (int) $args['id'];
-        $data = (array) $request->getParsedBody();
-        // Seulement « 1 » ou « 0 » : avant, toute autre valeur réactivait le compte.
-        // EN: anything but "1" or "0" is refused; it used to lift the suspension.
-        $etat = $data['suspended'] ?? '1';
-        if ($etat !== '1' && $etat !== '0') {
-            return $this->jsonResponse($response, ['error' => 'État demandé inconnu'], 400);
-        }
-        $suspendre = $etat === '1';
+        $state = ((array) $request->getParsedBody())['suspended'] ?? null;
 
-        $stmt = $this->db->prepare('SELECT role FROM users WHERE id = ?');
-        $stmt->execute([$userId]);
-        $cible = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $this->settle($request, $response, (int) $args['id'], function (int $id) use ($state): string {
+            // Seulement « 1 » ou « 0 » : toute autre valeur réactiverait le compte.
+            if ($state !== '1' && $state !== '0') {
+                throw new Refusal('État demandé inconnu.', 400);
+            }
+            (new AccountService($this->db))->setSuspended($id, $state === '1');
+            return $state === '1' ? 'Compte suspendu.' : 'Compte réactivé.';
+        });
+    }
 
-        if ($cible === false) {
-            return $this->jsonResponse($response, ['error' => 'Compte introuvable'], 404);
-        }
+    /**
+     * Supprimer un compte sans historique. EN: deletes an account with no history.
+     */
+    public function deleteUser(Request $request, Response $response, array $args): Response
+    {
+        return $this->settle($request, $response, (int) $args['id'], function (int $id): string {
+            (new AccountService($this->db))->delete($id);
+            return 'Compte supprimé.';
+        });
+    }
 
-        // Un admin ne se suspend pas et ne suspend pas un autre admin : sinon
-        // un seul compte admin volé pourrait verrouiller tous les autres.
-        // Le bouton est déjà masqué pour les admins ; ce contrôle vaut pour
-        // une requête envoyée sans passer par la page.
-        // EN: admins cannot be suspended, checked server-side, not only hidden.
-        if ($cible['role'] === 'admin') {
-            return $this->jsonResponse($response, ['error' => 'Un compte administrateur ne peut pas être suspendu'], 403);
-        }
-
-        $update = $this->db->prepare('UPDATE users SET suspended = ? WHERE id = ?');
-        $update->execute([$suspendre ? 1 : 0, $userId]);
-
-        $_SESSION['flash_admin'] = $suspendre ? 'Compte suspendu.' : 'Compte réactivé.';
-
-        return $response->withHeader('Location', '/admin')->withStatus(302);
+    /**
+     * Les comptes employés, et le formulaire pour en créer un.
+     * EN: employee accounts, with the creation form.
+     */
+    public function employees(Request $request, Response $response): Response
+    {
+        return $this->renderEmployees($response);
     }
 
     /**
      * Créer un compte employé.
      *
-     * Le rôle est fixé ici, côté serveur, et jamais lu dans le formulaire :
-     * cette route ne peut créer qu'un employé, même si on modifie la requête.
-     * Mêmes règles et même service que l'inscription, mais sans crédits : un
-     * employé ne voyage pas.
+     * Le rôle est fixé ici, côté serveur, et jamais lu dans le formulaire : cette route
+     * ne peut créer qu'un employé, même si on modifie la requête. Mêmes règles et même
+     * service que l'inscription, mais sans crédits : un employé ne voyage pas.
      *
-     * EN: creates an employee account. The role is set server-side, never
-     * taken from the form, so this route can only ever create an employee.
+     * EN: creates an employee account. The role is set server-side, never taken from the
+     * form, so this route can only ever create an employee.
      */
     public function createEmployee(Request $request, Response $response): Response
     {
-        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
-        $data = (array) $request->getParsedBody();
+        $form = (array) $request->getParsedBody();
 
         try {
-            $account = AccountRules::check($data, phoneRequired: false);
+            $account = AccountRules::check($form, phoneRequired: false);
             (new AccountService($this->db))->register($account + ['role' => 'employee']);
         } catch (Refusal $refusal) {
-            return $this->renderDashboard($response, 'Compte employé non créé. ' . $refusal->getMessage())
+            return $this->renderEmployees($response, 'Compte employé non créé. ' . $refusal->getMessage(), $form)
                 ->withStatus($refusal->getCode());
         } catch (PDOException $e) {
             // Le détail SQL reste dans le journal, jamais à l'écran.
             error_log('createEmployee : ' . $e->getMessage());
-            return $this->renderDashboard($response, 'Compte employé non créé : erreur de base de données.')
+            return $this->renderEmployees($response, 'Compte employé non créé : erreur de base de données.', $form)
                 ->withStatus(500);
         }
 
-        $_SESSION['flash_admin'] = 'Compte employé créé pour ' . $account['email'] . '.';
+        $_SESSION['flash'] = 'Compte employé créé pour ' . $account['email'] . '.';
 
-        return $response->withHeader('Location', '/admin')->withStatus(302);
+        return $response->withHeader('Location', '/admin/employees')->withStatus(302);
     }
 
     /**
-     * Données des graphiques du tableau de bord : trajets publiés, gains des
-     * conducteurs et commissions, par jour.
-     * EN: daily series for the admin charts.
+     * Fait une action sur un compte, puis revient à la liste avec les mêmes filtres. Un
+     * refus réaffiche la page, avec la raison et le compte concerné.
+     * EN: runs an action on an account, then goes back to the same filtered list.
+     *
+     * @param callable(int): string $action Rend la phrase de réussite.
      */
-    public function getGraphData(Request $request, Response $response, array $args): Response
+    private function settle(Request $request, Response $response, int $accountId, callable $action): Response
     {
-        // Le groupe /admin est déjà fermé par RoleMiddleware (admin seulement).
-        $movements = new CreditMovement($this->db);
+        try {
+            $_SESSION['flash'] = $action($accountId);
+        } catch (Refusal $refusal) {
+            return $this->renderUsers($request, $response, $accountId, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
+        } catch (PDOException $e) {
+            error_log('admin, compte ' . $accountId . ' : ' . $e->getMessage());
+            return $this->renderUsers($request, $response, $accountId, 'Action impossible : erreur de base de données.')
+                ->withStatus(500);
+        }
 
-        return $this->jsonResponse($response, [
-            'carpoolsPerDay'   => (new Carpool($this->db))->countPerDay(),
-            'driverNetPerDay'  => $movements->totalPerDay('earning'),
-            'commissionPerDay' => $movements->totalPerDay('commission'),
+        $query = (new UserSearch($request->getQueryParams()))->criteria;
+        if ($this->users->findForAdmin($accountId) !== null) {
+            $query['compte'] = $accountId;
+        }
+
+        return $response
+            ->withHeader('Location', '/admin/users' . ($query ? '?' . http_build_query($query) : ''))
+            ->withStatus(302);
+    }
+
+    private function renderUsers(Request $request, Response $response, int $accountId, ?string $error = null): Response
+    {
+        $search = new UserSearch($request->getQueryParams());
+        $account = $accountId > 0 ? $this->users->findForAdmin($accountId) : null;
+
+        $page = $this->render($response, 'admin-users.twig', [
+            'accounts'  => $search->error ? [] : $this->users->search($search->criteria, UserSearch::MAX_RESULTS),
+            'found'     => $search->error ? 0 : $this->users->countMatching($search->criteria),
+            'criteria'  => $search->criteria,
+            'account'   => $account,
+            // Un conducteur qui a des trajets garde son rôle : la page ne propose pas un
+            // changement que le serveur refuserait.
+            'has_trips' => $account !== null && (new Carpool($this->db))->existsForDriver($accountId),
+            'error'     => $error ?? $search->error,
+        ]);
+
+        return $search->error ? $page->withStatus(400) : $page;
+    }
+
+    private function renderEmployees(Response $response, ?string $error = null, array $form = []): Response
+    {
+        // Un champ envoyé en tableau ne peut pas être réaffiché ; un mot de passe ne
+        // l'est jamais. EN: never send a password back to the page.
+        $form = array_filter($form, 'is_string');
+        unset($form['password']);
+
+        return $this->render($response, 'admin-employees.twig', [
+            'accounts' => $this->users->search(['role' => 'employee'], UserSearch::MAX_RESULTS),
+            'form'     => $form,
+            'error'    => $error,
         ]);
     }
 
     /**
-     * Utility method for JSON responses
-     * Méthode utilitaire pour réponses JSON
+     * Une page de l'administration, avec les nombres du menu et le message laissé par
+     * l'action précédente. EN: an admin page, with menu counters and flash message.
      */
-    private function jsonResponse(Response $response, array $data, int $statusCode = 200): Response
+    private function render(Response $response, string $template, array $data): Response
     {
-        $payload = json_encode($data, JSON_UNESCAPED_UNICODE);
-        $response->getBody()->write($payload);
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($statusCode);
+        $flash = $_SESSION['flash'] ?? null;
+        unset($_SESSION['flash']);
+
+        return $this->view->render($response, $template, $data + [
+            'flash'    => $flash,
+            'counters' => [
+                'users'     => $this->users->countMatching(),
+                'employees' => $this->users->countMatching(['role' => 'employee']),
+            ],
+        ]);
     }
 }
