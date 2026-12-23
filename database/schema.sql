@@ -1,4 +1,4 @@
--- EcoRidePool : création de la base relationnelle (six tables).
+-- EcoRidePool : création de la base relationnelle (sept tables).
 --
 -- Ordre d'exécution : ce fichier, puis seed.sql (données de test).
 -- En local, compose.yaml lance les deux au premier démarrage.
@@ -7,7 +7,7 @@
 -- connecter, et relancer ce script sur une base déjà remplie échoue à la
 -- première table au lieu d'effacer les données.
 --
--- EN: creates the six tables. No DROP and no CREATE DATABASE on purpose: run
+-- EN: creates the seven tables. No DROP and no CREATE DATABASE on purpose: run
 -- against a non-empty database, it stops at the first table and erases nothing.
 --
 -- Trois règles valent pour tout le fichier :
@@ -76,6 +76,60 @@ CREATE TABLE vehicles (
     REFERENCES users (id) ON DELETE CASCADE,
   -- 8 : une voiture (permis B) a neuf places au plus, conducteur compris.
   CONSTRAINT chk_vehicles_seats CHECK (seats BETWEEN 1 AND 8)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ── Demandes pour conduire ─────────────────────────────────────────────────
+-- Un compte passager demande à conduire, un employé accepte ou refuse. Une table
+-- à part, pas des colonnes dans users : après un refus, la personne peut demander
+-- de nouveau, et chaque décision reste visible. Le véhicule attend ici et n'entre
+-- dans vehicles qu'à l'accord : une demande ne bloque la plaque de personne.
+CREATE TABLE driver_applications (
+  id              INT UNSIGNED      NOT NULL AUTO_INCREMENT,
+  user_id         INT UNSIGNED      NOT NULL,
+  -- Le numéro ne reste ici que pendant l'attente. Accepté, il passe dans users ;
+  -- refusé, il est effacé. Il n'est donc jamais à deux endroits.
+  license_number  VARCHAR(20)       NULL,
+  make            VARCHAR(255)      NOT NULL,
+  model           VARCHAR(255)      NOT NULL,
+  year            SMALLINT UNSIGNED NOT NULL,
+  -- Pas d'unicité : deux personnes peuvent déclarer la même plaque. Celle de
+  -- vehicles décide au moment de l'accord.
+  plate           VARCHAR(20)       NOT NULL,
+  energy_type     ENUM('electric', 'hybrid', 'gasoline', 'diesel') NOT NULL,
+  seats           TINYINT UNSIGNED  NOT NULL,
+  status          ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  created_at      TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- L'employé qui a décidé, quand, et pourquoi si c'est un refus.
+  decided_by      INT UNSIGNED      NULL,
+  decided_at      DATETIME          NULL,
+  decision_reason VARCHAR(500)      NULL,
+  -- Remplie par la base : 1 pendant l'attente, NULL après. Un index UNIQUE
+  -- accepte plusieurs NULL : une seule demande en attente par compte, mais
+  -- autant de demandes traitées que nécessaire.
+  is_pending      TINYINT UNSIGNED GENERATED ALWAYS AS
+                    (CASE WHEN status = 'pending' THEN 1 END) STORED,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_driver_applications_pending (user_id, is_pending),
+  -- L'espace employé lit les demandes en attente, la plus ancienne d'abord.
+  KEY idx_driver_applications_status (status, created_at),
+  -- CASCADE, comme les véhicules : une demande n'a pas de sens sans son compte,
+  -- et ses données personnelles partent avec lui.
+  CONSTRAINT fk_driver_applications_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE,
+  -- Pas de ON DELETE écrit : la colonne a un CHECK, et la base refuse les deux
+  -- ensemble (erreur 3823). La suppression est quand même refusée.
+  CONSTRAINT fk_driver_applications_decided_by FOREIGN KEY (decided_by)
+    REFERENCES users (id),
+  CONSTRAINT chk_driver_applications_seats CHECK (seats BETWEEN 1 AND 8),
+  CONSTRAINT chk_driver_applications_license CHECK (
+    (status = 'pending') = (license_number IS NOT NULL)
+  ),
+  CONSTRAINT chk_driver_applications_decision CHECK (
+    (status = 'pending') = (decided_by IS NULL) AND (status = 'pending') = (decided_at IS NULL)
+  ),
+  CONSTRAINT chk_driver_applications_reason CHECK (
+    (status = 'rejected') = (decision_reason IS NOT NULL)
+  )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── Covoiturages (les trajets publiés) ─────────────────────────────────────

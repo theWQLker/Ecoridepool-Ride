@@ -85,6 +85,19 @@ INSERT INTO vehicles (id, driver_id, make, model, year, plate, energy_type, seat
   (3, 5, 'Toyota',  'Yaris',  2022, 'GO-503-YU', 'hybrid',   4),
   (4, 6, 'Dacia',   'Spring', 2023, 'HU-604-SO', 'electric', 3);
 
+-- ── Demandes pour conduire ─────────────────────────────────────────────────
+-- Théo (12) attend une réponse. Chloé (13) a été refusée par Paul (15) : son
+-- numéro de permis est effacé, elle peut demander de nouveau.
+INSERT INTO driver_applications
+  (user_id, license_number, make, model, year, plate, energy_type, seats,
+   status, created_at, decided_by, decided_at, decision_reason)
+VALUES
+  (12, 'FIC12TL0001', 'Renault', 'Megane E-Tech', 2023, 'IU-705-OI', 'electric', 4,
+   'pending', @jour - INTERVAL 1 DAY, NULL, NULL, NULL),
+  (13, NULL, 'Citroën', 'C3', 2019, 'OI-806-UO', 'gasoline', 8,
+   'rejected', @jour - INTERVAL 4 DAY, 15, TIMESTAMP(@jour - INTERVAL 3 DAY, '09:30:00'),
+   'Le nombre de places ne correspond pas à ce modèle. Vérifiez la carte grise, puis envoyez une nouvelle demande.');
+
 -- ── Covoiturages ───────────────────────────────────────────────────────────
 -- Prix conseillé : distance / 20, arrondi au-dessus, minimum 5. Le conducteur
 -- peut demander moins (trajet 4 : 10 au lieu de 12), jamais plus.

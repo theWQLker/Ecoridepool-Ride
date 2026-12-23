@@ -113,6 +113,9 @@ SELECT 'note du conducteur différente de la moyenne des avis approuvés', COUNT
          GROUP BY u.id, u.driver_rating
         HAVING COALESCE(u.driver_rating, 0) <> COALESCE(ROUND(AVG(a.rating), 2), 0)) t
 UNION ALL
+SELECT 'demande pour conduire décidée par le demandeur lui-même', COUNT(*)
+  FROM driver_applications WHERE decided_by = user_id
+UNION ALL
 SELECT 'heure d''arrivée absente, ou écrite avant l''arrivée', COUNT(*)
   FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
  WHERE r.status <> 'canceled'
@@ -137,7 +140,10 @@ SELECT 'lien vers une ligne absente' AS controle,
      + (SELECT COUNT(*) FROM credit_movements m LEFT JOIN users u ON u.id = m.user_id
                                                 LEFT JOIN ride_requests r ON r.id = m.ride_request_id
          WHERE (m.user_id IS NOT NULL AND u.id IS NULL)
-            OR (m.ride_request_id IS NOT NULL AND r.id IS NULL)) AS anomalies
+            OR (m.ride_request_id IS NOT NULL AND r.id IS NULL))
+     + (SELECT COUNT(*) FROM driver_applications a LEFT JOIN users u ON u.id = a.user_id
+                                                   LEFT JOIN users e ON e.id = a.decided_by
+         WHERE u.id IS NULL OR (a.decided_by IS NOT NULL AND e.id IS NULL)) AS anomalies
 UNION ALL
 SELECT 'places ou prix d''un trajet hors limites', COUNT(*)
   FROM carpools
@@ -149,6 +155,18 @@ SELECT 'places ou prix d''une réservation hors limites', COUNT(*)
 UNION ALL
 SELECT 'véhicule avec un nombre de places hors limites', COUNT(*)
   FROM vehicles WHERE seats NOT BETWEEN 1 AND 8
+UNION ALL
+SELECT 'plusieurs demandes en attente pour un même compte', COUNT(*)
+  FROM (SELECT user_id FROM driver_applications WHERE status = 'pending'
+         GROUP BY user_id HAVING COUNT(*) > 1) t
+UNION ALL
+SELECT 'demande avec un permis, une décision ou un motif incohérent', COUNT(*)
+  FROM driver_applications
+ WHERE (status = 'pending') <> (license_number IS NOT NULL)
+    OR (status = 'pending') <> (decided_by IS NULL)
+    OR (status = 'pending') <> (decided_at IS NULL)
+    OR (status = 'rejected') <> (decision_reason IS NOT NULL)
+    OR seats NOT BETWEEN 1 AND 8
 UNION ALL
 SELECT 'note hors de 1 à 5', (SELECT COUNT(*) FROM ride_reviews WHERE rating NOT BETWEEN 1 AND 5)
                            + (SELECT COUNT(*) FROM users WHERE driver_rating NOT BETWEEN 1 AND 5)
