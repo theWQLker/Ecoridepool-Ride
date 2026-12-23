@@ -15,8 +15,8 @@ pouvait pas devenir conducteur : il fallait deux comptes, donc deux soldes.
 | `employee`, `admin` | ne voyagent pas |
 
 - Un conducteur ne réserve jamais son propre trajet.
-- Un passager demande à conduire depuis son profil, avec son permis et un premier
-  véhicule. Il devient conducteur quand un employé accepte. Ses crédits, ses
+- Un passager demande à devenir conducteur depuis son profil, avec un premier
+  véhicule et un engagement à cocher. Il devient conducteur quand un employé accepte. Ses crédits, ses
   réservations et son historique ne changent pas. Il ne reçoit pas de nouveaux
   crédits.
 - Un conducteur réserve sans demander d'accord.
@@ -74,8 +74,8 @@ Les résultats sont les mêmes sur les deux bases.
 | Un conducteur réserve son propre trajet | 403, aucun débit | identique | aucun |
 | Un employé ou un administrateur réserve | 403 | identique | aucun |
 | Un conducteur annule, valide, note et signale comme passager | crédits justes | identique | aucun |
-| Un passager devient conducteur | rôle, permis et véhicule écrits, solde inchangé | identique | aucun |
-| 19 formulaires faux (permis, plaque prise, année…) | refus, rien n'est écrit | identique | aucun |
+| Un passager devient conducteur | rôle et véhicule écrits, solde inchangé | identique | aucun |
+| Formulaires faux (plaque prise, année…) | refus, rien n'est écrit | identique | aucun |
 | Champs ajoutés : `role=admin`, `credits`, `id`, `user_id`, `suspended` | ignorés | identique | aucun |
 | Demande d'un conducteur, d'un employé ou d'un administrateur | refus, rien n'est écrit | identique | aucun |
 | Sans jeton, ou avec un faux | 400 | identique | aucun |
@@ -102,7 +102,8 @@ elle est dans « Mes trajets », onglet « Je suis passager ».
 
 ## 7. Limites
 
-- Le numéro de permis a une forme vérifiée, mais personne ne contrôle qu'il existe.
+- Personne ne contrôle le permis ni l'assurance d'un conducteur : il s'y engage en
+  cochant une case.
 - Rien n'empêche de réserver un trajet à la même heure que celui qu'on conduit.
 - Pas de retour de conducteur à passager depuis le profil.
 - Ces essais n'ont pas été faits sur la base en ligne, et ne sont pas encore

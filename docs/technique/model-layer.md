@@ -18,7 +18,7 @@ Un contrôleur lit la requête, appelle un service, répond. Les règles sont da
 | `CreditRules` | Les nombres et les calculs : prix, commission, bonus. Aucun accès à la base. |
 | `CarpoolService` | Publier, modifier, réserver, annuler, démarrer, arriver, valider, signaler, décider. |
 | `AccountService` | Inscription, changement de rôle par l'administrateur, kilomètres offerts, recharge simulée. |
-| `DriverApplicationService` | Demande d'un passager pour conduire, accord ou refus d'un employé. |
+| `DriverApplicationService` | Demande d'un passager pour devenir conducteur, accord ou refus d'un employé. |
 | `VehicleService` | Ajouter ou supprimer un véhicule. |
 | `ReviewService` | Avis et note du conducteur. |
 | `TripMailer` | Mails aux passagers, après la transaction. |

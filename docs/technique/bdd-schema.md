@@ -6,7 +6,7 @@ test), `database/checks.sql` (contrôles), `database/backup.sh` et
 
 ## 1. Ce que ça fait
 
-Sept tables décrivent les comptes, les demandes pour conduire, les véhicules, les
+Sept tables décrivent les comptes, les demandes conducteur, les véhicules, les
 trajets, les réservations, les avis et les mouvements de crédits. Un clone neuf crée la base et la remplit
 au premier `docker compose up`.
 
@@ -35,13 +35,13 @@ Les rectangles sont les objets, les formes arrondies les liens. `0,n` se lit
 
 ```mermaid
 flowchart LR
-  C["COMPTE<br/>nom, email, mot de passe, rôle,<br/>téléphone, permis, suspendu, note, solde"]
+  C["COMPTE<br/>nom, email, mot de passe, rôle,<br/>téléphone, date de l'engagement conducteur,<br/>suspendu, note, solde"]
   V["VÉHICULE<br/>marque, modèle, année,<br/>plaque, énergie, places"]
   T["TRAJET<br/>départ, arrivée, date, distance,<br/>durée, prix, places, statut"]
   R["RÉSERVATION<br/>places, prix figé, commission, statut,<br/>heure d'arrivée, signalement, date de décision"]
   A["AVIS<br/>note, commentaire, statut"]
   M["MOUVEMENT<br/>type, montant, date"]
-  D["DEMANDE POUR CONDUIRE<br/>permis, véhicule déclaré, statut,<br/>date, motif du refus, date de décision"]
+  D["DEMANDE CONDUCTEUR<br/>véhicule déclaré, statut,<br/>date, motif du refus, date de décision"]
 
   C ---|0,n| L1(["possède"]) ---|1,1| V
   C ---|0,n| L2(["conduit"]) ---|1,1| T
@@ -87,17 +87,17 @@ Le MCD parle avec les mots du métier, les tables gardent les noms du code :
 | RÉSERVATION | `ride_requests` |
 | AVIS | `ride_reviews` |
 | MOUVEMENT | `credit_movements` |
-| DEMANDE POUR CONDUIRE | `driver_applications` |
+| DEMANDE CONDUCTEUR | `driver_applications` |
 
 Clé primaire en **gras**, clé étrangère précédée de `#`.
 
-- users (**id**, name, email *unique*, password, role, phone_number, license_number, suspended, driver_rating, credits, created_at)
+- users (**id**, name, email *unique*, password, role, phone_number, license_number *plus utilisé*, driver_commitment_at *facultatif*, suspended, driver_rating, credits, created_at)
 - vehicles (**id**, #driver_id → users, make, model, year, plate *unique*, energy_type, seats, created_at)
 - carpools (**id**, #driver_id → users, #vehicle_id → vehicles, pickup_location, dropoff_location, departure_time, distance_km, duration_min, price_per_seat, total_seats, occupied_seats, status, created_at, updated_at)
 - ride_requests (**id**, #passenger_id → users, #driver_id → users, #carpool_id → carpools, pickup_location, dropoff_location, passenger_count, price_per_seat, commission, status, created_at, completed_at, report_comment, #decided_by → users *facultatif*, decided_at), *unique (passenger_id, carpool_id)*
 - ride_reviews (**id**, #ride_request_id → ride_requests *unique*, #reviewer_id → users, #target_id → users, rating, comment, status, created_at)
 - credit_movements (**id**, #user_id → users *facultatif*, #ride_request_id → ride_requests *facultatif*, type, amount, created_at, one_time_type *calculé*), *unique (user_id, one_time_type)*
-- driver_applications (**id**, #user_id → users, license_number *seulement en attente*, make, model, year, plate, energy_type, seats, status, created_at, #decided_by → users *facultatif*, decided_at, decision_reason, is_pending *calculé*), *unique (user_id, is_pending)*
+- driver_applications (**id**, #user_id → users, make, model, year, plate, energy_type, seats, status, created_at, #decided_by → users *facultatif*, decided_at, decision_reason, is_pending *calculé*), *unique (user_id, is_pending)*
 
 Règle de passage : un lien `1,1` devient une clé étrangère obligatoire du côté
 du 1, un lien `0,1` une clé étrangère qui accepte NULL. « Une réservation, un
@@ -146,7 +146,8 @@ erDiagram
     VARCHAR_255 password "hash bcrypt"
     ENUM role "user, driver, employee, admin"
     VARCHAR_20 phone_number "NULL"
-    VARCHAR_255 license_number "NULL"
+    VARCHAR_255 license_number "NULL, plus utilisé"
+    DATETIME driver_commitment_at "NULL"
     TINYINT_1 suspended "0"
     DECIMAL_3_2 driver_rating "NULL ou 1 à 5"
     INT_UNSIGNED credits "20"
@@ -218,7 +219,6 @@ erDiagram
   driver_applications {
     INT_UNSIGNED id PK
     INT_UNSIGNED user_id FK "CASCADE"
-    VARCHAR_20 license_number "NULL sauf en attente"
     VARCHAR_255 make
     VARCHAR_255 model
     SMALLINT_UNSIGNED year
@@ -243,7 +243,9 @@ erDiagram
 | **Prix figé dans la réservation** | Le conducteur peut changer son prix. Le remboursement doit rendre ce qui a été payé. |
 | **Une seule réservation par passager et par trajet** | Deux demandes envoyées en même temps ne doivent pas faire payer deux fois. Après une annulation, réserver de nouveau remet la même ligne en service. |
 | **Listes fermées pour les statuts et l'énergie** | `canceled` et `cancelled` cohabitaient, et le filtre « essence » ne trouvait pas toutes les voitures. |
-| **Une demande pour conduire a sa propre table** | Un compte peut avoir plusieurs demandes, avec une réponse chacune. Des colonnes dans `users` n'en garderaient qu'une, et un véhicule non accepté n'a rien à faire dans `vehicles`. |
+| **Une demande conducteur a sa propre table** | Un compte peut avoir plusieurs demandes, avec une réponse chacune. Des colonnes dans `users` n'en garderaient qu'une, et un véhicule non accepté n'a rien à faire dans `vehicles`. |
+| **La date de l'engagement est dans `users`** | L'inscription directe n'a pas de demande : `users` est le seul endroit commun aux deux chemins. NULL veut dire passager, ou conducteur inscrit avant la case. |
+| **`users.license_number` reste, sans être utilisé** | L'application ne demande plus de numéro de permis. La colonne permet encore de revenir à l'ancien code. Sa suppression est prévue plus tard. |
 | **Plateforme sans compte (`user_id` NULL)** | Elle n'a ni email ni mot de passe. Un faux compte apparaîtrait dans la liste de l'admin. |
 
 Les autres choix sont expliqués en commentaire dans `schema.sql`.
@@ -275,6 +277,6 @@ TiDB, la base en ligne, ignore les règles `CHECK` par défaut. La procédure de
 - Le signalement et la décision d'un employé : voir
   [validation-passager.md](validation-passager.md), avec la migration d'une base
   déjà remplie.
-- La demande pour conduire : voir
+- La demande conducteur : voir
   [validation-conducteur.md](validation-conducteur.md).
 - L'anonymisation d'un compte (RGPD) n'est pas codée.

@@ -21,7 +21,7 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 ## Features
 
 - **Authentication** — registration, login, session management
-- **One account to drive and ride** — a driver also books seats on other drivers' trips; a passenger applies to drive from the profile page with a licence number and a first vehicle, and an employee approves or rejects with a reason; signing up directly as a driver is immediate and asks for the same details
+- **One account to drive and ride** — a driver also books seats on other drivers' trips; a passenger applies from the profile page with a first vehicle and a required box certifying a valid driving licence and an insured car, and an employee approves or rejects with a reason; signing up directly as a driver is immediate and asks for the same details
 - **Trip management** — drivers create trips, edit them while nobody has booked, start them, confirm arrival or cancel
 - **Booking system** — passengers and drivers search, filter, and join trips; booking runs in one locked transaction
 - **Cancellation** — a passenger or the driver cancels before the trip starts, every passenger gets a full refund
