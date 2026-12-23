@@ -32,6 +32,7 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 - **Role-based dashboards** — separate views for Admin, Driver, and Passenger
 - **Search** — filter by departure, destination, free seats, energy type, and eco-friendly cars (electric or hybrid)
 - **Preference management** — MongoDB-backed user preferences
+- **Input rules** — checked on the server, one class for every new account; a failed login never says whether the account exists
 - **Reviews and moderation** — passengers review drivers, employees approve or reject reviews (MySQL)
 
 ---
@@ -50,6 +51,9 @@ Ecoridepool-Ride/
 │   ├── index.php       # Slim entry point
 │   └── js/             # Frontend scripts
 ├── database/           # schema.sql, seed.sql (test data), checks.sql (consistency), backup.sh, restore.sh, migrations for an existing database
+├── tests/              # PHPUnit: rules without a database, user journeys with MySQL
+├── .github/workflows/  # The same tests on every pull request
+├── compose.test.yaml   # Tests and their throwaway database
 ├── compose.yaml        # Local environment: app, MySQL, MongoDB, Mailpit
 ├── Dockerfile          # Image used both locally and on Render
 └── .env.example        # Local values to copy into .env
@@ -80,9 +84,23 @@ The seeded local database already contains the demo accounts listed below. `user
 
 ---
 
+## Tests
+
+Requires Docker only, no PHP and no `.env`.
+
+```bash
+docker compose -f compose.test.yaml run --rm --build tests
+```
+
+56 PHPUnit tests: input and credit rules, then login, sign-up, trips, bookings and roles on a real MySQL 8.0 database. That database is separate from the local one and lives in memory; the tests refuse to start on any other. GitHub runs them on every pull request to `dev` and `main`, with a dependency audit and a build of the production image. To stop the test database afterwards: `docker compose -f compose.test.yaml down`.
+
+What they cover, and what they don't (in French): [docs/technique/securite-comptes.md](docs/technique/securite-comptes.md).
+
+---
+
 ## Demo Accounts
 
-The test dataset ships with known accounts, one set per role, so every user journey can be tried. All data is fictional.
+The test dataset ships with known accounts, one set per role, so every user journey can be tried. All data is fictional. These short passwords predate the current rule: a new account needs 12 characters with a lowercase letter, an uppercase letter, a digit and a symbol.
 
 | Role | Login (email) | Password |
 |---|---|---|
@@ -136,5 +154,5 @@ A database created before passenger validation is updated with `database/migrati
 
 ## Roadmap
 
-- PHPUnit test coverage
+- Login attempt limit
 - Stripe payment integration
