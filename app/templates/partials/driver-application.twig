@@ -1,8 +1,6 @@
-{# Une demande pour conduire : à traiter (open), ou déjà traitée. Affiche des
-   données personnelles, et le numéro de permis tant qu'elle attend : à n'inclure
-   que dans l'espace employé.
-   EN: one driver application. Personal data and licence number, so employee
-   pages only. #}
+{# Une demande conducteur : à traiter (open), ou déjà traitée. Affiche des
+   données personnelles : à n'inclure que dans l'espace employé.
+   EN: one driver application. Personal data, so employee pages only. #}
 <article class="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-3 text-sm text-gray-700">
 	<div class="flex flex-wrap justify-between gap-2">
 		<strong class="break-words">{{ application.name }}</strong>
@@ -11,14 +9,14 @@
 	{% if open %}
 		<div class="grid sm:grid-cols-2 gap-3">
 			<p class="break-words">
-				<strong>Numéro de permis déclaré :</strong><br>{{ application.license_number }}</p>
-			<p class="break-words">
 				<strong>Contact :</strong><br><a href="mailto:{{ application.email }}" class="text-blue-600 hover:underline">{{ application.email }}</a></p>
 			{% set energies = {'electric': 'électrique', 'hybrid': 'hybride', 'gasoline': 'essence', 'diesel': 'diesel'} %}
 			<p class="break-words">
 				<strong>Véhicule déclaré :</strong><br>{{ application.make }} {{ application.model }} ({{ application.year }}), {{ energies[application.energy_type] }}, {{ application.seats }} place{{ application.seats > 1 ? 's' }}</p>
 			<p class="break-words">
 				<strong>Plaque :</strong><br>{{ application.plate }}</p>
+			<p>
+				<strong>Engagement :</strong><br>permis valide et voiture assurée, certifié le {{ application.created_at|date("d/m/Y", "Europe/Paris") }}</p>
 		</div>
 		{# Le serveur refuserait l'accord : l'employé le sait avant de cliquer. #}
 		{% if application.suspended %}

@@ -40,7 +40,6 @@ class AdminController
         // Fetch all users
         $stmt = $this->db->query("
         SELECT id, name, email, role, phone_number, 
-               COALESCE(license_number, '') AS license_number,
                COALESCE(suspended, 0) AS suspended
         FROM users
     ");
@@ -75,9 +74,8 @@ class AdminController
     }
 
     /**
-     * Changer un rôle, ou corriger le numéro de permis d'un conducteur. Les
-     * règles sont dans AccountService::changeRole.
-     * EN: changes a role or corrects a driver's licence number.
+     * Changer un rôle. Les règles sont dans AccountService::changeRole.
+     * EN: changes a role.
      */
     public function updateUser(Request $request, Response $response, array $args): Response
     {
@@ -88,8 +86,7 @@ class AdminController
         try {
             (new AccountService($this->db))->changeRole(
                 (int) $args['id'],
-                $data['role'] ?? null,
-                $data['license_number'] ?? null
+                $data['role'] ?? null
             );
         } catch (Refusal $refusal) {
             return $this->jsonResponse($response, ['error' => $refusal->getMessage()], $refusal->getCode());
@@ -240,7 +237,7 @@ class AdminController
             ]);
             $_SESSION['flash_admin'] = 'Compte employé créé pour ' . $email . '.';
         } catch (Refusal) {
-            // Sans permis ni véhicule, le seul refus possible est l'email.
+            // Sans véhicule, le seul refus possible est l'email.
             $_SESSION['flash_admin'] = 'Compte employé non créé : cet email est déjà utilisé.';
         } catch (PDOException $e) {
             // Le détail SQL reste dans le journal, jamais à l'écran.

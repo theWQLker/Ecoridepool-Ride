@@ -4,24 +4,26 @@
 -- a pas besoin : schema.sql contient déjà cette table.
 --
 -- Avant : sauvegarder (backup.sh). Procédure et ordre : docs/deploiement.md,
--- section 11. Le script ajoute une table vide. Il ne lit ni ne modifie aucun
--- compte, aucun trajet et aucun crédit : les conducteurs restent conducteurs.
--- L'ancien code continue de fonctionner, il ne connaît pas cette table.
+-- section 11. Le script ajoute une table vide et une colonne vide. Il ne supprime
+-- rien et ne change aucun rôle, aucun trajet et aucun crédit : les conducteurs
+-- restent conducteurs. L'ancien code continue de fonctionner, il ne connaît ni la
+-- table ni la colonne.
 --
--- Relancer ce fichier est sans danger : IF NOT EXISTS ne touche pas une table
--- déjà créée. Une seule instruction, donc rien ne peut rester à moitié fait.
+-- users.license_number reste en place, avec ses valeurs : l'ancien code l'écrit
+-- encore. Le nouveau ne la lit plus. Elle sera supprimée plus tard.
 --
--- EN: migration for an existing database. Adds one empty table and touches
--- nothing else. Safe to run again.
+-- Relancer ce fichier est sans danger : chaque étape regarde d'abord si elle est
+-- déjà faite. S'il s'arrête entre les deux, le relancer fait celle qui manque.
+--
+-- EN: migration for an existing database. Adds one empty table and one empty
+-- column, deletes nothing. Safe to run again.
 
 SET NAMES utf8mb4;
 
+-- ── 1. Les demandes conducteur ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS driver_applications (
   id              INT UNSIGNED      NOT NULL AUTO_INCREMENT,
   user_id         INT UNSIGNED      NOT NULL,
-  -- Le numéro ne reste ici que pendant l'attente. Accepté, il passe dans users ;
-  -- refusé, il est effacé. Il n'est donc jamais à deux endroits.
-  license_number  VARCHAR(20)       NULL,
   make            VARCHAR(255)      NOT NULL,
   model           VARCHAR(255)      NOT NULL,
   year            SMALLINT UNSIGNED NOT NULL,
@@ -31,6 +33,8 @@ CREATE TABLE IF NOT EXISTS driver_applications (
   energy_type     ENUM('electric', 'hybrid', 'gasoline', 'diesel') NOT NULL,
   seats           TINYINT UNSIGNED  NOT NULL,
   status          ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  -- Aussi la date de l'engagement (permis valide, voiture assurée) : une demande
+  -- sans la case cochée n'est pas enregistrée. L'accord la copie dans users.
   created_at      TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- L'employé qui a décidé, quand, et pourquoi si c'est un refus.
   decided_by      INT UNSIGNED      NULL,
@@ -54,9 +58,6 @@ CREATE TABLE IF NOT EXISTS driver_applications (
   CONSTRAINT fk_driver_applications_decided_by FOREIGN KEY (decided_by)
     REFERENCES users (id),
   CONSTRAINT chk_driver_applications_seats CHECK (seats BETWEEN 1 AND 8),
-  CONSTRAINT chk_driver_applications_license CHECK (
-    (status = 'pending') = (license_number IS NOT NULL)
-  ),
   CONSTRAINT chk_driver_applications_decision CHECK (
     (status = 'pending') = (decided_by IS NULL) AND (status = 'pending') = (decided_at IS NULL)
   ),
@@ -65,12 +66,29 @@ CREATE TABLE IF NOT EXISTS driver_applications (
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ── Résultat ───────────────────────────────────────────────────────────────
--- Attendu : 4 règles CHECK. 0 voudrait dire que TiDB les ignore
+-- ── 2. La date de l'engagement ─────────────────────────────────────────────
+-- Vide pour tous les comptes déjà ouverts : personne n'avait encore coché la
+-- case, et on n'invente pas de date. Aucune règle n'utilise cette colonne, une
+-- seule instruction suffit donc, sur MySQL comme sur TiDB.
+SET @fait = (SELECT COUNT(*) FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'users'
+                AND column_name = 'driver_commitment_at');
+SET @sql = IF(@fait > 0, 'DO 0',
+  'ALTER TABLE users ADD COLUMN driver_commitment_at DATETIME NULL AFTER license_number');
+PREPARE etape FROM @sql;
+EXECUTE etape;
+DEALLOCATE PREPARE etape;
+
+-- ── 3. Résultat ────────────────────────────────────────────────────────────
+-- Attendu : 3 règles CHECK. 0 voudrait dire que TiDB les ignore
 -- (tidb_enable_check_constraint à OFF) : l'activer avant la création de la table.
-SELECT 'règles CHECK de la table driver_applications (attendu : 4)' AS resultat, COUNT(*) AS lignes
+SELECT 'règles CHECK de la table driver_applications (attendu : 3)' AS resultat, COUNT(*) AS lignes
   FROM information_schema.check_constraints
  WHERE constraint_schema = DATABASE() AND constraint_name LIKE 'chk\_driver\_applications\_%'
+UNION ALL
+SELECT 'colonne driver_commitment_at (attendu : 1)', COUNT(*)
+  FROM information_schema.columns
+ WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'driver_commitment_at'
 UNION ALL
 SELECT 'demandes en attente', COUNT(*) FROM driver_applications WHERE status = 'pending'
 UNION ALL

@@ -54,6 +54,16 @@ class ProfileController
                 ->withStatus(302);
         }
 
+        return $this->renderProfile($response);
+    }
+
+    /**
+     * Construit la page profil du compte connecté. $error : une demande refusée,
+     * affichée en rouge.
+     * EN: renders the profile page, with an optional refusal message.
+     */
+    private function renderProfile(Response $response, ?string $error = null): Response
+    {
         $userId = $_SESSION['user']['id'];
 
         /* 1) Infos utilisateur (MySQL) -------------------------------- */
@@ -85,7 +95,7 @@ class ProfileController
             $vehicles = (new Vehicle($this->db))->findAllByDriver((int) $userId);
         }
 
-        /* Si passager : sa demande pour conduire, s'il en a envoyé une. */
+        /* Si passager : sa demande pour devenir conducteur, s'il en a envoyé une. */
         $application = $user['role'] === 'user'
             ? (new DriverApplication($this->db))->latestFor((int) $userId)
             : null;
@@ -106,6 +116,7 @@ class ProfileController
         /* 7) Rendu de la vue profil ----------------------------------- */
         return $this->view->render($response, 'profile.twig', [
             'flash'             => $flash,
+            'error'             => $error,
             'user'              => $user,
             'preferences'       => $preferences,
             'prefs_unavailable' => $prefsUnavailable,
@@ -188,19 +199,27 @@ class ProfileController
     }
 
     /**
-     * Un passager demande à conduire, avec son permis et son premier véhicule.
-     * Rien ne change dans sa session : il reste passager jusqu'à l'accord.
-     * EN: a passenger applies to drive, and stays a passenger until approval.
+     * Un passager demande à devenir conducteur : il prend l'engagement et déclare
+     * son premier véhicule. Rien ne change dans sa session : il reste passager
+     * jusqu'à l'accord. Un refus réaffiche la page avec la raison et son code.
+     * EN: a passenger applies to drive, and stays a passenger until approval. A
+     * refusal renders the page again with the reason and its status code.
      */
     public function applyToDrive(Request $request, Response $response): Response
     {
         $form = (array) $request->getParsedBody();
 
-        return $this->accountAction($response, function (AccountService $accounts, int $userId) use ($form): string {
-            (new DriverApplicationService($this->db))->apply($userId, $form);
+        try {
+            // Le compte vient de la session, jamais du formulaire.
+            (new DriverApplicationService($this->db))->apply((int) $_SESSION['user']['id'], $form);
+        } catch (Refusal $refusal) {
+            return $this->renderProfile($response, $refusal->getMessage())
+                ->withStatus($refusal->getCode());
+        }
 
-            return 'Demande envoyée. Un employé va la vérifier. En attendant, vous restez passager et vous pouvez réserver.';
-        });
+        $_SESSION['flash'] = 'Demande envoyée. Un employé va la vérifier. En attendant, vous restez passager et vous pouvez réserver.';
+
+        return $response->withHeader('Location', '/profile')->withStatus(302);
     }
 
     /**

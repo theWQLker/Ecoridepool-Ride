@@ -1,0 +1,7 @@
+{# Engagement obligatoire pour conduire, à l'inscription et dans la demande. Le texte
+   et la règle sont dans AccountService, qui décide.
+   EN: required driver's commitment; the server enforces it. #}
+<label class="flex items-start gap-2 mt-4">
+	<input id="driver_commitment" name="driver_commitment" type="checkbox" value="1" required class="mt-1 w-4 h-4 shrink-0">
+	<span>{{ constant('App\\Services\\AccountService::DRIVER_COMMITMENT') }}</span>
+</label>

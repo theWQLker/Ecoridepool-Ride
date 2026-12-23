@@ -37,7 +37,13 @@ CREATE TABLE users (
   password       VARCHAR(255) NOT NULL,
   role           ENUM('user', 'driver', 'employee', 'admin') NOT NULL,
   phone_number   VARCHAR(20)  NULL,
+  -- N'est plus lue ni écrite : l'application ne demande plus de numéro de permis.
+  -- Gardée pour que l'ancien code marche encore si on revient en arrière. À
+  -- supprimer dans une migration suivante (docs/deploiement.md, section 11).
   license_number VARCHAR(255) NULL,
+  -- Quand le conducteur a certifié avoir un permis valide et une voiture assurée.
+  -- NULL : passager, ou conducteur inscrit avant que la case existe.
+  driver_commitment_at DATETIME NULL,
   suspended      TINYINT(1)   NOT NULL DEFAULT 0,
   driver_rating  DECIMAL(3,2) NULL,
   -- Solde lu à chaque réservation. Il doit toujours être égal à la somme des
@@ -78,17 +84,14 @@ CREATE TABLE vehicles (
   CONSTRAINT chk_vehicles_seats CHECK (seats BETWEEN 1 AND 8)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ── Demandes pour conduire ─────────────────────────────────────────────────
--- Un compte passager demande à conduire, un employé accepte ou refuse. Une table
+-- ── Demandes conducteur ────────────────────────────────────────────────────
+-- Un compte passager veut devenir conducteur, un employé accepte ou refuse. Une table
 -- à part, pas des colonnes dans users : après un refus, la personne peut demander
 -- de nouveau, et chaque décision reste visible. Le véhicule attend ici et n'entre
 -- dans vehicles qu'à l'accord : une demande ne bloque la plaque de personne.
 CREATE TABLE driver_applications (
   id              INT UNSIGNED      NOT NULL AUTO_INCREMENT,
   user_id         INT UNSIGNED      NOT NULL,
-  -- Le numéro ne reste ici que pendant l'attente. Accepté, il passe dans users ;
-  -- refusé, il est effacé. Il n'est donc jamais à deux endroits.
-  license_number  VARCHAR(20)       NULL,
   make            VARCHAR(255)      NOT NULL,
   model           VARCHAR(255)      NOT NULL,
   year            SMALLINT UNSIGNED NOT NULL,
@@ -98,6 +101,8 @@ CREATE TABLE driver_applications (
   energy_type     ENUM('electric', 'hybrid', 'gasoline', 'diesel') NOT NULL,
   seats           TINYINT UNSIGNED  NOT NULL,
   status          ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  -- Aussi la date de l'engagement (permis valide, voiture assurée) : une demande
+  -- sans la case cochée n'est pas enregistrée. L'accord la copie dans users.
   created_at      TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- L'employé qui a décidé, quand, et pourquoi si c'est un refus.
   decided_by      INT UNSIGNED      NULL,
@@ -121,9 +126,6 @@ CREATE TABLE driver_applications (
   CONSTRAINT fk_driver_applications_decided_by FOREIGN KEY (decided_by)
     REFERENCES users (id),
   CONSTRAINT chk_driver_applications_seats CHECK (seats BETWEEN 1 AND 8),
-  CONSTRAINT chk_driver_applications_license CHECK (
-    (status = 'pending') = (license_number IS NOT NULL)
-  ),
   CONSTRAINT chk_driver_applications_decision CHECK (
     (status = 'pending') = (decided_by IS NULL) AND (status = 'pending') = (decided_at IS NULL)
   ),

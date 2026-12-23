@@ -31,6 +31,13 @@ class AccountService
      */
     private const ROLES_GIVEN_BY_ADMIN = ['user', 'employee', 'admin'];
 
+    /**
+     * L'engagement demandé à toute personne qui veut conduire, mot pour mot dans
+     * les deux formulaires.
+     * EN: "I certify that I hold a valid driving licence and an insured car."
+     */
+    public const DRIVER_COMMITMENT = 'Je certifie avoir un permis de conduire valide et une voiture assurée.';
+
     private User $users;
     private Vehicle $vehicles;
     private CreditMovement $movements;
@@ -43,26 +50,27 @@ class AccountService
     }
 
     /**
-     * Ouvre un compte : la ligne du compte, son permis et son véhicule s'il
-     * conduit, et ses crédits d'inscription. Tous les chemins de création passent par ici
+     * Ouvre un compte : la ligne du compte, son engagement et son véhicule
+     * s'il conduit, et ses crédits d'inscription. Tous les chemins de création passent par ici
      * (/register, /register-driver, employé créé par l'admin).
      *
      * Une seule transaction : avant, un véhicule refusé (plaque déjà prise)
      * laissait un conducteur sans voiture, dont l'email était bloqué.
      *
-     * EN: opens an account in one transaction: user row, licence, vehicle,
+     * EN: opens an account in one transaction: user row, commitment date, vehicle,
      * sign-up credits. Every account creation goes through here.
      *
      * @param array      $user    name, email, password (déjà haché), role,
-     *                            phone_number, license_number pour un conducteur
+     *                            phone_number, driver_commitment pour un conducteur
      * @param array|null $vehicle make, model, year, plate, seats, energy_type
-     * @throws Refusal permis ou véhicule incorrect, email ou plaque déjà pris
+     * @throws Refusal engagement absent, véhicule incorrect, email ou plaque déjà pris
      */
     public function register(array $user, ?array $vehicle = null): int
     {
-        $user['license_number'] = $user['role'] === 'driver'
-            ? self::checkLicense($user['license_number'] ?? null)
-            : null;
+        $user['committed'] = $user['role'] === 'driver';
+        if ($user['committed']) {
+            self::requireCommitment($user['driver_commitment'] ?? null);
+        }
         if ($vehicle !== null) {
             $vehicle = VehicleService::check($vehicle);
         }
@@ -92,46 +100,48 @@ class AccountService
     }
 
     /**
-     * Contrôle un numéro de permis et le met en majuscules.
+     * La case d'engagement est obligatoire pour conduire. Le navigateur envoie
+     * exactement « 1 » quand elle est cochée, et rien sinon : toute autre valeur
+     * est refusée, un tableau aussi.
      *
-     * Le format change selon l'année et le pays : on vérifie une forme
-     * plausible, pas que le permis existe.
-     * EN: checks the licence number looks plausible, not that it exists.
+     * Un numéro de permis ne prouverait rien de plus, et serait une donnée
+     * personnelle à protéger pour rien.
+     *
+     * EN: the driver's commitment box is required. Anything but "1" is refused.
      *
      * @throws Refusal
      */
-    public static function checkLicense(mixed $value): string
+    public static function requireCommitment(mixed $value): void
     {
-        $license = is_string($value) ? strtoupper(trim($value)) : '';
-        if (!preg_match('/^[A-Z0-9]{5,20}$/D', $license)) {
-            throw new Refusal('Permis refusé : le numéro a de 5 à 20 lettres ou chiffres, sans espace.', 400);
+        if ($value !== '1') {
+            throw new Refusal('Demande refusée : cochez la case « ' . self::DRIVER_COMMITMENT . ' »', 400);
         }
-
-        return $license;
     }
 
     /**
-     * Un admin change un rôle, ou corrige le permis d'un conducteur.
+     * Un admin change un rôle.
      *
-     * Quitter le rôle conducteur efface le permis et les véhicules : ils seront
-     * déclarés de nouveau dans une demande. Impossible dès qu'un trajet existe,
-     * il resterait sans conducteur. Le compte est verrouillé avant la question :
-     * publier un trajet l'attend, à cause de la clé étrangère. Si une
-     * publication passait quand même entre les deux, son véhicule n'existerait
-     * plus et la base la refuserait.
+     * Quitter le rôle conducteur efface les véhicules : ils seront déclarés de
+     * nouveau dans une demande. La date de l'engagement reste, il a bien été pris
+     * ce jour-là ; une nouvelle demande la remplacera.
      *
-     * EN: an admin changes a role, or corrects a driver's licence number.
+     * Impossible dès qu'un trajet existe, il resterait sans conducteur. Le compte
+     * est verrouillé avant la question : publier un trajet l'attend, à cause de
+     * la clé étrangère. Si une publication passait quand même entre les deux, son
+     * véhicule n'existerait plus et la base la refuserait.
+     *
+     * EN: an admin changes a role.
      * Leaving the driver role is refused once the account has published a trip.
      *
      * @throws Refusal
      */
-    public function changeRole(int $userId, mixed $role, mixed $license): void
+    public function changeRole(int $userId, mixed $role): void
     {
         if ($role !== 'driver' && !in_array($role, self::ROLES_GIVEN_BY_ADMIN, true)) {
             throw new Refusal('Rôle inconnu.', 400);
         }
 
-        Transaction::run($this->db, function () use ($userId, $role, $license): void {
+        Transaction::run($this->db, function () use ($userId, $role): void {
             $account = $this->users->lockStatus($userId);
             if ($account === null) {
                 throw new Refusal('Compte introuvable.', 404);
@@ -143,7 +153,7 @@ class AccountService
                         "Changement refusé : un passager devient conducteur quand un employé accepte sa demande, envoyée depuis son profil."
                     );
                 }
-                $this->users->setRole($userId, 'driver', self::checkLicense($license));
+                // Déjà conducteur : rien à changer.
                 return;
             }
 
@@ -153,7 +163,7 @@ class AccountService
                 }
                 $this->vehicles->deleteAllByDriver($userId);
             }
-            $this->users->setRole($userId, $role, null);
+            $this->users->setRole($userId, $role);
         });
     }
 

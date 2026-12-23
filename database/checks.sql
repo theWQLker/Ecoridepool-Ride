@@ -113,8 +113,12 @@ SELECT 'note du conducteur différente de la moyenne des avis approuvés', COUNT
          GROUP BY u.id, u.driver_rating
         HAVING COALESCE(u.driver_rating, 0) <> COALESCE(ROUND(AVG(a.rating), 2), 0)) t
 UNION ALL
-SELECT 'demande pour conduire décidée par le demandeur lui-même', COUNT(*)
+SELECT 'demande conducteur décidée par le demandeur lui-même', COUNT(*)
   FROM driver_applications WHERE decided_by = user_id
+UNION ALL
+SELECT 'demande acceptée sans date d''engagement dans le compte', COUNT(*)
+  FROM driver_applications a JOIN users u ON u.id = a.user_id
+ WHERE a.status = 'approved' AND u.driver_commitment_at IS NULL
 UNION ALL
 SELECT 'heure d''arrivée absente, ou écrite avant l''arrivée', COUNT(*)
   FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
@@ -160,10 +164,9 @@ SELECT 'plusieurs demandes en attente pour un même compte', COUNT(*)
   FROM (SELECT user_id FROM driver_applications WHERE status = 'pending'
          GROUP BY user_id HAVING COUNT(*) > 1) t
 UNION ALL
-SELECT 'demande avec un permis, une décision ou un motif incohérent', COUNT(*)
+SELECT 'demande conducteur avec une décision ou un motif incohérent', COUNT(*)
   FROM driver_applications
- WHERE (status = 'pending') <> (license_number IS NOT NULL)
-    OR (status = 'pending') <> (decided_by IS NULL)
+ WHERE (status = 'pending') <> (decided_by IS NULL)
     OR (status = 'pending') <> (decided_at IS NULL)
     OR (status = 'rejected') <> (decision_reason IS NOT NULL)
     OR seats NOT BETWEEN 1 AND 8

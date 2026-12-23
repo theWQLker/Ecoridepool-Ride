@@ -62,12 +62,6 @@
 								{% include 'partials/role-select.twig' with {account: user} only %}
 							</div>
 
-							{# Le permis d'un conducteur se corrige ici. Désactivé pour les autres. #}
-							<div>
-								<label class="text-sm font-medium">License #:</label>
-								<input type="text" autocomplete="off" class="license-input w-full border rounded px-2 py-1 text-sm mt-1" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
-							</div>
-
 							<!-- Action buttons -->
 							<div class="flex gap-2">
 								<button class="update-user w-full bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded text-sm" data-user-id="{{ user.id }}">
@@ -99,7 +93,6 @@
 								<th class="p-2 border">Name</th>
 								<th class="p-2 border">Email</th>
 								<th class="p-2 border">Role</th>
-								<th class="p-2 border">License #</th>
 								<th class="p-2 border">Action</th>
 							</tr>
 						</thead>
@@ -112,11 +105,6 @@
 									<!-- Role selector (desktop) -->
 									<td class="p-2 border">
 										{% include 'partials/role-select.twig' with {account: user} only %}
-									</td>
-
-									<!-- License field (desktop) -->
-									<td class="p-2 border">
-										<input type="text" autocomplete="off" class="license-input w-full border rounded px-2 py-1 text-sm" data-user-id="{{ user.id }}" value="{{ user.license_number }}" {% if user.role != 'driver' %}disabled{% endif %}>
 									</td>
 
 									<!-- Actions -->

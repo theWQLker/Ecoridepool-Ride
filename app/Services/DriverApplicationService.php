@@ -8,10 +8,11 @@ use App\Models\Vehicle;
 use PDO;
 
 /**
- * Un compte passager demande à conduire, un employé accepte ou refuse.
+ * Un compte passager veut devenir conducteur, un employé accepte ou refuse.
  *
- * L'employé compare des informations déclarées. Il ne prouve pas que le permis
- * existe, et le code ne le prétend nulle part.
+ * L'employé regarde si la voiture, la plaque et le nombre de places vont
+ * ensemble. Il ne contrôle ni le permis ni l'assurance : le demandeur s'y engage
+ * en cochant une case, et la date de sa demande est celle de l'engagement.
  *
  * Les verrous sont pris dans le même ordre partout : les comptes, du plus petit
  * id au plus grand, puis la demande, puis le véhicule. L'employé fait partie de
@@ -35,10 +36,10 @@ class DriverApplicationService
     }
 
     /**
-     * Le passager envoie son permis et son premier véhicule. Son compte ne
+     * Le passager prend l'engagement et envoie son premier véhicule. Son compte ne
      * change pas : ni rôle, ni crédits, ni réservations.
      *
-     * EN: a passenger applies with a licence number and a first vehicle. The
+     * EN: a passenger applies with the commitment and a first vehicle. The
      * account itself does not change.
      *
      * @param array $form Champs du formulaire, tels que reçus.
@@ -46,23 +47,23 @@ class DriverApplicationService
      */
     public function apply(int $userId, array $form): void
     {
-        $license = AccountService::checkLicense($form['license_number'] ?? null);
+        AccountService::requireCommitment($form['driver_commitment'] ?? null);
         $vehicle = VehicleService::checkComplete($form);
 
         try {
-            Transaction::run($this->db, function () use ($userId, $license, $vehicle): void {
+            Transaction::run($this->db, function () use ($userId, $vehicle): void {
                 // Verrou : un employé peut être en train d'accepter une demande
                 // plus ancienne de ce compte.
                 $account = $this->users->lockStatus($userId);
                 if ($account === null || $account['role'] !== 'user') {
-                    throw new Refusal('Demande refusée : seul un compte passager peut demander à conduire.');
+                    throw new Refusal('Demande refusée : seul un compte passager peut devenir conducteur.');
                 }
                 // Dit tout de suite, au lieu d'attendre l'employé. L'unicité de
                 // la base est revérifiée à l'accord.
                 if ((new Vehicle($this->db))->plateExists($vehicle['plate'])) {
                     throw new Refusal('Véhicule refusé : cette plaque est déjà enregistrée.');
                 }
-                $this->applications->create($userId, $license, $vehicle);
+                $this->applications->create($userId, $vehicle);
             });
         } catch (\PDOException $e) {
             // 1062 : une demande de ce compte attend déjà. L'unicité (compte, en
@@ -75,10 +76,10 @@ class DriverApplicationService
     }
 
     /**
-     * L'employé accepte : le rôle, le permis et le véhicule sont écrits
-     * ensemble, ou rien ne l'est et la demande reste en attente.
+     * L'employé accepte : le rôle, la date de l'engagement et le véhicule sont
+     * écrits ensemble, ou rien ne l'est et la demande reste en attente.
      *
-     * EN: approval writes role, licence and vehicle in one transaction. If any
+     * EN: approval writes role, commitment date and vehicle in one transaction. If any
      * of them is refused, the application stays pending.
      *
      * @throws Refusal
@@ -92,7 +93,7 @@ class DriverApplicationService
             if ($account['suspended']) {
                 throw new Refusal('Accord impossible : ce compte est suspendu.');
             }
-            if (!$this->users->promoteToDriver((int) $application['user_id'], $application['license_number'])) {
+            if (!$this->users->promoteToDriver((int) $application['user_id'], $application['created_at'])) {
                 throw new Refusal("Accord impossible : ce compte n'est plus un compte passager.");
             }
             $this->applications->decide($applicationId, 'approved', $employeeId);

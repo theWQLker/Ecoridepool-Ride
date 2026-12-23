@@ -14,12 +14,13 @@ class User
     }
 
     /**
-     * Find a user by email
-     * Trouver un utilisateur par e-mail
+     * Find a user by email, for login only: this is the one read that returns
+     * the password hash.
+     * Trouver un utilisateur par e-mail, pour la connexion.
      */
     public function findByEmail(string $email): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM users WHERE email = :email");
+        $stmt = $this->db->prepare('SELECT id, name, email, password, role, suspended FROM users WHERE email = :email');
         $stmt->execute(['email' => $email]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
@@ -113,20 +114,23 @@ class User
      * ensuite par un mouvement (AccountService::register) : écrits ici, ils
      * n'auraient aucune ligne d'historique.
      *
+     * « committed » : la personne vient de cocher l'engagement du conducteur, la
+     * base écrit la date.
+     *
      * EN: creates an account with no credits and returns its id. Sign-up
      * credits come from a recorded movement, not from this insert.
      */
     public function createUser(array $data): int
     {
-        $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role, phone_number, license_number, credits)
-                                     VALUES (:name, :email, :password, :role, :phone_number, :license_number, 0)");
+        $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role, phone_number, driver_commitment_at, credits)
+                                     VALUES (:name, :email, :password, :role, :phone_number, IF(:committed = 1, NOW(), NULL), 0)");
         $stmt->execute([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $data['password'],
             'role' => $data['role'],
             'phone_number' => $data['phone_number'] ?? null,
-            'license_number' => $data['license_number'] ?? null,
+            'committed' => empty($data['committed']) ? 0 : 1,
         ]);
 
         return (int) $this->db->lastInsertId();
@@ -136,26 +140,29 @@ class User
      * Un passager devient conducteur, quand un employé accepte sa demande
      * (DriverApplicationService::approve). La condition est dans l'UPDATE : un
      * compte qui n'est plus passager n'est jamais changé.
+     *
+     * $committedAt est la date de la demande : c'est là que la case a été cochée,
+     * pas au moment de l'accord.
      * EN: passenger to driver, when an employee approves. The condition lives in
      * the UPDATE, so no other role is ever changed.
      */
-    public function promoteToDriver(int $id, string $licenseNumber): bool
+    public function promoteToDriver(int $id, string $committedAt): bool
     {
-        $stmt = $this->db->prepare("UPDATE users SET role = 'driver', license_number = ? WHERE id = ? AND role = 'user'");
-        $stmt->execute([$licenseNumber, $id]);
+        $stmt = $this->db->prepare("UPDATE users SET role = 'driver', driver_commitment_at = ? WHERE id = ? AND role = 'user'");
+        $stmt->execute([$committedAt, $id]);
 
         return $stmt->rowCount() === 1;
     }
 
     /**
-     * Écrit le rôle et le permis d'un compte. Les règles sont dans
+     * Écrit le rôle d'un compte. Les règles sont dans
      * AccountService::changeRole, qui tient le verrou.
-     * EN: writes role and licence; the rules live in AccountService.
+     * EN: writes the role; the rules live in AccountService.
      */
-    public function setRole(int $id, string $role, ?string $licenseNumber): void
+    public function setRole(int $id, string $role): void
     {
-        $this->db->prepare('UPDATE users SET role = ?, license_number = ? WHERE id = ?')
-            ->execute([$role, $licenseNumber, $id]);
+        $this->db->prepare('UPDATE users SET role = ? WHERE id = ?')
+            ->execute([$role, $id]);
     }
 
     /**
@@ -171,16 +178,6 @@ class User
             'password' => $data['password'],
             'id' => $id
         ]);
-    }
-
-    /**
-     * Get all users (for admin panel)
-     * Récupérer tous les utilisateurs (pour le panneau admin)
-     */
-    public function getAllUsers(): array
-    {
-        $stmt = $this->db->query("SELECT * FROM users ORDER BY id DESC");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**

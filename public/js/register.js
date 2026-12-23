@@ -17,8 +17,8 @@ document.addEventListener("DOMContentLoaded", function () {
       role: role,
     };
     if (role === "driver") {
-      payload.license_number =
-        document.getElementById("license_number").value || null;
+      const commitment = document.getElementById("driver_commitment");
+      payload.driver_commitment = commitment.checked ? commitment.value : null;
       payload.make = document.getElementById("make").value || null;
       payload.model = document.getElementById("model").value || null;
       payload.year = document.getElementById("year").value || null;

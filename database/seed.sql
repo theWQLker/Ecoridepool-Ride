@@ -27,56 +27,56 @@ START TRANSACTION;
 -- docs/deploiement.md section 9.
 -- Admins et employés ne voyagent pas : ni crédits, ni mouvements.
 INSERT INTO users
-  (id, name, email, password, role, phone_number, license_number, driver_rating, credits, created_at)
+  (id, name, email, password, role, phone_number, driver_rating, credits, created_at)
 VALUES
   (1, 'Claire Fontaine', 'admin1@ecoride.com',
    '$2y$10$XcAcyijKq.lO2lCMPdhtnuYIaitGZ1sfWWxOftkJN7wD2anbrF2M2',
-   'admin', '06 39 98 00 01', NULL, NULL, 0, @jour - INTERVAL 45 DAY),
+   'admin', '06 39 98 00 01', NULL, 0, @jour - INTERVAL 45 DAY),
   (2, 'Julien Mercier', 'admin2@ecoride.com',
    '$2y$10$8BIgwWY0DJcc7nKPOhRxiuPntyGg06I8LnD1nCL6VeIa60Htypxd2',
-   'admin', '06 39 98 00 02', NULL, NULL, 0, @jour - INTERVAL 45 DAY),
+   'admin', '06 39 98 00 02', NULL, 0, @jour - INTERVAL 45 DAY),
   (3, 'Karim Benali', 'driver1@ecoride.com',
    '$2y$10$1npVnIHW4IkmfEssiCSEvuvMJ61ZVW9NWyc/ndeKI2EZyACwoSFQS',
-   'driver', '06 39 98 00 03', 'DRV1001', 5.00, 94, @jour - INTERVAL 40 DAY),
+   'driver', '06 39 98 00 03', 5.00, 94, @jour - INTERVAL 40 DAY),
   (4, 'Nadia Toussaint', 'driver2@ecoride.com',
    '$2y$10$Ul40up/armGo7rRE.5qejey56HT3qYZfCjRvhpxPRY/9pt0iVJySS',
-   'driver', '06 39 98 00 04', 'DRV1002', 4.00, 28, @jour - INTERVAL 38 DAY),
+   'driver', '06 39 98 00 04', 4.00, 28, @jour - INTERVAL 38 DAY),
   (5, 'Sofia Rossi', 'driver3@ecoride.com',
    '$2y$10$qJVTq/Hdp1jYxBnGLK8dOubtRvsE1dOcPBw0d9qNFeK4KS9dXOpWG',
-   'driver', '06 39 98 00 05', 'DRV1003', 4.50, 50, @jour - INTERVAL 36 DAY),
+   'driver', '06 39 98 00 05', 4.50, 50, @jour - INTERVAL 36 DAY),
   (6, 'Marc Dubois', 'driver4@ecoride.com',
    '$2y$10$GadQqjA1SN2KOt2rZpR/n.bBkZjGuTCcFHUboT7UvJknaJQPV.QZm',
-   'driver', '06 39 98 00 06', 'DRV1004', 4.00, 25, @jour - INTERVAL 35 DAY),
+   'driver', '06 39 98 00 06', 4.00, 25, @jour - INTERVAL 35 DAY),
   (7, 'Léa Martin', 'user1@ecoride.com',
    '$2y$10$QD3JMJoHNivmMiL63/5LfOawpoKw9tNLpcVaHRFzVqdz1Y7QTqdMi',
-   'user', '06 39 98 00 07', NULL, NULL, 34, @jour - INTERVAL 30 DAY),
+   'user', '06 39 98 00 07', NULL, 34, @jour - INTERVAL 30 DAY),
   (8, 'Hugo Petit', 'user2@ecoride.com',
    '$2y$10$/XRAMVEIKvGOD8IJR77kDuZTzYfrG4lbUg6YEavPmts5jxuRaZMSu',
-   'user', '06 39 98 00 08', NULL, NULL, 38, @jour - INTERVAL 30 DAY),
+   'user', '06 39 98 00 08', NULL, 38, @jour - INTERVAL 30 DAY),
   (9, 'Lucas Noël', 'user3@ecoride.com',
    '$2y$10$jiFT3owvzzCVMnLXvwze2OQ2CT5EoBP4MpsqWKgOiIy3UodVXQwbW',
-   'user', '06 39 98 00 09', NULL, NULL, 8, @jour - INTERVAL 28 DAY),
+   'user', '06 39 98 00 09', NULL, 8, @jour - INTERVAL 28 DAY),
   (10, 'Emma Vidal', 'user4@ecoride.com',
    '$2y$10$tu7j8z.JHL0Zw/n/RxUNNeyIFdl9G/WTAsr7GtBWEK2nfJ7anciC2',
-   'user', '06 39 98 00 10', NULL, NULL, 6, @jour - INTERVAL 27 DAY),
+   'user', '06 39 98 00 10', NULL, 6, @jour - INTERVAL 27 DAY),
   (11, 'Inès Garnier', 'user5@ecoride.com',
    '$2y$10$V5c/nHZoJ577SUZcvBRda.tlUJSz9OkV0YorWLQ99eteX/pRKEEZO',
-   'user', '06 39 98 00 11', NULL, NULL, 2, @jour - INTERVAL 26 DAY),
+   'user', '06 39 98 00 11', NULL, 2, @jour - INTERVAL 26 DAY),
   (12, 'Théo Lambert', 'user6@ecoride.com',
    '$2y$10$2aTBz8EwIAj8zicUeqYGUuyD24mZ3zGahQlFGnjkDew/8YAl8Ol4y',
-   'user', '06 39 98 00 12', NULL, NULL, 12, @jour - INTERVAL 25 DAY),
+   'user', '06 39 98 00 12', NULL, 12, @jour - INTERVAL 25 DAY),
   (13, 'Chloé Roussel', 'user7@ecoride.com',
    '$2y$10$VO2atFp41uuxf4W7AUxK/O50k2oNpnK0o17aRUI1CI1FRs2pB2eum',
-   'user', '06 39 98 00 13', NULL, NULL, 10, @jour - INTERVAL 24 DAY),
+   'user', '06 39 98 00 13', NULL, 10, @jour - INTERVAL 24 DAY),
   (14, 'Yanis Faure', 'user8@ecoride.com',
    '$2y$10$iMIPSKpohZnvqaxNQsiaEO9lSDb6mZYsxEjxCgPxcAohUswUWd4QG',
-   'user', '06 39 98 00 14', NULL, NULL, 8, @jour - INTERVAL 22 DAY),
+   'user', '06 39 98 00 14', NULL, 8, @jour - INTERVAL 22 DAY),
   (15, 'Paul Girard', 'employee1@ecoride.com',
    '$2y$10$rssHR.EUT9y8bEUV9Xz5ROW1udDxOabd/kQ.IX/soEAF9n7XT6ZOu',
-   'employee', '06 39 98 00 15', NULL, NULL, 0, @jour - INTERVAL 44 DAY),
+   'employee', '06 39 98 00 15', NULL, 0, @jour - INTERVAL 44 DAY),
   (16, 'Sarah Colin', 'employee2@ecoride.com',
    '$2y$10$0NW9LXTo3tAOlCcpYuzUtesNWEe1kS3bXpiDKeUlhyOiYfOmdaPC.',
-   'employee', '06 39 98 00 16', NULL, NULL, 0, @jour - INTERVAL 44 DAY);
+   'employee', '06 39 98 00 16', NULL, 0, @jour - INTERVAL 44 DAY);
 
 -- ── Véhicules ──────────────────────────────────────────────────────────────
 INSERT INTO vehicles (id, driver_id, make, model, year, plate, energy_type, seats) VALUES
@@ -85,16 +85,17 @@ INSERT INTO vehicles (id, driver_id, make, model, year, plate, energy_type, seat
   (3, 5, 'Toyota',  'Yaris',  2022, 'GO-503-YU', 'hybrid',   4),
   (4, 6, 'Dacia',   'Spring', 2023, 'HU-604-SO', 'electric', 3);
 
--- ── Demandes pour conduire ─────────────────────────────────────────────────
--- Théo (12) attend une réponse. Chloé (13) a été refusée par Paul (15) : son
--- numéro de permis est effacé, elle peut demander de nouveau.
+-- ── Demandes conducteur ────────────────────────────────────────────────────
+-- Théo (12) attend une réponse. Chloé (13) a été refusée par Paul (15) : elle
+-- peut demander de nouveau. Les quatre conducteurs du jeu de test se sont inscrits
+-- avant la case d'engagement : leur date reste vide.
 INSERT INTO driver_applications
-  (user_id, license_number, make, model, year, plate, energy_type, seats,
+  (user_id, make, model, year, plate, energy_type, seats,
    status, created_at, decided_by, decided_at, decision_reason)
 VALUES
-  (12, 'FIC12TL0001', 'Renault', 'Megane E-Tech', 2023, 'IU-705-OI', 'electric', 4,
+  (12, 'Renault', 'Megane E-Tech', 2023, 'IU-705-OI', 'electric', 4,
    'pending', @jour - INTERVAL 1 DAY, NULL, NULL, NULL),
-  (13, NULL, 'Citroën', 'C3', 2019, 'OI-806-UO', 'gasoline', 8,
+  (13, 'Citroën', 'C3', 2019, 'OI-806-UO', 'gasoline', 8,
    'rejected', @jour - INTERVAL 4 DAY, 15, TIMESTAMP(@jour - INTERVAL 3 DAY, '09:30:00'),
    'Le nombre de places ne correspond pas à ce modèle. Vérifiez la carte grise, puis envoyez une nouvelle demande.');
 

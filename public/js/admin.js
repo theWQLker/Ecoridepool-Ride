@@ -1,22 +1,19 @@
 document.addEventListener("DOMContentLoaded", function () {
-  // Changer un rôle ou corriger un permis | Update role or licence number
+  // Changer un rôle | Update role
   // Chaque compte apparaît deux fois (carte mobile et ligne de tableau) : on
-  // lit le rôle et le permis dans le bloc du bouton cliqué, pas le premier
-  // élément trouvé dans la page, qui est la carte mobile cachée.
-  // EN: read the fields inside the clicked button's own row or card.
+  // lit le rôle dans le bloc du bouton cliqué, pas le premier élément trouvé
+  // dans la page, qui est la carte mobile cachée.
+  // EN: read the role inside the clicked button's own row or card.
   document.querySelectorAll(".update-user").forEach((button) => {
     button.addEventListener("click", async function () {
       const userId = this.dataset.userId;
       const bloc = this.closest("[data-user-row]");
       const role = bloc.querySelector(".role-select").value;
-      const licenseInput = bloc.querySelector(".license-input");
-
-      const license = role === "driver" ? licenseInput.value.trim() : null;
 
       const response = await fetch(`/admin/update-user/${userId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role, license_number: license }),
+        body: JSON.stringify({ role }),
       });
 
       // Le serveur décide : on affiche son refus au lieu d'un faux succès. La
@@ -56,12 +53,4 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     });
   }
-
-  // Le permis ne concerne qu'un conducteur | Licence field for drivers only
-  document.querySelectorAll(".role-select").forEach((select) => {
-    select.addEventListener("change", function () {
-      const bloc = this.closest("[data-user-row]");
-      bloc.querySelector(".license-input").disabled = this.value !== "driver";
-    });
-  });
 });

@@ -27,10 +27,10 @@ class DriverController
     }
 
     /**
-     * Inscription directe comme conducteur, avec permis et véhicule. Le compte
+     * Inscription directe comme conducteur, avec engagement et véhicule. Le compte
      * conduit tout de suite : seul un compte passager existant passe par la
      * demande à un employé.
-     * EN: direct driver sign-up, effective at once, with licence and vehicle.
+     * EN: direct driver sign-up, effective at once, with commitment and vehicle.
      */
     public function registerDriver(Request $request, Response $response): Response
     {
@@ -39,11 +39,6 @@ class DriverController
         // Champs utilisateur requis / Required user fields
         if (empty($data['email']) || empty($data['password']) || empty($data['name']) || empty($data['phone_number'])) {
             return $this->jsonResponse($response, ['error' => 'Champs obligatoires manquants / Missing required fields'], 400);
-        }
-
-        // Le format du permis est contrôlé par AccountService::register.
-        if (empty($data['license_number'])) {
-            return $this->jsonResponse($response, ['error' => 'Numéro de permis manquant / Missing licence number'], 400);
         }
 
         // Champs du véhicule requis / Required vehicle fields
@@ -58,7 +53,8 @@ class DriverController
                 'password' => password_hash($data['password'], PASSWORD_BCRYPT),
                 'role' => 'driver',
                 'phone_number' => $data['phone_number'],
-                'license_number' => $data['license_number']
+                // Contrôlé par AccountService::register.
+                'driver_commitment' => $data['driver_commitment'] ?? null
             ], [
                 'make' => $data['make'],
                 'model' => $data['model'],

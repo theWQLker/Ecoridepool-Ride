@@ -5,7 +5,7 @@ namespace App\Models;
 use PDO;
 
 /**
- * Les demandes d'un compte passager pour conduire (table driver_applications).
+ * Les demandes d'un compte passager pour devenir conducteur (table driver_applications).
  * EN: applications sent by passenger accounts to become drivers.
  */
 class DriverApplication
@@ -23,13 +23,13 @@ class DriverApplication
      *
      * @param array $vehicle Véhicule déjà contrôlé par VehicleService.
      */
-    public function create(int $userId, string $licenseNumber, array $vehicle): void
+    public function create(int $userId, array $vehicle): void
     {
         $this->db->prepare('
             INSERT INTO driver_applications
-                   (user_id, license_number, make, model, year, plate, energy_type, seats)
-            VALUES (:user_id, :license_number, :make, :model, :year, :plate, :energy_type, :seats)
-        ')->execute(['user_id' => $userId, 'license_number' => $licenseNumber] + $vehicle);
+                   (user_id, make, model, year, plate, energy_type, seats)
+            VALUES (:user_id, :make, :model, :year, :plate, :energy_type, :seats)
+        ')->execute(['user_id' => $userId] + $vehicle);
     }
 
     /** EN: one application, read without a lock. */
@@ -51,9 +51,8 @@ class DriverApplication
     }
 
     /**
-     * Écrit la décision et efface le numéro de permis : accepté, il est dans le
-     * compte ; refusé, il ne sert plus à rien.
-     * EN: records the decision and erases the licence number.
+     * Écrit la décision : laquelle, par qui, quand, et le motif d'un refus.
+     * EN: records the decision, who took it and when.
      *
      * @param string|null $reason Motif d'un refus, null pour un accord.
      */
@@ -61,14 +60,13 @@ class DriverApplication
     {
         $this->db->prepare('
             UPDATE driver_applications
-               SET status = ?, license_number = NULL, decided_by = ?, decided_at = NOW(), decision_reason = ?
+               SET status = ?, decided_by = ?, decided_at = NOW(), decision_reason = ?
              WHERE id = ?
         ')->execute([$status, $employeeId, $reason, $id]);
     }
 
     /**
      * La demande à montrer à son auteur : celle en attente, sinon la dernière.
-     * Sans le numéro de permis, que la page n'affiche pas.
      * EN: the applicant's pending application, or the latest one.
      */
     public function latestFor(int $userId): ?array
@@ -86,14 +84,13 @@ class DriverApplication
     }
 
     /**
-     * Les demandes qui attendent un employé, la plus ancienne d'abord. Seule
-     * lecture qui donne le numéro de permis : c'est ce que l'employé vérifie.
-     * EN: pending applications; the only listing that returns licence numbers.
+     * Les demandes qui attendent un employé, la plus ancienne d'abord.
+     * EN: pending applications, oldest first.
      */
     public function findPending(): array
     {
         return $this->db->query("
-            SELECT a.id, a.license_number, a.make, a.model, a.year, a.plate, a.energy_type, a.seats, a.created_at,
+            SELECT a.id, a.make, a.model, a.year, a.plate, a.energy_type, a.seats, a.created_at,
                    u.name, u.email, u.role, u.suspended,
                    EXISTS (SELECT 1 FROM vehicles v WHERE v.plate = a.plate) AS plate_taken
               FROM driver_applications a
@@ -103,7 +100,7 @@ class DriverApplication
         ")->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /** EN: past decisions, without licence numbers, latest first. */
+    /** EN: past decisions, latest first. */
     public function findDecided(): array
     {
         return $this->db->query("
