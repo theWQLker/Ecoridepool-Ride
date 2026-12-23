@@ -9,6 +9,7 @@ use PDO;
 use Slim\Views\Twig;
 use App\Models\Carpool;
 use App\Models\Vehicle;
+use App\Services\AccountService;
 use App\Services\CarpoolService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
@@ -82,12 +83,12 @@ class CarpoolController
     }
 
     /**
-     * Un passager réserve des places.
+     * Un passager, ou un conducteur chez un autre, réserve des places.
      *
      * Le contrôleur lit la demande et montre le résultat ; les règles, les
      * verrous et les écritures sont dans CarpoolService::book.
      *
-     * EN: a passenger books seats. All rules live in CarpoolService::book.
+     * EN: a passenger, or a driver on someone else's trip, books seats. All rules live in CarpoolService::book.
      */
     public function joinCarpool(Request $request, Response $response, array $args): Response
     {
@@ -95,9 +96,12 @@ class CarpoolController
         $data      = (array) $request->getParsedBody();
 
         // La session existe : la route exige un compte connecté et actif.
-        // Le rôle y est relu en base à chaque requête (RoleMiddleware).
-        if ($_SESSION['user']['role'] !== 'user') {
-            return $this->renderDetail($response, $carpoolId, 'Seul un compte passager peut réserver.')
+        // Le rôle y est relu en base à chaque requête (RoleMiddleware). Un
+        // conducteur réserve aussi : seul son propre trajet lui est refusé,
+        // dans CarpoolService::book.
+        // EN: drivers may book too, except their own carpool.
+        if (!AccountService::travels($_SESSION['user']['role'])) {
+            return $this->renderDetail($response, $carpoolId, 'Un compte employé ou administrateur ne réserve pas de trajet.')
                 ->withStatus(403);
         }
 

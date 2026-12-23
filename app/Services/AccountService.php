@@ -8,13 +8,18 @@ use App\Models\Vehicle;
 use PDO;
 
 /**
- * Ce qui arrive à un compte : son ouverture et les crédits qu'il reçoit.
+ * Ce qui arrive à un compte : son ouverture, les crédits qu'il reçoit et le
+ * passage de passager à conducteur.
  *
- * EN: account opening and the credits an account receives.
+ * EN: account opening, credits received, and passenger to driver.
  */
 class AccountService
 {
-    /** Rôles qui voyagent, donc qui ont des crédits. */
+    /**
+     * Rôles qui voyagent, donc qui ont des crédits et peuvent réserver.
+     * « driver » veut dire : conducteur, qui peut aussi réserver chez un autre.
+     * EN: roles that travel. A driver is also a passenger on other trips.
+     */
     private const TRAVELLER_ROLES = ['user', 'driver'];
 
     private User $users;
@@ -62,6 +67,38 @@ class AccountService
             }
 
             return $userId;
+        });
+    }
+
+    /**
+     * Un passager devient conducteur : son permis, son rôle et son premier
+     * véhicule sont écrits ensemble ou pas du tout. Une plaque déjà prise ne
+     * laisse pas un conducteur sans voiture.
+     *
+     * Le rôle est écrit ici, jamais lu dans le formulaire : ajouter un champ
+     * « role=admin » à la requête ne change rien. Aucun crédit n'est offert,
+     * ceux de l'inscription ont déjà été reçus.
+     *
+     * EN: a passenger becomes a driver: licence, role and first vehicle in one
+     * transaction. The role is set here, never read from the form.
+     *
+     * @param array $form Champs du formulaire, tels que reçus.
+     * @throws Refusal
+     */
+    public function becomeDriver(int $userId, array $form): void
+    {
+        $license = is_string($form['license_number'] ?? null) ? strtoupper(trim($form['license_number'])) : '';
+        // Le format change selon l'année et le pays du permis : on vérifie une
+        // forme plausible, pas que le permis existe.
+        if (!preg_match('/^[A-Z0-9]{5,20}$/D', $license)) {
+            throw new Refusal('Permis refusé : le numéro a de 5 à 20 lettres ou chiffres, sans espace.', 400);
+        }
+
+        Transaction::run($this->db, function () use ($userId, $license, $form): void {
+            if (!$this->users->promoteToDriver($userId, $license)) {
+                throw new Refusal('Demande refusée : seul un compte passager peut devenir conducteur.');
+            }
+            (new VehicleService($this->db))->add($userId, $form);
         });
     }
 
@@ -118,7 +155,7 @@ class AccountService
     }
 
     /**
-     * Ce rôle a-t-il des crédits ? EN: does this role hold credits?
+     * Ce rôle voyage-t-il ? EN: does this role travel?
      */
     public static function travels(string $role): bool
     {

@@ -157,7 +157,7 @@ class ProfileController
      */
     public function activateFreeKm(Request $request, Response $response): Response
     {
-        return $this->creditAction($response, function (AccountService $accounts, int $userId, string $role): string {
+        return $this->accountAction($response, function (AccountService $accounts, int $userId, string $role): string {
             $accounts->activateFreeKm($userId, $role);
             return 'Vos kilomètres offerts sont activés.';
         });
@@ -173,9 +173,29 @@ class ProfileController
         // Une valeur qui n'est pas un entier donne 0, que la règle refuse.
         $amount = (int) filter_var($data['amount'] ?? 0, FILTER_VALIDATE_INT);
 
-        return $this->creditAction($response, function (AccountService $accounts, int $userId, string $role) use ($amount): string {
+        return $this->accountAction($response, function (AccountService $accounts, int $userId, string $role) use ($amount): string {
             $accounts->topUp($userId, $role, $amount);
             return "Recharge simulée : {$amount} crédits ajoutés.";
+        });
+    }
+
+    /**
+     * Un passager devient conducteur, avec son permis et son premier véhicule.
+     * EN: a passenger becomes a driver.
+     */
+    public function becomeDriver(Request $request, Response $response): Response
+    {
+        $form = (array) $request->getParsedBody();
+
+        return $this->accountAction($response, function (AccountService $accounts, int $userId) use ($form): string {
+            $accounts->becomeDriver($userId, $form);
+
+            // Le menu suit dès la page suivante. Ce n'est pas ce qui donne les
+            // droits : RoleMiddleware relit le rôle en base à chaque requête.
+            // EN: for the menu only, access rights are read from the database.
+            $_SESSION['user']['role'] = 'driver';
+
+            return 'Vous êtes maintenant conducteur. Vous pouvez publier un trajet, et toujours réserver chez un autre conducteur.';
         });
     }
 
@@ -185,10 +205,10 @@ class ProfileController
      *
      * @param callable(AccountService, int, string): string $action
      */
-    private function creditAction(Response $response, callable $action): Response
+    private function accountAction(Response $response, callable $action): Response
     {
         // Le compte vient de la session, jamais du formulaire : personne ne
-        // peut agir sur le solde d'un autre.
+        // peut agir sur le compte d'un autre.
         $account = $_SESSION['user'];
 
         try {

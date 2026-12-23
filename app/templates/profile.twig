@@ -15,7 +15,8 @@
 			   aria-hidden car le nom complet est lu juste en dessous. #}
 			<div aria-hidden="true" class="w-24 h-24 rounded-full mx-auto shadow-md border bg-green-600 text-white text-4xl font-semibold flex items-center justify-center select-none">{{ (user.name|default('?'))|first|upper }}</div>
 			<h2 class="text-xl font-semibold">{{ user.name ?? "Guest User" }}</h2>
-			<p class="text-gray-600 text-sm">{{ user.role | capitalize }}</p>
+			{% set role_labels = {'user': 'Passager', 'driver': 'Conducteur et passager', 'employee': 'Employé', 'admin': 'Administrateur'} %}
+			<p class="text-gray-600 text-sm">{{ role_labels[user.role] }}</p>
 
 			{# Solde crédits | Credit balance #}
 			<div class="flex justify-center items-center gap-1 text-sm text-gray-700">
@@ -50,7 +51,8 @@
 					</svg>
 					<p class="text-lg font-bold">{{ rides_completed ?? "0" }}</p>
 				</div>
-				<p class="text-gray-500">Rides Completed</p>
+				{# Seulement les trajets faits comme passager : un conducteur a les deux. #}
+				<p class="text-gray-500">Trajets faits comme passager</p>
 			</div>
 		</div>
 
@@ -130,25 +132,22 @@
 				<details>
 					<summary class="cursor-pointer text-blue-600">Ajouter un véhicule</summary>
 					<form method="POST" action="/driver/vehicles" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
-						<label class="block">Marque
-							<input name="make" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Modèle
-							<input name="model" required maxlength="40" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Année
-							<input name="year" type="number" required min="1980" max="{{ 'now'|date('Y') + 1 }}" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Plaque
-							<input name="plate" required maxlength="15" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Places
-							<input name="seats" type="number" required min="1" max="{{ constant('App\\Models\\Carpool::MAX_SEATS') }}" class="w-full border border-gray-300 p-2 rounded"></label>
-						<label class="block">Énergie
-							<select name="energy_type" required class="w-full border border-gray-300 p-2 rounded">
-								<option value="electric">Électrique</option>
-								<option value="hybrid">Hybride</option>
-								<option value="gasoline">Essence</option>
-								<option value="diesel">Diesel</option>
-							</select>
-						</label>
+						{% include 'partials/vehicle-fields.twig' only %}
 						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Ajouter</button>
+					</form>
+				</details>
+			</section>
+		{% elseif user.role == 'user' %}
+			<section class="mt-6 space-y-3 text-sm text-gray-700">
+				<h3 class="text-lg font-semibold">Devenir conducteur</h3>
+				<p>Ajoutez votre permis et un premier véhicule pour publier des trajets. Vous gardez vos crédits et vos réservations, et vous pourrez toujours réserver.</p>
+				<details>
+					<summary class="cursor-pointer text-blue-600">Remplir la demande</summary>
+					<form method="POST" action="/profile/become-driver" class="space-y-3 mt-3">{% include 'partials/csrf.twig' %}
+						<label class="block">Numéro de permis
+							<input name="license_number" required minlength="5" maxlength="20" pattern="[A-Za-z0-9]+" title="Lettres et chiffres, sans espace" class="w-full border border-gray-300 p-2 rounded"></label>
+						{% include 'partials/vehicle-fields.twig' only %}
+						<button type="submit" class="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Devenir conducteur</button>
 					</form>
 				</details>
 			</section>
@@ -266,9 +265,10 @@
 		{# Liens rapides + déconnexion / Quick links + logout #}
 		<div class="mt-8 space-y-3 text-sm">
 			<a href="/legal" class="block text-green-700 font-medium hover:underline">Support</a>
-			<a href="{% if user.role == 'driver' %}/driver/dashboard{% else %}/rides{% endif %}" class="block text-green-700 font-medium hover:underline">
-				Ride History
-			</a>
+			{% if user.role == 'driver' %}
+				<a href="/driver/dashboard" class="block text-green-700 font-medium hover:underline">Mes trajets de conducteur</a>
+			{% endif %}
+			<a href="/rides" class="block text-green-700 font-medium hover:underline">Mes réservations</a>
 			<button onclick="logout()" class="w-full mt-2 bg-red-600 text-white py-2 rounded hover:bg-red-500">
 				Logout
 			</button>

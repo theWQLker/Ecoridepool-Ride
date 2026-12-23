@@ -15,9 +15,12 @@ mais pas codé est dans la [présentation des maquettes](../maquettes/README.md)
 
 ![Cas d'utilisation par acteur](cas-utilisation.png)
 
-Un compte a un seul rôle : le conducteur ne peut pas encore réserver chez un
-autre conducteur. Un visiteur devient passager ou conducteur en créant un
-compte. Les comptes employés sont créés par l'administrateur.
+La flèche à pointe vide veut dire « hérite de » : un conducteur fait tout ce que
+fait un passager, donc il réserve aussi, mais pas son propre trajet. Un visiteur
+devient passager ou conducteur en créant un compte, et un passager peut devenir
+conducteur plus tard, depuis son profil
+([détail](../technique/double-role.md)). L'employé et l'administrateur ne voyagent
+pas. Les comptes employés sont créés par l'administrateur.
 
 ## 2. Séquence : réserver des places
 

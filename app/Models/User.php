@@ -119,6 +119,21 @@ class User
     }
 
     /**
+     * Un passager devient conducteur. La condition est dans l'UPDATE : si deux
+     * demandes arrivent ensemble, la deuxième attend, ne trouve plus « user » et
+     * obtient false. Un employé ou un admin n'est jamais changé.
+     * EN: passenger to driver. The condition lives in the UPDATE, so only one of
+     * two simultaneous requests gets true.
+     */
+    public function promoteToDriver(int $id, string $licenseNumber): bool
+    {
+        $stmt = $this->db->prepare("UPDATE users SET role = 'driver', license_number = ? WHERE id = ? AND role = 'user'");
+        $stmt->execute([$licenseNumber, $id]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
      * Update user profile (email, name, password...)
      * Mettre à jour le profil utilisateur (email, name, mot de passe...)
      */

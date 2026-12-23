@@ -21,8 +21,9 @@ A mobile-first carpooling web application built with Slim PHP, MySQL, and MongoD
 ## Features
 
 - **Authentication** — registration, login, session management
+- **One account to drive and ride** — a driver also books seats on other drivers' trips; a passenger becomes a driver from the profile page with a licence number and a first vehicle
 - **Trip management** — drivers create trips, edit them while nobody has booked, start them, confirm arrival or cancel
-- **Booking system** — passengers search, filter, and join trips; booking runs in one locked transaction
+- **Booking system** — passengers and drivers search, filter, and join trips; booking runs in one locked transaction
 - **Cancellation** — a passenger or the driver cancels before the trip starts, every passenger gets a full refund
 - **Passenger validation** — the driver is paid once the passenger confirms the trip went well; if there was a problem, credits stay on hold until an employee pays the driver or refunds the passenger
 - **Email notifications** — passengers are notified on arrival and when the driver cancels (SMTP, optional)
@@ -86,7 +87,7 @@ The test dataset ships with known accounts, one set per role, so every user jour
 | Role | Login (email) | Password |
 |---|---|---|
 | Passenger | `user1@ecoride.com` … `user8@ecoride.com` | `password123` |
-| Driver | `driver1@ecoride.com` … `driver4@ecoride.com` | `driverpass` |
+| Driver, who can also book | `driver1@ecoride.com` … `driver4@ecoride.com` | `driverpass` |
 | Employee | `employee1@ecoride.com` | provided to the jury in the project file |
 | Admin | `admin1@ecoride.com`, `admin2@ecoride.com` | provided to the jury in the project file |
 
@@ -117,7 +118,7 @@ docker compose run --rm db-tools backup.sh
 docker compose run --rm db-tools restore.sh <file> --ecraser
 ```
 
-The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md) (in French).
+The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md), driving and booking with one account in [docs/technique/double-role.md](docs/technique/double-role.md) (in French).
 
 A database created before passenger validation is updated with `database/migration-validation-passager.sql`; follow section 10 of [docs/deploiement.md](docs/deploiement.md).
 

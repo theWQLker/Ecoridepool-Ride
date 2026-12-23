@@ -18,6 +18,24 @@ Modèle à copier :
 
 ---
 
+## 2026-12-22 — Changer de rôle avec un champ de formulaire
+
+- **Date** : 2026-12-22
+- **Source** : OWASP A01:2021, contrôle d'accès défaillant —
+  https://owasp.org/Top10/A01_2021-Broken_Access_Control/ ; OWASP, Mass Assignment —
+  https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html ;
+  CWE-915 — https://cwe.mitre.org/data/definitions/915.html
+- **Impact EcoRide** : un passager peut maintenant devenir conducteur
+  (`POST /profile/become-driver`). C'est la première action où un compte change son
+  propre rôle. Si le code recopiait tous les champs reçus, ajouter `role=admin` à la
+  requête suffirait pour devenir administrateur.
+- **Correction** : le rôle est écrit en dur dans la requête SQL et le compte vient de
+  la session (f8031d5). Essayé en local avec `role=admin`, `credits`, `id`, `user_id`,
+  `driver_id` et `suspended` ajoutés au formulaire : tous ignorés. Un conducteur, un
+  employé et un administrateur sont refusés, une requête sans jeton CSRF reçoit 400.
+  À l'inscription, `role=admin` reçoit 400. Leçon : choisir les champs qu'on lit, au
+  lieu de retirer ceux qu'on ne veut pas.
+
 ## 2026-12-22 — Slim : une petite requête XML remplit la mémoire
 
 - **Date** : 2026-12-22

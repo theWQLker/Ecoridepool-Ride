@@ -7,6 +7,7 @@
 	<div class="max-w-2xl mx-auto px-4 py-6 w-full">
 
 		<h2 class="text-2xl font-semibold text-center mb-6 text-green-700">Mes trajets</h2>
+		{% include 'partials/trip-tabs.twig' with {current: '/rides'} %}
 
 		{% if flash %}
 			<p class="mb-4 p-3 rounded bg-green-100 text-green-800 text-center text-sm" role="status">{{ flash }}</p>
