@@ -17,9 +17,10 @@ mais pas codé est dans la [présentation des maquettes](../maquettes/README.md)
 
 La flèche à pointe vide veut dire « hérite de » : un conducteur fait tout ce que
 fait un passager, donc il réserve aussi, mais pas son propre trajet. Un visiteur
-devient passager ou conducteur en créant un compte, et un passager peut devenir
-conducteur plus tard, depuis son profil
-([détail](../technique/double-role.md)). L'employé et l'administrateur ne voyagent
+devient passager ou conducteur en créant un compte. Un passager peut demander à
+conduire plus tard, depuis son profil, et un employé accepte ou refuse
+([détail](../technique/validation-conducteur.md)). Un conducteur n'a plus cette
+demande à faire. L'employé et l'administrateur ne voyagent
 pas. Les comptes employés sont créés par l'administrateur.
 
 ## 2. Séquence : réserver des places
@@ -98,6 +99,46 @@ sequenceDiagram
   else pas de réponse après 7 jours
     E->>A: décide à la place du passager
     A->>B: paie le conducteur ou rembourse le passager
+  end
+```
+
+</details>
+
+## 4. Séquence : demander à conduire
+
+![Séquence de la demande pour conduire](sequence-demande.png)
+
+Seul un passager déjà inscrit passe par là. Une personne qui s'inscrit comme
+conducteur l'est tout de suite.
+
+<details><summary>Source du diagramme</summary>
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor P as Passager
+  actor E as Employé
+  participant A as Application
+  participant B as MySQL
+  P->>A: envoie son permis et son premier véhicule
+  A->>B: demande en attente
+  alt une demande de ce compte attend déjà
+    B-->>A: refus de l'index unique
+    A-->>P: déjà une demande en attente
+  else première demande en attente
+    A-->>P: envoyée, le compte reste passager
+    E->>A: lit la demande et répond
+    A->>B: verrouille les comptes et la demande, puis les relit
+    alt déjà traitée, compte suspendu ou plaque prise
+      A->>B: rollback
+      A-->>E: 409 avec la raison
+    else acceptée
+      A->>B: rôle, permis, véhicule et décision dans une transaction
+      P->>A: page suivante, menu conducteur
+    else refusée avec un motif
+      A->>B: décision et motif, permis effacé
+      P->>A: lit le motif dans son profil
+    end
   end
 ```
 
