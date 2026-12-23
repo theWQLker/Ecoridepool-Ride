@@ -14,12 +14,11 @@
   --trait-bouton: #c9c9c5; /* bouton secondaire, nommé par son texte */
   --trait-champ: #4b5563;  /* bordure de champ : 3:1 au minimum */
   --actif: #eceae7;
+  --barre: #d6d5d1;        /* barres des graphiques, avec leur valeur écrite */
   --police: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-/* ── Base ──────────────────────────────────────────────────────────────────
-   .site : les pages refaites. Les autres gardent la base de Tailwind.
-   EN: element styles only apply to redesigned pages (.site). */
+/* ── Base ──────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 /* La barre du bas ne doit pas couvrir le champ qui reçoit le focus. */
 html { scroll-padding: 16px 0; }
@@ -30,7 +29,7 @@ body { margin: 0; font-family: var(--police); font-size: 0.9375rem; line-height:
    EN: focused so it is read aloud, not operated: no outline. */
 main:focus, [data-focus]:focus { outline: none; }
 
-.site :where(h1, h2, h3, p, dl, dd, ul, fieldset) { margin: 0; }
+.site :where(h1, h2, h3, p, dl, dd, ul, fieldset, figure, blockquote) { margin: 0; }
 .site :where(ul) { padding: 0; list-style: none; }
 .site :where(h1) { font-size: 1.5625rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.5px; }
 .site :where(h2) { font-size: 1rem; font-weight: 600; }
@@ -211,6 +210,79 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .mouvements .montant { font-weight: 600; }
 .mouvements .sec { font-size: 0.75rem; }
 
+/* ── Publier un trajet ─────────────────────────────────────────────────── */
+.publier { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px 32px; align-items: start; width: 100%; max-width: 1100px; margin: 0 auto; padding: 32px 40px 40px; }
+.publier .tete { grid-column: 1 / -1; }
+.publier .intro { margin-bottom: 0; }
+.publier .tete .message { margin-top: 14px; }
+.champs { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 18px 16px; }
+.champs .plein { grid-column: 1 / -1; }
+.publier #conseil { margin-top: 10px; }
+.publier .compteur input { width: 72px; }
+
+/* ── Espace employé et administration ──────────────────────────────────── */
+.espace { display: flex; min-height: 100vh; }
+.cote { flex: none; display: flex; flex-direction: column; width: 232px; padding: 16px 14px; background: var(--blanc); border-right: 1px solid var(--trait); }
+.cote .logo { margin-bottom: 14px; padding: 0 10px; }
+.cote nav { display: flex; flex-direction: column; gap: 2px; }
+.cote nav a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 10px; border-radius: 7px; font-size: 0.875rem; color: var(--secondaire); text-decoration: none; }
+.cote nav a:hover { color: var(--texte); text-decoration: underline; }
+.cote nav a[aria-current] { background: var(--actif); color: var(--texte); font-weight: 600; }
+.cote .qui { margin-top: auto; padding: 24px 10px 0; font-size: 0.8125rem; }
+.corps { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.corps > main { flex: 1; }
+.corps .pied { padding: 14px 32px; }
+.travail { display: flex; align-items: flex-start; gap: 24px; padding: 30px 32px 40px; }
+.travail > section { flex: 1; min-width: 0; }
+.travail > aside { flex: none; width: 372px; }
+.travail section > .message { margin-bottom: 18px; }
+.dossier-titre { font-size: 1.25rem; line-height: 1.3; }
+.travail .repli > summary { width: 100%; }
+.travail .repli.jours > summary { width: auto; }
+.repli .bouton { white-space: normal; }
+.titre-liste { margin: 28px 0 12px; }
+.site .titre-section { margin-top: 14px; }
+.intro + .titre-liste { margin-top: 0; }
+.pastille { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: currentColor; }
+.site blockquote { padding: 12px 14px; background: var(--fond); border: 1px solid var(--trait); border-radius: 8px; font-size: 0.875rem; overflow-wrap: anywhere; white-space: pre-line; }
+.avant-citation { margin-bottom: 6px; }
+.etoiles { font-size: 1.125rem; letter-spacing: 3px; }
+
+.site table { width: 100%; border-collapse: collapse; background: var(--blanc); border: 1px solid var(--trait); font-size: 0.875rem; }
+.site th, .site td { height: 48px; padding: 6px 14px; border-bottom: 1px solid var(--trait-fin); text-align: left; overflow-wrap: anywhere; }
+.site thead th { height: 40px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--secondaire); border-bottom-color: var(--trait); overflow-wrap: normal; }
+.site tbody th { font-weight: 400; }
+.site tbody th a { display: inline-flex; align-items: center; min-height: 44px; }
+.site tr.choisie { background: var(--fond); }
+.site tr.choisie th { font-weight: 600; box-shadow: inset 3px 0 var(--texte); }
+.site tfoot th, .site tfoot td { font-weight: 600; border-bottom: 0; }
+.site .nombres td, .site .nombres thead th:not(:first-child) { text-align: right; }
+
+.outils { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 12px; }
+.outils .champ { flex: 1; }
+.pilules { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.pilules .bouton[aria-current] { background: var(--texte); border-color: var(--texte); color: var(--blanc); font-weight: 600; }
+.choix.roles { grid-template-columns: 1fr; }
+.choix.roles label { justify-content: flex-start; padding: 0 14px; background: var(--blanc); }
+
+.chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.chiffres h2 { font-weight: 400; font-size: 0.8125rem; }
+.chiffres .gros { margin: 8px 0 2px; }
+.graphes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 24px; }
+.graphes figcaption { margin-bottom: 18px; font-weight: 600; }
+.barres { display: flex; align-items: flex-end; gap: 10px; height: 190px; }
+.barres li { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.75rem; }
+.barres i { width: 100%; background: var(--barre); }
+.barres .aujourdhui i { background: var(--texte); }
+
+/* Le dossier passe sous la liste quand la largeur manque. */
+@media (max-width: 1200px) {
+  .travail { flex-direction: column; }
+  .travail > section, .travail > aside { width: 100%; }
+  .travail > aside { max-width: 720px; }
+  .graphes { grid-template-columns: 1fr; }
+}
+
 /* ── Écran moyen, ou grand écran agrandi à 200 % ───────────────────────── */
 @media (max-width: 960px) {
   .hero { flex-direction: column; gap: 28px; padding: 32px 24px 48px; }
@@ -221,6 +293,17 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .accueil > .message { margin: 16px 24px 0; }
   .atouts { gap: 24px; padding: 28px 24px 32px; }
   .menu { gap: 18px; }
+  .publier { grid-template-columns: minmax(0, 1fr); padding: 24px 24px 32px; }
+  .espace { flex-direction: column; }
+  .cote { width: 100%; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 16px 10px; border-right: 0; border-bottom: 1px solid var(--trait); }
+  .cote .logo { margin: 0; padding: 0; font-size: 1.0625rem; }
+  .cote .qui { order: 1; display: flex; align-items: center; gap: 14px; margin: 0; padding: 0; }
+  .cote .qui .sec, .cote .qui br, .cote .suite { display: none; }
+  .cote nav { order: 2; flex: 1 0 100%; flex-flow: row wrap; gap: 6px; }
+  .cote nav a { flex: 1 0 auto; justify-content: center; background: var(--fond); }
+  .travail { padding: 20px 16px 28px; }
+  .corps .pied { padding: 14px 16px; }
+  .chiffres { grid-template-columns: 1fr 1fr; }
   .recherche { display: grid; grid-template-columns: 1fr 1fr; }
   .recherche .cellule { padding: 8px 16px 6px; border-bottom: 1px solid var(--trait-champ); }
   .recherche .cellule:nth-child(even) { border-right: 0; }
@@ -269,6 +352,29 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .vide { padding: 24px 18px; }
   .vide .bouton { width: 100%; }
   .etroit { padding: 16px 16px 24px; gap: 12px; }
+  .publier { padding: 16px 16px 24px; gap: 12px; }
+  .chiffres { gap: 10px; }
+  .chiffres .carte { padding: 14px; }
+  .champs .date { grid-column: 1 / -1; }
+  .barres { gap: 6px; }
+  .outils { flex-wrap: wrap; }
+  .outils .champ { flex-basis: 100%; }
+  .outils .bouton { width: 100%; }
+
+  /* Un tableau devient une suite de fiches : chaque case dit le nom de sa colonne.
+     EN: each table row becomes a card, each cell shows its column name. */
+  .site table, .site tbody, .site tfoot, .site tr, .site th, .site td { display: block; height: auto; }
+  .site table { background: none; border: 0; }
+  .site thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .site tbody tr, .site tfoot tr { margin-bottom: 10px; padding: 8px 14px 10px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; }
+  .site tr.choisie { border-color: var(--trait-champ); box-shadow: inset 3px 0 var(--texte); }
+  .site tr.choisie th { box-shadow: none; }
+  .site tbody th, .site tfoot th { padding: 0; border: 0; font-weight: 600; }
+  .site td, .site .nombres td { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; border: 0; text-align: right; }
+  .site td::before { content: attr(data-nom); flex: none; color: var(--secondaire); font-weight: 400; }
+  .site td .pastille { margin: 7px -7px 0 auto; }
+  /* Avis : un seul à la fois, comme sur la maquette. EN: one review at a time. */
+  .un-par-un table { display: none !important; }
   .detail .infos { grid-template-columns: 1fr; gap: 12px; }
   .centre { padding: 24px 20px 28px; }
 
@@ -284,6 +390,7 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 }
 
 @media (max-width: 360px) {
+  .chiffres, .champs { grid-template-columns: minmax(0, 1fr); }
   .groupe .cellule { padding: 8px 10px 4px; }
   .recherche .cellule { padding: 8px 10px 4px; }
   .compteur { flex-wrap: wrap; }

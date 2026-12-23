@@ -24,14 +24,16 @@
 		   EN: tells the CSS that JavaScript runs; without it nothing is collapsed. #}
 		<script>document.documentElement.classList.add('js')</script>
 		<script src="/js/site.js" defer></script>
-		{% block head %}{% endblock %}
 	</head>
-	<body class="{% block body_class %}site{% endblock %}">
+	<body class="site">
 		<a class="evitement" href="#contenu">Aller au contenu</a>
+		{# L'espace employé et l'administration remplacent ce bloc : voir espace.twig.
+		   EN: overridden by the staff layout, espace.twig. #}
+		{% block page %}
 		<div class="page">
 			<header class="entete">
-				<a class="logo" href="/">
-					<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a>
+				{% block logo %}<a class="logo" href="/">
+					<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c0 9-5.5 14-12 14-1.2 0-2.3-.2-3.3-.5C6.5 10 12 6 20 4z" fill="#15803d"/><path d="M4 20c2-5 5.5-8.5 10-10.5" stroke="#15803d" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>EcoRide</a>{% endblock %}
 				<nav class="menu" aria-label="Navigation principale">
 					<a href="/"{% if rubrique == 'accueil' %} aria-current="page"{% endif %}>Accueil</a>
 					<a href="/carpools"{% if rubrique == 'covoiturages' %} aria-current="page"{% endif %}>Covoiturages</a>
@@ -45,13 +47,13 @@
 			{# tabindex : le lien d'évitement y place vraiment le focus. #}
 			<main id="contenu" class="{% block main_class %}{% endblock %}" tabindex="-1">{% block content %}{% endblock %}</main>
 
-			<footer class="pied">
+			{% block pied %}<footer class="pied">
 				<span>EcoRide, covoiturage entre villes</span>
 				<a href="mailto:contact@ecoride.com">contact@ecoride.com</a>
 				<a href="/contact">Contact</a>
 				<a href="/legal">Mentions légales</a>
 				<a href="/menu">Plan du site</a>
-			</footer>
+			</footer>{% endblock %}
 
 			<nav class="barre-basse" aria-label="Navigation mobile">
 				<a href="/carpools"{% if rubrique == 'covoiturages' %} aria-current="page"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Recherche</span></a>
@@ -59,6 +61,7 @@
 				<a href="{{ compte.url }}"{% if rubrique == 'compte' %} aria-current="page"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span>{{ role ? 'Compte' : 'Connexion' }}</span></a>
 			</nav>
 		</div>
+		{% endblock %}
 		{# Toujours présente et vide : un lecteur d'écran n'annonce que ce qui y change.
 		   EN: permanent live region, filled by site.js. #}
 		<div id="annonce" class="masque" role="status"></div>
