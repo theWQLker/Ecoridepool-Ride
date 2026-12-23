@@ -466,7 +466,7 @@ controler() { en_ligne -c '. ./connexion.sh
    `sql -e "SHOW GLOBAL VARIABLES LIKE 'tidb_enable_check_constraint'"`.
    Attendu : `ON`. Sinon, l'activer d'abord (section 9, étape 2) : une règle
    ignorée à la création de la table ne revient pas après.
-2. **Noter les crédits** : `sql -e "SELECT SUM(credits) FROM users"`.
+2. **Noter les crédits** : `sql "$DB_NAME" -e "SELECT SUM(credits) FROM users"`.
 3. **Sauvegarder** : `en_ligne backup.sh`. Attendu : `Sauvegarde écrite : … (6 tables)`.
    Sans ce fichier, on s'arrête là.
 4. **Migrer** : `migrer`. Attendu : 4 règles `CHECK`, 0 demande en attente, et la
