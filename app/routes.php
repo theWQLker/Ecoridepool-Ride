@@ -82,8 +82,8 @@ return function (App $app) {
         $group->post('/profile/free-km', [ProfileController::class, 'activateFreeKm']);
         $group->post('/profile/top-up', [ProfileController::class, 'topUp']);
         // Hors du groupe /driver, réservé aux conducteurs : c'est ici qu'un
-        // passager le devient.
-        $group->post('/profile/become-driver', [ProfileController::class, 'becomeDriver']);
+        // passager demande à le devenir. Un employé décide.
+        $group->post('/profile/become-driver', [ProfileController::class, 'applyToDrive']);
         // GET /rides lisait $_SESSION['user']['id'] sans vérifier la connexion.
         $group->get('/rides', [RideController::class, 'getPassengerRideHistory']);
         $group->post('/rides/{id}/cancel', [RideController::class, 'cancelBooking']);
@@ -125,6 +125,8 @@ return function (App $app) {
     // =========================
     $app->group('/employee', function ($group) {
         $group->get('', EmployeeController::class . ':index');
+        $group->post('/driver-applications/{id}/approve', EmployeeController::class . ':approveApplication');
+        $group->post('/driver-applications/{id}/reject', EmployeeController::class . ':rejectApplication');
         $group->post('/bookings/{id}/pay', EmployeeController::class . ':payDriver');
         $group->post('/bookings/{id}/refund', EmployeeController::class . ':refundPassenger');
         $group->map(['POST', 'DELETE'], '/reviews/delete/{id}', [ReviewController::class, 'delete']);

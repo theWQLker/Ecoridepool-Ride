@@ -67,6 +67,19 @@ class User
     }
 
     /**
+     * Lit le rôle et la suspension, et verrouille le compte : ni l'un ni l'autre
+     * ne change avant la fin de la transaction.
+     * EN: reads role and suspension, and locks the account.
+     */
+    public function lockStatus(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT role, suspended FROM users WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
      * Verrouille plusieurs comptes, toujours du plus petit id au plus grand.
      *
      * Un même compte peut voyager avec un conducteur pendant qu'un autre le
@@ -105,25 +118,26 @@ class User
      */
     public function createUser(array $data): int
     {
-        $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role, phone_number, credits)
-                                     VALUES (:name, :email, :password, :role, :phone_number, 0)");
+        $stmt = $this->db->prepare("INSERT INTO users (name, email, password, role, phone_number, license_number, credits)
+                                     VALUES (:name, :email, :password, :role, :phone_number, :license_number, 0)");
         $stmt->execute([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $data['password'],
             'role' => $data['role'],
             'phone_number' => $data['phone_number'] ?? null,
+            'license_number' => $data['license_number'] ?? null,
         ]);
 
         return (int) $this->db->lastInsertId();
     }
 
     /**
-     * Un passager devient conducteur. La condition est dans l'UPDATE : si deux
-     * demandes arrivent ensemble, la deuxième attend, ne trouve plus « user » et
-     * obtient false. Un employé ou un admin n'est jamais changé.
-     * EN: passenger to driver. The condition lives in the UPDATE, so only one of
-     * two simultaneous requests gets true.
+     * Un passager devient conducteur, quand un employé accepte sa demande
+     * (DriverApplicationService::approve). La condition est dans l'UPDATE : un
+     * compte qui n'est plus passager n'est jamais changé.
+     * EN: passenger to driver, when an employee approves. The condition lives in
+     * the UPDATE, so no other role is ever changed.
      */
     public function promoteToDriver(int $id, string $licenseNumber): bool
     {
@@ -131,6 +145,17 @@ class User
         $stmt->execute([$licenseNumber, $id]);
 
         return $stmt->rowCount() === 1;
+    }
+
+    /**
+     * Écrit le rôle et le permis d'un compte. Les règles sont dans
+     * AccountService::changeRole, qui tient le verrou.
+     * EN: writes role and licence; the rules live in AccountService.
+     */
+    public function setRole(int $id, string $role, ?string $licenseNumber): void
+    {
+        $this->db->prepare('UPDATE users SET role = ?, license_number = ? WHERE id = ?')
+            ->execute([$role, $licenseNumber, $id]);
     }
 
     /**

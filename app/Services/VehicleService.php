@@ -34,12 +34,17 @@ class VehicleService
      */
     public function add(int $driverId, array $form): void
     {
-        $vehicle = self::check($form);
+        $this->save($driverId, self::checkComplete($form));
+    }
 
-        if ($vehicle['energy_type'] === null) {
-            throw new Refusal('Véhicule refusé : choisissez une énergie.', 400);
-        }
-
+    /**
+     * Enregistre un véhicule déjà contrôlé.
+     * EN: stores an already validated vehicle.
+     *
+     * @throws Refusal si la plaque est déjà prise.
+     */
+    public function save(int $driverId, array $vehicle): void
+    {
         try {
             $this->vehicles->create(['driver_id' => $driverId] + $vehicle);
         } catch (\PDOException $e) {
@@ -70,6 +75,22 @@ class VehicleService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Comme check(), avec l'énergie obligatoire : le bonus en dépend.
+     * EN: same as check(), energy type required.
+     *
+     * @throws Refusal
+     */
+    public static function checkComplete(array $form): array
+    {
+        $vehicle = self::check($form);
+        if ($vehicle['energy_type'] === null) {
+            throw new Refusal('Véhicule refusé : choisissez une énergie.', 400);
+        }
+
+        return $vehicle;
     }
 
     /**

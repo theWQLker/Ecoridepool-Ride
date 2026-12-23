@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Carpool;
 use App\Models\CreditMovement;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -9,9 +10,10 @@ use PDO;
 
 /**
  * Ce qui arrive à un compte : son ouverture, les crédits qu'il reçoit et le
- * passage de passager à conducteur.
+ * changement de rôle par un admin. Un passager qui veut conduire passe par
+ * DriverApplicationService.
  *
- * EN: account opening, credits received, and passenger to driver.
+ * EN: account opening, credits received, and role changes by an admin.
  */
 class AccountService
 {
@@ -21,6 +23,13 @@ class AccountService
      * EN: roles that travel. A driver is also a passenger on other trips.
      */
     private const TRAVELLER_ROLES = ['user', 'driver'];
+
+    /**
+     * Rôles qu'un admin peut donner. Pas « driver » : un passager devient
+     * conducteur quand un employé accepte sa demande.
+     * EN: roles an admin may grant. "driver" needs an approved application.
+     */
+    private const ROLES_GIVEN_BY_ADMIN = ['user', 'employee', 'admin'];
 
     private User $users;
     private Vehicle $vehicles;
@@ -34,31 +43,43 @@ class AccountService
     }
 
     /**
-     * Ouvre un compte : la ligne du compte, son véhicule s'il conduit, et ses
-     * crédits d'inscription. Tous les chemins de création passent par ici
+     * Ouvre un compte : la ligne du compte, son permis et son véhicule s'il
+     * conduit, et ses crédits d'inscription. Tous les chemins de création passent par ici
      * (/register, /register-driver, employé créé par l'admin).
      *
      * Une seule transaction : avant, un véhicule refusé (plaque déjà prise)
      * laissait un conducteur sans voiture, dont l'email était bloqué.
      *
-     * EN: opens an account in one transaction: user row, vehicle, sign-up
-     * credits. Every account creation goes through here.
+     * EN: opens an account in one transaction: user row, licence, vehicle,
+     * sign-up credits. Every account creation goes through here.
      *
-     * @param array      $user    name, email, password (déjà haché), role, phone_number
+     * @param array      $user    name, email, password (déjà haché), role,
+     *                            phone_number, license_number pour un conducteur
      * @param array|null $vehicle make, model, year, plate, seats, energy_type
-     * @throws Refusal véhicule incorrect
+     * @throws Refusal permis ou véhicule incorrect, email ou plaque déjà pris
      */
     public function register(array $user, ?array $vehicle = null): int
     {
+        $user['license_number'] = $user['role'] === 'driver'
+            ? self::checkLicense($user['license_number'] ?? null)
+            : null;
         if ($vehicle !== null) {
             $vehicle = VehicleService::check($vehicle);
         }
 
         return Transaction::run($this->db, function () use ($user, $vehicle): int {
-            $userId = $this->users->createUser($user);
+            try {
+                $userId = $this->users->createUser($user);
+            } catch (\PDOException $e) {
+                // 1062 : l'email est unique dans la base.
+                if (($e->errorInfo[1] ?? null) === 1062) {
+                    throw new Refusal('Inscription refusée : cet email est déjà utilisé.');
+                }
+                throw $e;
+            }
 
             if ($vehicle !== null) {
-                $this->vehicles->create(['driver_id' => $userId] + $vehicle);
+                (new VehicleService($this->db))->save($userId, $vehicle);
             }
 
             // Un employé ou un admin ne voyage pas : ni crédits, ni mouvement.
@@ -71,34 +92,68 @@ class AccountService
     }
 
     /**
-     * Un passager devient conducteur : son permis, son rôle et son premier
-     * véhicule sont écrits ensemble ou pas du tout. Une plaque déjà prise ne
-     * laisse pas un conducteur sans voiture.
+     * Contrôle un numéro de permis et le met en majuscules.
      *
-     * Le rôle est écrit ici, jamais lu dans le formulaire : ajouter un champ
-     * « role=admin » à la requête ne change rien. Aucun crédit n'est offert,
-     * ceux de l'inscription ont déjà été reçus.
+     * Le format change selon l'année et le pays : on vérifie une forme
+     * plausible, pas que le permis existe.
+     * EN: checks the licence number looks plausible, not that it exists.
      *
-     * EN: a passenger becomes a driver: licence, role and first vehicle in one
-     * transaction. The role is set here, never read from the form.
-     *
-     * @param array $form Champs du formulaire, tels que reçus.
      * @throws Refusal
      */
-    public function becomeDriver(int $userId, array $form): void
+    public static function checkLicense(mixed $value): string
     {
-        $license = is_string($form['license_number'] ?? null) ? strtoupper(trim($form['license_number'])) : '';
-        // Le format change selon l'année et le pays du permis : on vérifie une
-        // forme plausible, pas que le permis existe.
+        $license = is_string($value) ? strtoupper(trim($value)) : '';
         if (!preg_match('/^[A-Z0-9]{5,20}$/D', $license)) {
             throw new Refusal('Permis refusé : le numéro a de 5 à 20 lettres ou chiffres, sans espace.', 400);
         }
 
-        Transaction::run($this->db, function () use ($userId, $license, $form): void {
-            if (!$this->users->promoteToDriver($userId, $license)) {
-                throw new Refusal('Demande refusée : seul un compte passager peut devenir conducteur.');
+        return $license;
+    }
+
+    /**
+     * Un admin change un rôle, ou corrige le permis d'un conducteur.
+     *
+     * Quitter le rôle conducteur efface le permis et les véhicules : ils seront
+     * déclarés de nouveau dans une demande. Impossible dès qu'un trajet existe,
+     * il resterait sans conducteur. Le compte est verrouillé avant la question :
+     * publier un trajet l'attend, à cause de la clé étrangère. Si une
+     * publication passait quand même entre les deux, son véhicule n'existerait
+     * plus et la base la refuserait.
+     *
+     * EN: an admin changes a role, or corrects a driver's licence number.
+     * Leaving the driver role is refused once the account has published a trip.
+     *
+     * @throws Refusal
+     */
+    public function changeRole(int $userId, mixed $role, mixed $license): void
+    {
+        if ($role !== 'driver' && !in_array($role, self::ROLES_GIVEN_BY_ADMIN, true)) {
+            throw new Refusal('Rôle inconnu.', 400);
+        }
+
+        Transaction::run($this->db, function () use ($userId, $role, $license): void {
+            $account = $this->users->lockStatus($userId);
+            if ($account === null) {
+                throw new Refusal('Compte introuvable.', 404);
             }
-            (new VehicleService($this->db))->add($userId, $form);
+
+            if ($role === 'driver') {
+                if ($account['role'] !== 'driver') {
+                    throw new Refusal(
+                        "Changement refusé : un passager devient conducteur quand un employé accepte sa demande, envoyée depuis son profil."
+                    );
+                }
+                $this->users->setRole($userId, 'driver', self::checkLicense($license));
+                return;
+            }
+
+            if ($account['role'] === 'driver') {
+                if ((new Carpool($this->db))->existsForDriver($userId)) {
+                    throw new Refusal('Changement refusé : ce conducteur a des trajets. Vous pouvez suspendre le compte.');
+                }
+                $this->vehicles->deleteAllByDriver($userId);
+            }
+            $this->users->setRole($userId, $role, null);
         });
     }
 

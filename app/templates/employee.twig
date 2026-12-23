@@ -17,11 +17,32 @@
 		{# Barre de navigation fixe | Sticky navigation bar #}
 		<div class="sticky top-16 bg-gray-100 bg-opacity-95 py-3 z-20 mb-6" style="backdrop-filter: blur(4px);">
 			<div class="flex flex-wrap justify-center gap-2">
-				{% for id, label in {'reportsSection': 'Signalements', 'unansweredSection': 'Sans réponse', 'decidedSection': 'Décisions', 'reviewsSection': 'Avis à relire'} %}
+				{% for id, label in {'applicationsSection': 'Demandes pour conduire', 'reportsSection': 'Signalements', 'unansweredSection': 'Sans réponse', 'decidedSection': 'Décisions', 'reviewsSection': 'Avis à relire'} %}
 					<a href="#{{ id }}" class="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm">{{ label }}</a>
 				{% endfor %}
 			</div>
 		</div>
+
+		{# Demandes de passagers qui veulent conduire | Driver applications #}
+		<section id="applicationsSection" class="scroll-mt-32 space-y-4 mb-10">
+			<h3 class="text-xl font-semibold text-green-800">Demandes pour conduire</h3>
+			<p class="text-sm text-gray-600">Vérifiez que les informations déclarées sont complètes et cohérentes. L'application ne peut pas prouver que le permis existe.</p>
+			{% for application in applications %}
+				{% include 'partials/driver-application.twig' with {application: application, open: true} %}
+			{% else %}
+				<p class="text-center text-gray-600">Aucune demande à traiter.</p>
+			{% endfor %}
+			{% if decided_applications is not empty %}
+				<details>
+					<summary class="cursor-pointer text-sm font-semibold text-green-800">Demandes déjà traitées ({{ decided_applications|length }})</summary>
+					<div class="space-y-4 mt-4">
+						{% for application in decided_applications %}
+							{% include 'partials/driver-application.twig' with {application: application, open: false} %}
+						{% endfor %}
+					</div>
+				</details>
+			{% endif %}
+		</section>
 
 		{# Signalements ouverts | Reports waiting for a decision #}
 		<section id="reportsSection" class="scroll-mt-32 space-y-4 mb-10">

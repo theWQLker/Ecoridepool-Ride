@@ -1,0 +1,50 @@
+{# Une demande pour conduire : à traiter (open), ou déjà traitée. Affiche des
+   données personnelles, et le numéro de permis tant qu'elle attend : à n'inclure
+   que dans l'espace employé.
+   EN: one driver application. Personal data and licence number, so employee
+   pages only. #}
+<article class="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-3 text-sm text-gray-700">
+	<div class="flex flex-wrap justify-between gap-2">
+		<strong class="break-words">{{ application.name }}</strong>
+		{% if open %}<span>Demande du {{ application.created_at|date("d/m/Y H:i", "Europe/Paris") }}</span>{% endif %}
+	</div>
+	{% if open %}
+		<div class="grid sm:grid-cols-2 gap-3">
+			<p class="break-words">
+				<strong>Numéro de permis déclaré :</strong><br>{{ application.license_number }}</p>
+			<p class="break-words">
+				<strong>Contact :</strong><br><a href="mailto:{{ application.email }}" class="text-blue-600 hover:underline">{{ application.email }}</a></p>
+			{% set energies = {'electric': 'électrique', 'hybrid': 'hybride', 'gasoline': 'essence', 'diesel': 'diesel'} %}
+			<p class="break-words">
+				<strong>Véhicule déclaré :</strong><br>{{ application.make }} {{ application.model }} ({{ application.year }}), {{ energies[application.energy_type] }}, {{ application.seats }} place{{ application.seats > 1 ? 's' }}</p>
+			<p class="break-words">
+				<strong>Plaque :</strong><br>{{ application.plate }}</p>
+		</div>
+		{# Le serveur refuserait l'accord : l'employé le sait avant de cliquer. #}
+		{% if application.suspended %}
+			<p class="p-3 bg-amber-50 border border-amber-300 rounded">Ce compte est suspendu : la demande ne peut pas être acceptée.</p>
+		{% elseif application.role != 'user' %}
+			<p class="p-3 bg-amber-50 border border-amber-300 rounded">Ce compte n'est plus un compte passager : la demande ne peut pas être acceptée.</p>
+		{% elseif application.plate_taken %}
+			<p class="p-3 bg-amber-50 border border-amber-300 rounded">Cette plaque est déjà enregistrée : la demande ne peut pas être acceptée.</p>
+		{% endif %}
+		<form method="POST" action="/employee/driver-applications/{{ application.id }}/approve" onsubmit="return confirm('Accepter ? Ce compte pourra publier des trajets.')">{% include 'partials/csrf.twig' %}
+			<button class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">Accepter la demande</button>
+		</form>
+		<form method="POST" action="/employee/driver-applications/{{ application.id }}/reject" class="space-y-2">{% include 'partials/csrf.twig' %}
+			<label class="block">Motif du refus, lu par le demandeur
+				<textarea name="reason" required maxlength="{{ constant('App\\Services\\DriverApplicationService::MAX_REASON_LENGTH') }}" rows="2" class="w-full border border-gray-300 p-2 rounded"></textarea></label>
+			<button class="w-full bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded">Refuser la demande</button>
+		</form>
+	{% else %}
+		<p class="break-words">{{ application.make }} {{ application.model }} ({{ application.year }}), {{ application.plate }}</p>
+		<p>
+			<strong>Décision :</strong>
+			{{ application.status == 'approved' ? 'acceptée' : 'refusée' }},
+			le {{ application.decided_at|date("d/m/Y H:i", "Europe/Paris") }} par {{ application.decided_by_name }}.
+		</p>
+		{% if application.decision_reason %}
+			<p class="p-3 bg-gray-50 rounded break-words"><strong>Motif :</strong> {{ application.decision_reason }}</p>
+		{% endif %}
+	{% endif %}
+</article>

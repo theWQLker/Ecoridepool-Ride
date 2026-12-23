@@ -7,11 +7,13 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
 use Slim\Views\Twig;
 use App\Models\CreditMovement;
+use App\Models\DriverApplication;
 use App\Models\Review;
 use App\Models\RideRequest;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AccountService;
+use App\Services\DriverApplicationService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
 use PDO;
@@ -83,6 +85,11 @@ class ProfileController
             $vehicles = (new Vehicle($this->db))->findAllByDriver((int) $userId);
         }
 
+        /* Si passager : sa demande pour conduire, s'il en a envoyé une. */
+        $application = $user['role'] === 'user'
+            ? (new DriverApplication($this->db))->latestFor((int) $userId)
+            : null;
+
         /* 6) Message laissé par update() -----------------------------
            FR : update() redirige vers cette page ; le message n'était
                 jamais transmis à la vue. On le lit puis on le retire, pour
@@ -106,6 +113,7 @@ class ProfileController
             'reviews_written'   => $reviewsWritten,
             'reviews_received'  => $reviewsReceived,
             'vehicles'          => $vehicles,
+            'application'       => $application,
             'has_credits'       => AccountService::travels($user['role']),
             'history'           => $history,
             'free_km_used'      => in_array('free_km', array_column($history, 'type'), true),
@@ -180,22 +188,18 @@ class ProfileController
     }
 
     /**
-     * Un passager devient conducteur, avec son permis et son premier véhicule.
-     * EN: a passenger becomes a driver.
+     * Un passager demande à conduire, avec son permis et son premier véhicule.
+     * Rien ne change dans sa session : il reste passager jusqu'à l'accord.
+     * EN: a passenger applies to drive, and stays a passenger until approval.
      */
-    public function becomeDriver(Request $request, Response $response): Response
+    public function applyToDrive(Request $request, Response $response): Response
     {
         $form = (array) $request->getParsedBody();
 
         return $this->accountAction($response, function (AccountService $accounts, int $userId) use ($form): string {
-            $accounts->becomeDriver($userId, $form);
+            (new DriverApplicationService($this->db))->apply($userId, $form);
 
-            // Le menu suit dès la page suivante. Ce n'est pas ce qui donne les
-            // droits : RoleMiddleware relit le rôle en base à chaque requête.
-            // EN: for the menu only, access rights are read from the database.
-            $_SESSION['user']['role'] = 'driver';
-
-            return 'Vous êtes maintenant conducteur. Vous pouvez publier un trajet, et toujours réserver chez un autre conducteur.';
+            return 'Demande envoyée. Un employé va la vérifier. En attendant, vous restez passager et vous pouvez réserver.';
         });
     }
 

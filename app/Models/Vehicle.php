@@ -59,6 +59,28 @@ class Vehicle
     }
 
     /**
+     * Cette plaque est-elle déjà enregistrée ?
+     * EN: is this plate already registered?
+     */
+    public function plateExists(string $plate): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM vehicles WHERE plate = ?');
+        $stmt->execute([$plate]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Supprime les véhicules d'un compte qui ne conduit plus. Refusé par la clé
+     * étrangère si l'un d'eux a servi à un trajet.
+     * EN: deletes every vehicle of an account that no longer drives.
+     */
+    public function deleteAllByDriver(int $driverId): void
+    {
+        $this->db->prepare('DELETE FROM vehicles WHERE driver_id = ?')->execute([$driverId]);
+    }
+
+    /**
      * Supprime un véhicule de ce conducteur. Le propriétaire est dans la
      * requête : changer l'id dans l'URL ne supprime pas la voiture d'un autre.
      * EN: deletes a driver's own vehicle; false if it is not theirs.

@@ -106,6 +106,10 @@ class RoleMiddleware implements MiddlewareInterface
 
         // La session suit la base : menus et contrôleurs voient le vrai rôle.
         $_SESSION['user']['role'] = $compte['role'];
+        // Les vues ont reçu l'utilisateur au démarrage, avant cette lecture. Sans
+        // cette ligne, un passager accepté verrait encore l'ancien menu sur la
+        // première page. EN: views got the user before this read, refresh it.
+        $this->container->get('view')->getEnvironment()->addGlobal('user', $_SESSION['user']);
 
         if (!$this->roleAutorise($compte['role'])) {
             return (new SlimResponse())->withStatus(403);
