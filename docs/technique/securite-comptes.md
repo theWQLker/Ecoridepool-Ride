@@ -34,8 +34,7 @@ mais le temps est le même.
 
 ## 3. Les règles d'un nouveau compte
 
-Une seule classe, `AccountRules`, sert à l'inscription, à `/register-driver` et à la
-création d'un employé. Le formulaire lit les mêmes constantes. Un refus reçoit 400 avec
+Une seule classe, `AccountRules`, sert à l'inscription et à la création d'un employé. Le formulaire lit les mêmes constantes. Un refus reçoit 400 avec
 une phrase claire, et rien n'est écrit en base.
 
 | Champ | Règle |

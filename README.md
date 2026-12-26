@@ -136,9 +136,9 @@ docker compose run --rm db-tools backup.sh
 docker compose run --rm db-tools restore.sh <file> --ecraser
 ```
 
-The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md), driving and booking with one account in [docs/technique/double-role.md](docs/technique/double-role.md), driver applications in [docs/technique/validation-conducteur.md](docs/technique/validation-conducteur.md) (in French).
+The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md), driving and booking with one account in [docs/technique/double-role.md](docs/technique/double-role.md), driver applications in [docs/technique/validation-conducteur.md](docs/technique/validation-conducteur.md), and what was removed as unused in [docs/technique/nettoyage.md](docs/technique/nettoyage.md) (in French).
 
-A database created before passenger validation is updated with `database/migration-validation-passager.sql`, then `database/migration-validation-conducteur.sql` for driver applications; follow sections 10 and 11 of [docs/deploiement.md](docs/deploiement.md).
+A database created before passenger validation is updated with `database/migration-validation-passager.sql`, then `database/migration-validation-conducteur.sql` for driver applications and `database/migration-nettoyage.sql`, which drops the unused licence number column; follow sections 10 to 12 of [docs/deploiement.md](docs/deploiement.md).
 
 ---
 

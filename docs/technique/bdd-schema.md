@@ -91,7 +91,7 @@ Le MCD parle avec les mots du métier, les tables gardent les noms du code :
 
 Clé primaire en **gras**, clé étrangère précédée de `#`.
 
-- users (**id**, name, email *unique*, password, role, phone_number, license_number *plus utilisé*, driver_commitment_at *facultatif*, suspended, driver_rating, credits, created_at)
+- users (**id**, name, email *unique*, password, role, phone_number, driver_commitment_at *facultatif*, suspended, driver_rating, credits, created_at)
 - vehicles (**id**, #driver_id → users, make, model, year, plate *unique*, energy_type, seats, created_at)
 - carpools (**id**, #driver_id → users, #vehicle_id → vehicles, pickup_location, dropoff_location, departure_time, distance_km, duration_min, price_per_seat, total_seats, occupied_seats, status, created_at, updated_at)
 - ride_requests (**id**, #passenger_id → users, #driver_id → users, #carpool_id → carpools, pickup_location, dropoff_location, passenger_count, price_per_seat, commission, status, created_at, completed_at, report_comment, #decided_by → users *facultatif*, decided_at), *unique (passenger_id, carpool_id)*
@@ -146,7 +146,6 @@ erDiagram
     VARCHAR_255 password "hash bcrypt"
     ENUM role "user, driver, employee, admin"
     VARCHAR_20 phone_number "NULL"
-    VARCHAR_255 license_number "NULL, plus utilisé"
     DATETIME driver_commitment_at "NULL"
     TINYINT_1 suspended "0"
     DECIMAL_3_2 driver_rating "NULL ou 1 à 5"
@@ -245,7 +244,7 @@ erDiagram
 | **Listes fermées pour les statuts et l'énergie** | `canceled` et `cancelled` cohabitaient, et le filtre « essence » ne trouvait pas toutes les voitures. |
 | **Une demande conducteur a sa propre table** | Un compte peut avoir plusieurs demandes, avec une réponse chacune. Des colonnes dans `users` n'en garderaient qu'une, et un véhicule non accepté n'a rien à faire dans `vehicles`. |
 | **La date de l'engagement est dans `users`** | L'inscription directe n'a pas de demande : `users` est le seul endroit commun aux deux chemins. NULL veut dire passager, ou conducteur inscrit avant la case. |
-| **`users.license_number` reste, sans être utilisé** | L'application ne demande plus de numéro de permis. La colonne permet encore de revenir à l'ancien code. Sa suppression est prévue plus tard. |
+| **Pas de numéro de permis** | L'application ne peut pas le vérifier et n'en a pas besoin. La colonne `users.license_number` a été retirée, voir [nettoyage.md](nettoyage.md). |
 | **Plateforme sans compte (`user_id` NULL)** | Elle n'a ni email ni mot de passe. Un faux compte apparaîtrait dans la liste de l'admin. |
 
 Les autres choix sont expliqués en commentaire dans `schema.sql`.

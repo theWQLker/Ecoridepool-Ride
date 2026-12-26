@@ -80,9 +80,10 @@ Le diagramme de séquence est dans
   jour. Après un accord, c'est la date d'**envoi** de la demande, car la case a été
   cochée à ce moment-là. Les conducteurs déjà inscrits n'ont pas de date : je n'en
   invente pas.
-- **L'ancienne colonne `users.license_number` reste pour l'instant.** Le nouveau code ne
-  la lit plus et ne l'écrit plus. Elle permet de revenir à l'ancien code. Sa suppression
-  est prévue dans une autre migration ([déploiement](../deploiement.md), section 11).
+- **L'ancienne colonne `users.license_number` n'a pas été supprimée en même temps.** Le
+  nouveau code ne la lisait plus et ne l'écrivait plus, mais elle permettait de revenir à
+  l'ancien code. Je l'ai retirée ensuite, dans une autre migration
+  ([nettoyage.md](nettoyage.md)).
 - **L'admin ne peut pas nommer un conducteur.** Cela contournerait la demande.
 - **Un conducteur sans trajet peut changer de rôle.** Ses véhicules sont alors retirés,
   il en déclarera un dans une nouvelle demande. Avec des trajets, le
@@ -102,7 +103,8 @@ Le diagramme de séquence est dans
   tableau, elle donne 400 et rien n'est écrit.
 - Un `license_number` ajouté à la main dans une requête n'est pas lu.
 - `/register` et `/register-driver` renvoyaient le détail de l'erreur SQL. Le détail
-  va maintenant dans les logs, la réponse dit seulement ce qu'il faut corriger.
+  va maintenant dans les logs, la réponse dit seulement ce qu'il faut corriger. Depuis,
+  `/register-driver` a été retirée : elle faisait la même chose que `/register`.
 
 ## 6. Jeu d'essai
 
@@ -159,7 +161,7 @@ Dans `database/seed.sql`, Théo (`user6@ecoride.com`) a une demande en attente e
   de mail quand l'employé répond.
 - Les demandes refusées sont gardées sans limite de durée, avec leur véhicule et leur
   motif.
-- Les numéros de permis déjà enregistrés restent dans l'ancienne colonne jusqu'à sa
-  suppression.
+- Les numéros de permis déjà enregistrés restaient dans l'ancienne colonne. Retirée depuis,
+  voir [nettoyage.md](nettoyage.md).
 - Ces essais n'ont pas été faits sur la base en ligne. Les principaux sont automatiques
   depuis ([securite-comptes.md](securite-comptes.md)), pas les actions simultanées.
