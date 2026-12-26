@@ -36,7 +36,6 @@ FROM vendor AS tests
 RUN composer install --no-interaction --no-progress --prefer-dist
 COPY app     ./app
 COPY public  ./public
-COPY scripts ./scripts
 COPY tests   ./tests
 COPY phpunit.xml ./
 CMD ["vendor/bin/phpunit"]
