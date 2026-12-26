@@ -17,7 +17,7 @@ de permis des premiers conducteurs.
 | L'ancien modèle « demande, puis acceptation par le conducteur » | `Ride.php`, `acceptRide`, `completeRide`, la partie de `Carpool` qui lisait la table `rides` |
 | Une route qui doublait `/register` | `POST /register-driver` et `DriverController` |
 | Des méthodes et des imports jamais utilisés | `updateProfile`, `ReviewController::moderate` |
-| Quatre vues et leur script | `carpool.twig`, `driver-carpools.twig`, `driver-requests.twig`, `ride-history.twig` |
+| Quatre vues et leur script | `active-rides.twig`, `carpool.twig`, `driver-carpools.twig`, `ride-history.twig` |
 | Un script et une feuille de style jamais chargés | `register copy.js`, `style.css` |
 | Des fichiers de travail | listes de fichiers, script de 2025, `data/`, essai de connexion MongoDB |
 | Des images jamais affichées | 19 captures de l'ancienne interface, deux logos |
