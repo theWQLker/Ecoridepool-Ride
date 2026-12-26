@@ -9,7 +9,6 @@ use App\Services\ReviewService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Container\ContainerInterface;
-use PDO;
 
 class ReviewController
 {
@@ -52,25 +51,6 @@ class ReviewController
         return $response->withHeader('Location', '/rides')->withStatus(302);
     }
 
-
-    /**
-     * View reviews awaiting approval (Employee)
-     * Voir les avis en attente de validation (Employé)
-     */
-    public function moderate(Request $request, Response $response): Response
-    {
-        $stmt = $this->db->query("SELECT rr.*, u.name AS author_name, r.pickup_location, r.dropoff_location
-                                   FROM ride_reviews rr
-                                   JOIN users u ON rr.user_id = u.id
-                                   JOIN rides r ON rr.ride_id = r.id
-                                   WHERE rr.status = 'pending'");
-
-        $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        return $this->view->render($response, 'moderate-reviews.twig', [
-            'reviews' => $reviews
-        ]);
-    }
 
     /**
      * Formulaire d'avis pour un trajet terminé.
