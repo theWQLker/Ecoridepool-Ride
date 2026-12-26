@@ -240,21 +240,6 @@ class User
     }
 
     /**
-     * Update user profile (email, name, password...)
-     * Mettre à jour le profil utilisateur (email, name, mot de passe...)
-     */
-    public function updateProfile(int $id, array $data): bool
-    {
-        $stmt = $this->db->prepare("UPDATE users SET email = :email, name = :name, password = :password WHERE id = :id");
-        return $stmt->execute([
-            'email' => $data['email'],
-            'name' => $data['name'],
-            'password' => $data['password'],
-            'id' => $id
-        ]);
-    }
-
-    /**
      * Delete a user by ID
      * Supprimer un utilisateur par ID
      */
