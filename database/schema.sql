@@ -37,10 +37,6 @@ CREATE TABLE users (
   password       VARCHAR(255) NOT NULL,
   role           ENUM('user', 'driver', 'employee', 'admin') NOT NULL,
   phone_number   VARCHAR(20)  NULL,
-  -- N'est plus lue ni écrite : l'application ne demande plus de numéro de permis.
-  -- Gardée pour que l'ancien code marche encore si on revient en arrière. À
-  -- supprimer dans une migration suivante (docs/deploiement.md, section 11).
-  license_number VARCHAR(255) NULL,
   -- Quand le conducteur a certifié avoir un permis valide et une voiture assurée.
   -- NULL : passager, ou conducteur inscrit avant que la case existe.
   driver_commitment_at DATETIME NULL,
