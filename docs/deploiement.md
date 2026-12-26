@@ -113,7 +113,7 @@ Contrôles :
 
 Si `/health` renvoie 503, la ligne `"mysql":"error"` ou `"mongodb":"error"` dit
 quelle base ne répond pas. Le détail de l'erreur est dans la sortie du conteneur
-(jamais dans la réponse HTTP, voir section 12).
+(jamais dans la réponse HTTP, voir section 13).
 
 ## 5. Créer le service sur Render (une seule fois)
 
@@ -122,7 +122,7 @@ quelle base ne répond pas. Le détail de l'erreur est dans la sortie du contene
 3. Choisir **Git Provider** › GitHub, autoriser Render à lire le dépôt
    `theWQLker/Ecoridepool-Ride`, le sélectionner.
 4. Remplir le formulaire :
-   - **Name** : `ecoridepool` (devient `https://ecoridepool.onrender.com`,
+   - **Name** : `ecoridepool-ride` (devient `https://ecoridepool-ride.onrender.com`,
      ou une variante si le nom est pris) ;
    - **Language** : `Docker` (Render détecte le `Dockerfile` à la racine) ;
    - **Branch** : `main` ;
@@ -438,7 +438,7 @@ validation, et ne les paierait jamais. Sinon, restaurer aussi la sauvegarde de
 l'étape 1 : ce qui a été fait depuis est perdu.
 
 Essayé en local sur TiDB v8.5.3 avec les `CHECK` activées : étapes 1 à 3 et 5
-avec ces commandes, sans TLS. Pas encore fait en ligne.
+avec ces commandes, sans TLS. Fait en ligne le 22 décembre 2026.
 
 ## 11. Mettre à jour la base pour la validation des conducteurs
 
@@ -455,7 +455,7 @@ Aucun compte, crédit ou rôle ne change. Les conducteurs restent conducteurs.
 
 `users.license_number` **reste en ligne**, avec ses valeurs, mais le nouveau code ne la
 lit plus et ne l'écrit plus. La supprimer maintenant casserait l'ancien code. Elle sera
-supprimée par une migration à part, quand on ne voudra plus revenir en arrière.
+supprimée par une migration à part, la section 12.
 
 **La base d'abord, le code ensuite.** L'ancien code ne connaît ni la table ni la
 colonne et continue de marcher. L'inverse non : l'inscription, le profil d'un passager
@@ -503,10 +503,67 @@ devenir conducteur sans accord.
 
 Essayé en local sur TiDB v8.5.3 avec les `CHECK` activées, sur une base remplie avec
 l'ancien schéma : migration lancée trois fois, puis reprise après un arrêt au milieu,
-ancien code avant et après. Pas
-encore fait en ligne.
+ancien code avant et après. Fait
+en ligne le 23 décembre 2026.
 
-## 12. Contraintes de l'hébergement et décisions prises
+## 12. Mettre à jour la base pour le nettoyage
+
+Une case à cocher remplace le numéro de permis depuis la section 11. La colonne
+`users.license_number` ne sert donc plus : le script la retire
+([explications](technique/nettoyage.md)).
+
+**Les numéros de permis enregistrés sont effacés.** C'est voulu : ce sont des données
+personnelles dont l'application n'a plus besoin. Aucun compte, rôle, trajet ou crédit
+ne change.
+
+**Le code d'abord, la base ensuite.** L'inverse de la section 11, parce qu'ici on
+enlève. Le code en ligne depuis le 23 décembre 2026 et le nouveau marchent tous les deux
+avec et sans la colonne : l'ordre ne casse rien. Mais supprimer une colonne ne s'annule
+pas. On le fait donc en dernier, quand le nouveau code est en ligne et vérifié.
+
+La section 11 doit déjà être faite. Prendre un moment sans visite. Définir
+`en_ligne` et `sql` (section 8) avec `DB_NAME=ecoridepool_prod`, depuis un dépôt à
+jour.
+
+```bash
+migrer() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < migration-nettoyage.sql'; }
+controler() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < checks.sql'; }
+```
+
+1. **Déployer le code** : fusion sur `main`, attendre le statut **Live**, puis
+   `/health` à 200 et une connexion.
+2. **Noter les chiffres d'avant** :
+   `sql "$DB_NAME" -e "SELECT COUNT(license_number) AS permis, COUNT(*) AS comptes, SUM(credits) AS credits FROM users"`.
+3. **Sauvegarder** : `en_ligne backup.sh`. Attendu : `Sauvegarde écrite : … (7 tables)`.
+   Sans ce fichier, on s'arrête là.
+4. **Migrer** : `migrer`. Attendu : 0 colonne `license_number`, et les mêmes comptes et
+   la même somme de crédits qu'à l'étape 2. TiDB peut afficher les lignes dans un autre
+   ordre.
+5. **Contrôler** : `controler`. Attendu : 0 partout dans les deux premiers tableaux, et
+   `reste` à 0 dans le troisième.
+6. **Essayer** : `/health`, une connexion, puis `/profile`.
+
+**Si la migration échoue**, lire l'erreur et relancer `migrer`. Il n'y a qu'une étape,
+et le script regarde d'abord si la colonne existe : le relancer est sans danger.
+
+**Retour arrière.** Avant l'étape 4, redéployer l'ancien code suffit. Après :
+
+- **Pour le code**, il n'y a rien à faire dans la base : la version du 23 décembre 2026
+  marche sans la colonne. Une version plus ancienne, avec le numéro de permis, ne
+  marcherait plus. Il faudrait d'abord recréer une colonne vide :
+  `sql "$DB_NAME" -e "ALTER TABLE users ADD COLUMN license_number VARCHAR(255) NULL"`.
+- **Pour les numéros**, seule la sauvegarde de l'étape 3 les a encore. La restaurer
+  remplace toute la base : ce qui a été fait sur le site depuis est perdu.
+
+La sauvegarde contient les numéros effacés. L'effacer aussi, une fois le site vérifié.
+
+Essayé en local sur MySQL 8.0 et TiDB v8.5.3, sur une base remplie avec l'ancien schéma
+et des numéros inventés : migration lancée deux fois, sauvegarde restaurée puis migration
+relancée, ancien et nouveau code avec et sans la colonne. Pas encore fait en ligne.
+
+## 13. Contraintes de l'hébergement et décisions prises
 
 | Contrainte de Render (offre gratuite) | Décision |
 |---|---|
