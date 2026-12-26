@@ -80,7 +80,7 @@
 			<p class="petit sec" id="aide-prix">Laissé vide, le prix conseillé s'applique.</p>
 			<dl class="lignes">
 				<div><dt>Commission EcoRide</dt><dd>{{ commission }} par place</dd></div>
-				<div><dt>Vous recevez</dt><dd data-prix="net">{{ calcul ? calcul - commission ~ ' par place' : 'votre prix moins ' ~ commission }}</dd></div>
+				<div><dt>Vous recevez</dt><dd data-prix="net">{{ calcul ? (calcul - commission) ~ ' par place' : 'votre prix moins ' ~ commission }}</dd></div>
 				<div data-prix="total-ligne"{{ calcul and places matches '/^[1-9]$/' ? '' : ' hidden' }}><dt>Si toutes les places sont prises</dt><dd data-prix="total">{{ calcul and places matches '/^[1-9]$/' ? (calcul - commission) * places ~ ' crédits' }}</dd></div>
 			</dl>
 			<button type="submit" class="bouton principal large">{{ carpool_id ? 'Enregistrer le trajet' : 'Publier le trajet' }}</button>
