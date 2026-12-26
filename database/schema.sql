@@ -69,7 +69,8 @@ CREATE TABLE vehicles (
   -- Liste fermée : le filtre écologique et le bonus dépendent de cette valeur.
   -- En texte libre, « petrol » et « gasoline » cohabitaient et le filtre
   -- « Petrol » ne trouvait pas les voitures inscrites en « gasoline ».
-  -- NULL : /register-driver ne demande pas l'énergie.
+  -- NULL : une ancienne route d'inscription ne demandait pas l'énergie. Le
+  -- formulaire la demande toujours, donc un véhicule ajouté maintenant en a une.
   energy_type ENUM('electric', 'hybrid', 'gasoline', 'diesel') NULL,
   seats       TINYINT UNSIGNED  NOT NULL,
   created_at  TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,

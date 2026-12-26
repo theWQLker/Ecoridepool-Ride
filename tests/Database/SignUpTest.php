@@ -7,8 +7,8 @@ use PHPUnit\Framework\Attributes\TestDox;
 use Tests\DatabaseTestCase;
 
 /**
- * Les trois chemins qui créent un compte suivent les mêmes règles.
- * EN: the three ways of creating an account follow the same rules.
+ * Les deux chemins qui créent un compte suivent les mêmes règles.
+ * EN: both ways of creating an account follow the same rules.
  */
 final class SignUpTest extends DatabaseTestCase
 {
@@ -23,11 +23,11 @@ final class SignUpTest extends DatabaseTestCase
 
     #[TestDox('Inscription refusée sans rien écrire : $_dataName')]
     #[DataProvider('refusedSignUps')]
-    public function testRefusedSignUpWritesNothing(string $path, array $changes): void
+    public function testRefusedSignUpWritesNothing(array $changes): void
     {
         $before = $this->rowCounts();
 
-        $response = $this->send('POST', $path, $changes + self::vehicleForm() + self::signUpForm());
+        $response = $this->send('POST', '/register', $changes + self::vehicleForm() + self::signUpForm());
 
         $this->assertSame(400, $response->getStatusCode(), (string) $response->getBody());
         $this->assertSame($before, $this->rowCounts());
@@ -36,13 +36,13 @@ final class SignUpTest extends DatabaseTestCase
     public static function refusedSignUps(): array
     {
         return [
-            'mot de passe faible' => ['/register', ['password' => 'abc', 'password_confirm' => 'abc']],
-            'confirmation différente' => ['/register', ['password_confirm' => 'Autre#Passe2026']],
-            'email invalide' => ['/register', ['email' => 'lea']],
-            'tableau au lieu d’un texte' => ['/register', ['name' => ['Léa']]],
-            'rôle admin' => ['/register', ['role' => 'admin']],
-            'conducteur sans engagement' => ['/register', ['role' => 'driver', 'driver_commitment' => null]],
-            'conducteur direct, mot de passe faible' => ['/register-driver', ['password' => 'abc', 'password_confirm' => 'abc']],
+            'mot de passe faible' => [['password' => 'abc', 'password_confirm' => 'abc']],
+            'confirmation différente' => [['password_confirm' => 'Autre#Passe2026']],
+            'email invalide' => [['email' => 'lea']],
+            'tableau au lieu d’un texte' => [['name' => ['Léa']]],
+            'rôle admin' => [['role' => 'admin']],
+            'conducteur sans engagement' => [['role' => 'driver', 'driver_commitment' => null]],
+            'conducteur, mot de passe faible' => [['role' => 'driver', 'password' => 'abc', 'password_confirm' => 'abc']],
         ];
     }
 

@@ -4,7 +4,6 @@ use Slim\App;
 use Slim\Views\Twig;
 use App\Controllers\UserController;
 use App\Controllers\CarpoolController;
-use App\Controllers\DriverController;
 use App\Controllers\RideController;
 use App\Controllers\AdminController;
 use App\Controllers\ReviewController;
@@ -76,7 +75,6 @@ return function (App $app) {
         'redirect' => ReturnPath::clean($req->getQueryParams()['redirect'] ?? null),
     ]));
     $app->post('/register', [UserController::class, 'register']);
-    $app->post('/register-driver', [DriverController::class, 'registerDriver']);
 
     // =========================
     // COMPTE CONNECTÉ ET ACTIF – profil, historique, réservation, avis
