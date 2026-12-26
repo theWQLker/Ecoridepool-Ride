@@ -58,7 +58,7 @@ RUN echo "expose_php = Off" > /usr/local/etc/php/conf.d/zz-securite.ini \
  && sed -ri 's/^ServerTokens .*/ServerTokens Prod/; s/^ServerSignature .*/ServerSignature Off/' \
       /etc/apache2/conf-available/security.conf
 
-# La racine web est public/ : app/, vendor/ et data/ restent hors d'atteinte
+# La racine web est public/ : app/ et vendor/ restent hors d'atteinte
 # du navigateur.
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
