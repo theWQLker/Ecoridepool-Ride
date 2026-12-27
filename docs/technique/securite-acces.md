@@ -108,7 +108,7 @@ Trois de ces routes étaient **hors de tout groupe** : le middleware de
 absente des dumps. Une route supprimée ne peut plus être attaquée. Conséquence :
 plus aucune route n'atteint la table `rides` ; ce qui la lit encore (`Ride`,
 trois méthodes de `Carpool`, `DriverController`, `RideController::acceptRide`)
-est du code mort, pour `feature/nettoyage`.
+est du code mort, retiré depuis ([nettoyage.md](nettoyage.md)).
 
 **CSRF : un jeton par session, ajouté à chaque `fetch` au même endroit.**
 La Guard de `slim/csrf` refuse (400) tout `POST`, `PUT`, `DELETE`, `PATCH` sans
@@ -228,14 +228,14 @@ La quatrième, **depuis quel état ?**, est une autre tranche.
 ## 6. Ce qui reste, hors de cette tranche
 
 - Liens du menu vers `/ride-history` et `/driver/ride-history` : aucune route,
-  donc 404 : `feature/nettoyage`.
+  donc 404 : retirés depuis.
 - Transitions de statut (`resolve` seulement depuis `disputed`, démarrage
   seulement depuis `upcoming`, double paiement) : `feature/cycle-de-vie-trajet`.
 - Messages SQL bruts des autres contrôleurs, faux avis (`target_id` du
   formulaire), énumération de comptes à la connexion : corrigés depuis, voir
   [securite-comptes.md](securite-comptes.md).
 - Code mort (`rides`, `carpool.twig`, `ride-history.twig`,
-  `driver-carpools.twig`) : `feature/nettoyage`.
+  `driver-carpools.twig`) : retiré depuis, voir [nettoyage.md](nettoyage.md).
 - Chart.js et Tailwind chargés depuis un CDN : retirés depuis, voir
   [ui-refonte-interne.md](ui-refonte-interne.md).
 - Comptes hors jeu d'essai dans TiDB (8 lignes) et `employee2` absent :

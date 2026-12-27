@@ -79,7 +79,8 @@ Après un changement de `composer.lock` ou du `Dockerfile`, il faut reconstruire
 - Pas essayé contre TiDB Cloud ni Atlas : après la mise en ligne, ouvrir `/health`,
   se connecter et enregistrer une préférence.
 - L'audit ne connaît que les failles déjà publiées. GitHub le lance à chaque pull request.
-- `firebase/php-jwt` reste installé alors que rien ne l'utilise.
+- `firebase/php-jwt` restait installé alors que rien ne l'utilise. Retiré depuis, voir
+  [nettoyage.md](nettoyage.md).
 
 ## 7. Suite : une alerte trouvée par GitHub, 23 décembre 2026
 

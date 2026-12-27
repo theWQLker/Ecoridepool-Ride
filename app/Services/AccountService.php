@@ -52,7 +52,7 @@ class AccountService
     /**
      * Ouvre un compte : la ligne du compte, son engagement et son véhicule
      * s'il conduit, et ses crédits d'inscription. Tous les chemins de création passent par ici
-     * (/register, /register-driver, employé créé par l'admin).
+     * (/register, employé créé par l'admin).
      *
      * Une seule transaction : avant, un véhicule refusé (plaque déjà prise)
      * laissait un conducteur sans voiture, dont l'email était bloqué.

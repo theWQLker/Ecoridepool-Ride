@@ -130,7 +130,7 @@ actuel sont dans [`bdd-schema.md`](bdd-schema.md), section 8.
   `mailpit` sont publiés, pas ceux de MySQL ni de MongoDB). En ligne, les identifiants
   viennent des variables d'environnement de Render.
 - **Rien de local n'entre dans l'image.** `.dockerignore` exclut les `.env`,
-  `data/`, `database/` et `backups/` : les scripts SQL sont montés au
+  `database/` et `backups/` : les scripts SQL sont montés au
   démarrage, jamais copiés dans l'image qui part en production.
 
 ## 6. Ce qui reste, hors de cette tranche

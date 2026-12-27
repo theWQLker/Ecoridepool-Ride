@@ -6,4 +6,4 @@ Disallow: /profile
 Disallow: /review
 Disallow: /rides
 
-Sitemap: https://ecoridepool.onrender.com/sitemap.xml
+Sitemap: https://ecoridepool-ride.onrender.com/sitemap.xml

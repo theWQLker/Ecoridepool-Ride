@@ -112,8 +112,8 @@ un `PDO`. Seul le moment de la connexion a bougé.
 - **`/health` est public et sans authentification.** Il ne renvoie que `ok` ou
   `error` par base. Jamais de message d'exception, d'hôte, de port ni de nom de
   base : ces informations aideraient un attaquant à viser les bases.
-  L'audit (`AUDIT-DWWM.md`) relève déjà ce défaut ailleurs : `$e->getMessage()`
-  renvoyé au client dans `UserController`.
+  Le même défaut existait dans `UserController`, qui renvoyait `$e->getMessage()`
+  au client. C'est corrigé : le détail ne va plus que dans les logs.
 - **Affichage des erreurs.** Avant, `display_errors=1` et
   `displayErrorDetails=true` montraient à n'importe quel visiteur les traces PHP
   et les messages PDO bruts. Avec `APP_ENV=production`, Slim affiche une page

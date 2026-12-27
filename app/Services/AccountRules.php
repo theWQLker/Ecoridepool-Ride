@@ -5,7 +5,7 @@ namespace App\Services;
 /**
  * Ce qu'un compte doit contenir : nom, email, téléphone, mot de passe.
  *
- * Une seule source pour /register, /register-driver et la création d'un employé.
+ * Une seule source pour /register et la création d'un employé.
  * Le formulaire reprend ces constantes pour aider la personne ; ici, le serveur
  * décide, car une requête directe ne passe pas par la page.
  *

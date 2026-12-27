@@ -6,7 +6,6 @@ use App\Services\AccountRules;
 use App\Services\AccountService;
 use App\Services\PrefsService;
 use App\Services\Refusal;
-use App\Services\VehicleService;
 use App\Twig\CsrfExtension;
 use App\Twig\FrenchExtension;
 use DI\Container;

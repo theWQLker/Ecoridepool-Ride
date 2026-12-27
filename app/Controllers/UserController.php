@@ -247,16 +247,6 @@ class UserController
 
 
     /**
-     * Update profile (stub – to be implemented)
-     * Mise à jour du profil (à compléter)
-     */
-    public function updateProfile($request, $response)
-    {
-        $data = $request->getParsedBody();
-        return $response->withJson(['message' => 'Profile updated (stub)']);
-    }
-
-    /**
      * JSON response wrapper
      * Envoi d'une réponse JSON
      */

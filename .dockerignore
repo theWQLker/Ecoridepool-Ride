@@ -4,8 +4,6 @@
 **/.env
 vendor
 node_modules
-docker
-data
 database
 backups
 docs

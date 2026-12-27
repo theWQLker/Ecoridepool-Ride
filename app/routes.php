@@ -1,10 +1,8 @@
 <?php
 
 use Slim\App;
-use Slim\Views\Twig;
 use App\Controllers\UserController;
 use App\Controllers\CarpoolController;
-use App\Controllers\DriverController;
 use App\Controllers\RideController;
 use App\Controllers\AdminController;
 use App\Controllers\ReviewController;
@@ -13,13 +11,9 @@ use App\Controllers\ProfileController;
 use App\Controllers\HealthController;
 use App\Middleware\RoleMiddleware;
 use App\Services\ReturnPath;
-use Psr\Container\ContainerInterface;
-use Psr\Http\Message\ServerRequestInterface as Request;
-use Psr\Http\Message\ResponseInterface     as Response;
 
 return function (App $app) {
     $container = $app->getContainer();
-    $twig = Twig::create(__DIR__ . '/../app/templates');
     $twig = $container->get('view');
 
     if (session_status() === PHP_SESSION_NONE) session_start();
@@ -76,7 +70,6 @@ return function (App $app) {
         'redirect' => ReturnPath::clean($req->getQueryParams()['redirect'] ?? null),
     ]));
     $app->post('/register', [UserController::class, 'register']);
-    $app->post('/register-driver', [DriverController::class, 'registerDriver']);
 
     // =========================
     // COMPTE CONNECTÉ ET ACTIF – profil, historique, réservation, avis

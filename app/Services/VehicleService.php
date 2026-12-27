@@ -32,7 +32,7 @@ class VehicleService
 
     private Vehicle $vehicles;
 
-    public function __construct(private PDO $db)
+    public function __construct(PDO $db)
     {
         $this->vehicles = new Vehicle($db);
     }

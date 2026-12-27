@@ -252,11 +252,11 @@ la laisser en attente.
   passagers.
 - `AdminController::deleteUser` écrit `canceled` dans `ride_requests`, hors de
   son `ENUM` ; aucun bouton ne l'appelle : `feature/cycle-de-vie-trajet` ou
-  `feature/nettoyage`.
+  `feature/nettoyage`. Corrigé depuis.
 - Les `if` de rôle dans chaque méthode d'`AdminController` sont redondants avec
   le middleware ; le renvoi vers `/register` dans `joinCarpool` n'est plus
   atteint ; `driver-carpools.twig` (jamais affiché) pointe encore vers
-  `/driver/ride-history` : `feature/nettoyage`.
+  `/driver/ride-history` : retirés depuis, voir [nettoyage.md](nettoyage.md).
 - Page d'administration en anglais avec les nouveaux textes en français, et
   messages par `alert()` : `feature/ui-refonte`.
 - Transitions de statut des trajets : `feature/cycle-de-vie-trajet`.

@@ -37,10 +37,6 @@ CREATE TABLE users (
   password       VARCHAR(255) NOT NULL,
   role           ENUM('user', 'driver', 'employee', 'admin') NOT NULL,
   phone_number   VARCHAR(20)  NULL,
-  -- N'est plus lue ni écrite : l'application ne demande plus de numéro de permis.
-  -- Gardée pour que l'ancien code marche encore si on revient en arrière. À
-  -- supprimer dans une migration suivante (docs/deploiement.md, section 11).
-  license_number VARCHAR(255) NULL,
   -- Quand le conducteur a certifié avoir un permis valide et une voiture assurée.
   -- NULL : passager, ou conducteur inscrit avant que la case existe.
   driver_commitment_at DATETIME NULL,
@@ -69,7 +65,8 @@ CREATE TABLE vehicles (
   -- Liste fermée : le filtre écologique et le bonus dépendent de cette valeur.
   -- En texte libre, « petrol » et « gasoline » cohabitaient et le filtre
   -- « Petrol » ne trouvait pas les voitures inscrites en « gasoline ».
-  -- NULL : /register-driver ne demande pas l'énergie.
+  -- NULL : une ancienne route d'inscription ne demandait pas l'énergie. Le
+  -- formulaire la demande toujours, donc un véhicule ajouté maintenant en a une.
   energy_type ENUM('electric', 'hybrid', 'gasoline', 'diesel') NULL,
   seats       TINYINT UNSIGNED  NOT NULL,
   created_at  TIMESTAMP         NOT NULL DEFAULT CURRENT_TIMESTAMP,

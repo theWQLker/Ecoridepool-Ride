@@ -10,7 +10,7 @@
 -- table ni la colonne.
 --
 -- users.license_number reste en place, avec ses valeurs : l'ancien code l'écrit
--- encore. Le nouveau ne la lit plus. Elle sera supprimée plus tard.
+-- encore. Le nouveau ne la lit plus. migration-nettoyage.sql la retire ensuite.
 --
 -- Relancer ce fichier est sans danger : chaque étape regarde d'abord si elle est
 -- déjà faite. S'il s'arrête entre les deux, le relancer fait celle qui manque.

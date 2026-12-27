@@ -35,7 +35,7 @@ jobs:
         run: docker compose run --rm --no-deps tests composer audit --locked
 
       - name: Vérifier la syntaxe PHP
-        run: docker compose run --rm --no-deps tests sh -c 'find app public scripts tests -name "*.php" -print0 | xargs -0 -n1 php -l'
+        run: docker compose run --rm --no-deps tests sh -c 'find app public tests -name "*.php" -print0 | xargs -0 -n1 php -l'
 
       - name: Lancer PHPUnit avec MySQL 8.0
         run: docker compose run --rm tests
