@@ -153,6 +153,29 @@ SELECT 'avis sur une réservation non terminée', COUNT(*)
   FROM ride_reviews a JOIN ride_requests r ON r.id = a.ride_request_id
  WHERE r.status <> 'completed'
 UNION ALL
+-- Places et horaires : seuls les trajets à venir et en cours comptent, comme sur le site.
+SELECT 'trajet avec plus de places que sa voiture', COUNT(*)
+  FROM carpools c JOIN vehicles v ON v.id = c.vehicle_id
+ WHERE c.status IN ('upcoming', 'in progress') AND c.total_seats > v.seats
+UNION ALL
+-- Même règle que Carpool::findOverlap : chacun part avant l'arrivée de l'autre.
+SELECT 'personne dans deux trajets en même temps', COUNT(*)
+  FROM (SELECT driver_id AS personne, id, departure_time, duration_min
+          FROM carpools WHERE status IN ('upcoming', 'in progress')
+        UNION ALL
+        SELECT r.passenger_id, c.id, c.departure_time, c.duration_min
+          FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
+         WHERE r.status = 'accepted' AND c.status IN ('upcoming', 'in progress')) a
+  JOIN (SELECT driver_id AS personne, id, departure_time, duration_min
+          FROM carpools WHERE status IN ('upcoming', 'in progress')
+        UNION ALL
+        SELECT r.passenger_id, c.id, c.departure_time, c.duration_min
+          FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
+         WHERE r.status = 'accepted' AND c.status IN ('upcoming', 'in progress')) b
+    ON b.personne = a.personne AND b.id > a.id
+   AND a.departure_time < b.departure_time + INTERVAL COALESCE(b.duration_min, 1) MINUTE
+   AND b.departure_time < a.departure_time + INTERVAL COALESCE(a.duration_min, 1) MINUTE
+UNION ALL
 -- Inscription, publication, réservation, arrivée, paiement, avis. Le départ n'est pas
 -- comparé : il est à l'heure de Paris, les autres dates à l'heure de la base.
 SELECT 'dates dans le désordre',

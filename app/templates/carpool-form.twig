@@ -59,7 +59,7 @@
 				<select class="saisie" id="vehicle_id" name="vehicle_id" required>
 					<option value="">Choisissez</option>
 					{% for v in vehicles %}
-						<option value="{{ v.id }}"{{ (form.vehicle_id ?? null) == v.id ? ' selected' }}>{{ v.make }} {{ v.model }}, {{ v.energy_type|energie }}</option>
+						<option value="{{ v.id }}" data-places="{{ v.seats }}"{{ (form.vehicle_id ?? null) == v.id ? ' selected' }}>{{ v.make }} {{ v.model }}, {{ v.energy_type|energie }}, {{ v.seats }} place{{ v.seats > 1 ? 's' }}</option>
 					{% endfor %}
 				</select>
 			</div>

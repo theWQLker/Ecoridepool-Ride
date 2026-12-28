@@ -64,6 +64,45 @@ fuseaux nommés de MySQL demandent des tables à charger.
 
 Code : `app/Services/CarpoolService.php`. Le schéma n'a pas changé.
 
+### Places et horaires
+
+Avant, une voiture de 4 places pouvait en proposer 8, et une personne pouvait être dans
+deux trajets à la même heure. Deux règles ajoutées le 28 décembre 2026 :
+
+| Règle | Contrôlée | Refus |
+|---|---|---|
+| Pas plus de places que la voiture | publier, modifier | 400, avec le nombre de places de la voiture |
+| Un seul trajet à la fois, comme conducteur ou passager | publier, modifier l'heure ou la durée, réserver | 409, avec le trajet qui gêne |
+
+**Les places.** `vehicles.seats` compte les places des passagers, sans le conducteur, comme
+`carpools.total_seats` : les deux nombres se comparent directement.
+
+**Les horaires.** Un trajet occupe la personne de son départ à son départ + sa durée. Deux
+trajets se croisent si :
+
+```
+départ A < arrivée B   et   départ B < arrivée A
+```
+
+Les signes sont stricts : arriver à 12:00 et repartir à 12:00 est permis. Minuit ne change
+rien, car on compare des dates complètes.
+
+- Seuls les trajets « à venir » et « en cours » comptent, avec les réservations actives. Un
+  trajet terminé ou annulé ne bloque plus.
+- Un trajet sans durée (ancienne donnée) compte pour une minute, celle de son départ.
+  *Écarté* : inventer une durée, qui refuserait des trajets sans raison sûre.
+- Une modification ne compte pas le trajet modifié. Elle ne peut pas gêner un passager : un
+  trajet réservé ne se modifie pas.
+- Un ancien trajet contraire à ces règles reste visible, démarrable et annulable. Son prix ou
+  son lieu se corrige encore si l'heure et la durée ne changent pas. Ses places, elles,
+  doivent redescendre à celles de la voiture.
+
+**Deux demandes en même temps.** Je verrouille le compte de la personne, puis je lis ses
+trajets, puis j'écris. La deuxième demande attend le compte, puis voit le trajet de la
+première. La lecture des autres trajets se fait sans verrou : les verrouiller après le compte
+casserait l'ordre ci-dessus. *Écarté* : une contrainte dans la base. MySQL n'en a pas pour
+interdire deux intervalles qui se croisent.
+
 ## 4. Jeu d'essai
 
 Vraies requêtes HTTP sur MySQL 8, puis sur TiDB v8.5.3 avec les `CHECK`
@@ -95,12 +134,36 @@ Demandes simultanées, depuis plusieurs sessions, 6 essais chacune par base :
 
 Aucune erreur 500, aucun interblocage, `database/checks.sql` à 0 à la fin.
 
+Places et horaires, le 28 décembre 2026, sur MySQL 8.0 et TiDB v8.5.3 :
+
+| Entrée | Attendu | Obtenu |
+|---|---|---|
+| 4 places, puis 5, dans une voiture de 4 | accepté, puis 400 | identique |
+| Passer à une voiture de 2 places en gardant 3 places | 400, rien ne change | identique |
+| Un trajet de 10:00 à 12:00, puis un autre à 12:00 / à 11:59 | accepté / 409 | identique |
+| L'un dans l'autre, ou de part et d'autre de minuit | 409 | identique |
+| Conducteur ailleurs, passager ailleurs, dans les deux sens | 409, aucun débit | identique |
+| 6 publications du même conducteur à la même heure (10 essais) | 1 réussit, 5 refus | identique |
+| 6 réservations du même passager, 6 trajets à la même heure (10 essais) | 1 débit, 5 refus | identique |
+| 3 publications et 3 réservations de la même personne (10 essais) | 1 réussit, 5 refus | identique |
+| 2 modifications vers la même heure (10 essais) | 1 réussit, 1 refus | identique |
+| 2 conducteurs réservent l'un chez l'autre et publient, heures libres (10 essais) | tout passe | identique |
+
+`tests/Database/ScheduleTest.php` garde les limites, sur MySQL seulement. Sur l'ancien code, 17
+de ses 27 tests échouent ; les autres vérifient ce qui doit rester permis. Pour les demandes
+simultanées, j'ai aussi essayé une copie sans le verrou du compte : les 6 publications passent
+toutes.
+
 ## 5. Limites
 
+- Aucun temps de pause ni de route entre deux trajets : arriver à Lyon à 12:00 et repartir de
+  Paris à 12:00 est accepté.
+- La durée est celle que le conducteur déclare. Un retard n'est pas compté.
+- La nuit du changement d'heure, l'arrivée calculée est fausse d'une heure, comme sur la page
+  du trajet.
+- Les essais simultanés sont faits à la main, pas par un test automatique.
 - Une annulation tardive est aussi remboursée en entier : pas de pénalité.
 - Un trajet jamais démarré reste « à venir ». Le passager peut l'annuler et
   récupérer ses crédits.
 - Si le conducteur change son prix pendant qu'un passager lit la page, la
   réservation se fait au nouveau prix.
-- Une date passée est encore acceptée à la publication : le trajet ne
-  s'affiche alors pas dans la recherche.

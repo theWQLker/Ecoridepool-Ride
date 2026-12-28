@@ -47,15 +47,15 @@ class Vehicle
     }
 
     /**
-     * Ce véhicule est-il à ce conducteur ?
-     * EN: does this vehicle belong to this driver?
+     * Un véhicule de ce conducteur, ou null s'il n'est pas à lui.
+     * EN: this driver's own vehicle, or null.
      */
-    public function belongsTo(int $id, int $driverId): bool
+    public function findOwn(int $id, int $driverId): ?array
     {
-        $stmt = $this->db->prepare('SELECT 1 FROM vehicles WHERE id = ? AND driver_id = ?');
+        $stmt = $this->db->prepare('SELECT * FROM vehicles WHERE id = ? AND driver_id = ?');
         $stmt->execute([$id, $driverId]);
 
-        return $stmt->fetchColumn() !== false;
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
     /**
