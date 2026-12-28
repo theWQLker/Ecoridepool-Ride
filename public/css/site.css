@@ -202,6 +202,12 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .intro { margin: 6px 0 18px; font-size: 0.8125rem; color: var(--secondaire); }
 .trajet { display: grid; grid-template-columns: 64px 1.6fr 1.3fr 1.3fr 0.9fr 70px 16px; grid-template-areas: "heure route conducteur energie places prix fleche"; align-items: center; gap: 4px 20px; margin-bottom: 10px; padding: 16px 20px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; text-decoration: none; }
 .trajet:hover { border-color: var(--trait-champ); }
+/* « sans les hybrides » précise « Écologique » : plus petit, décalé, visible seulement quand
+   la case est cochée. Un navigateur sans :has() la montre toujours, et le serveur l'ignore
+   seule. EN: sub-option shown by CSS alone; browsers without :has() always show it. */
+.sous-case { margin-left: 30px; font-size: 0.8125rem; color: var(--secondaire); }
+.sous-case input { width: 16px; height: 16px; }
+.ecologique:not(:has(#eco:checked)) .sous-case, .ecologique:has(#no_hybrid:checked) .precision { display: none; }
 .trajet .heure { grid-area: heure; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
 .trajet .route { grid-area: route; font-weight: 600; }
 .trajet .detail-ligne { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--secondaire); }
