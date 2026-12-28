@@ -22,7 +22,8 @@ pages internes ont suivi dans la deuxième partie.
 **La recherche se fait sur le serveur.** Les critères sont dans l'adresse : on peut la
 partager, revenir en arrière, et tout marche sans JavaScript. `CarpoolSearch` les contrôle.
 Un critère illisible reçoit 400 et une phrase : l'ignorer ferait croire qu'il s'applique.
-Les valeurs passent par des requêtes préparées, y compris `%` et `_`.
+Les valeurs passent par des requêtes préparées. `%` et `_` sont protégés en plus par le code :
+pour `LIKE`, ils veulent dire « n'importe quoi », même dans une valeur liée.
 Une case « Écologique » remplace l'ancienne liste des énergies. Elle comprend l'hybride, et une
 précision permet de l'écarter : voir [énergie et graphiques](energie-et-graphiques.md).
 

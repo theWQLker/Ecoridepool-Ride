@@ -18,6 +18,23 @@ Modèle à copier :
 
 ---
 
+## 2026-12-28 — Injection SQL : des requêtes préparées par la base, plus par PDO
+
+- **Date** : 2026-12-28
+- **Source** : OWASP, SQL Injection Prevention Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html ;
+  manuel PHP, pilote MySQL de PDO — https://www.php.net/manual/en/ref.pdo-mysql.php
+- **Impact EcoRide** : pas une faille trouvée. Les valeurs étaient déjà liées avec `?`, et
+  `Lyon' OR 1=1 --` restait du texte. Mais le manuel PHP dit que PDO émule les requêtes
+  préparées par défaut avec MySQL : il échappait les valeurs et envoyait un seul texte. Mes
+  documents disaient « envoyées à part » : c'était inexact.
+- **Correction** (branche `fix/requetes-preparees`) : `PDO::ATTR_EMULATE_PREPARES => false` dans
+  `app/Services/Database.php`. Vérifié dans le journal de MySQL : `Prepare` avec les `?`, puis
+  `Execute` avec les valeurs. Mêmes pages et mêmes données qu'avant, sur MySQL et TiDB. Un test
+  échoue si l'ancien réglage revient. Leçon : la liste blanche ne remplace pas la requête
+  préparée. Elle sert pour ce qui ne peut pas être un `?`, comme un nom de colonne, ou pour
+  refuser une valeur absurde.
+
 ## 2026-12-28 — Logique métier : des valeurs correctes, mais impossibles ensemble
 
 - **Date** : 2026-12-28
