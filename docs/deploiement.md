@@ -561,7 +561,8 @@ La sauvegarde contient les numéros effacés. L'effacer aussi, une fois le site 
 
 Essayé en local sur MySQL 8.0 et TiDB v8.5.3, sur une base remplie avec l'ancien schéma
 et des numéros inventés : migration lancée deux fois, sauvegarde restaurée puis migration
-relancée, ancien et nouveau code avec et sans la colonne. Pas encore fait en ligne.
+relancée, ancien et nouveau code avec et sans la colonne. Fait en ligne le
+28 décembre 2026 : mêmes comptes, mêmes crédits, contrôles à 0.
 
 ## 13. Charger les données de démonstration, puis avancer leurs dates
 
