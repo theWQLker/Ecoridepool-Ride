@@ -1,8 +1,11 @@
 {# Un trajet dans la liste : toute la carte est un lien. Les critères suivent, pour
    que « Retour aux résultats » retrouve la même recherche.
-   EN: one search result. Criteria are kept so that the back link restores them. #}
+   Le bord gauche montre l'énergie, toujours écrite aussi en mots.
+   EN: one search result. Criteria are kept so that the back link restores them. The left
+   edge shows the energy, which is always written in words too. #}
 {% set libres = carpool.total_seats - carpool.occupied_seats %}
-<a class="trajet" href="/carpools/{{ carpool.id }}{{ criteria ? '?' ~ criteria|url_encode }}">
+{% set bord = {electric: ' electrique', hybrid: ' hybride'}[carpool.energy_type] ?? '' %}
+<a class="trajet{{ bord }}" href="/carpools/{{ carpool.id }}{{ criteria ? '?' ~ criteria|url_encode }}">
 	<span class="heure">{{ carpool.departure_time|date('H:i') }}{% if carpool.duration_min %}<span class="detail-ligne"><span class="masque">arrivée </span>{{ carpool.departure_time|arrivee(carpool.duration_min) }}</span>{% endif %}</span>
 	<span class="route">{% include 'partials/route.twig' with {depart: carpool.pickup_location, arrivee: carpool.dropoff_location} only %}{% if carpool.duration_min %}<span class="detail-ligne">Durée {{ carpool.duration_min|duree }}</span>{% endif %}</span>
 	<span class="conducteur"><span class="avatar" aria-hidden="true">{{ carpool.driver_name|initiales }}</span><span>{{ carpool.driver_name|nom_court }} · {% if carpool.driver_rating is null %}pas encore noté{% else %}<span class="masque">note </span>{{ carpool.driver_rating|note }}<span class="masque"> sur 5</span>{% endif %}</span></span>

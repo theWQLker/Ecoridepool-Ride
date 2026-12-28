@@ -78,6 +78,11 @@
 				{% set limite = nombre == constant('App\\Models\\Carpool::MAX_RESULTS') %}
 				<h1 id="titre-resultats">{{ limite ? 'Les ' ~ nombre ~ ' premiers trajets' : nombre ~ ' trajet' ~ (nombre > 1 ? 's') }} {{ trajet ?: 'à venir' }}</h1>
 				<p class="intro">{{ date ? date|jour|capitalize_premiere : 'Toutes les dates' }} · du plus tôt au plus tard{{ limite ? ' · choisissez une date pour voir les suivants' }}</p>
+				{# Pour les yeux seulement : chaque carte écrit déjà son énergie. #}
+				{% set energies = carpools|column('energy_type') %}
+				{% if 'electric' in energies or 'hybrid' in energies %}
+					<p class="legende" aria-hidden="true">{% if 'electric' in energies %}<span>électrique</span>{% endif %}{% if 'hybrid' in energies %}<span class="hybride">hybride</span>{% endif %}</p>
+				{% endif %}
 				{% set jour_precedent = date %}
 				{% for carpool in carpools %}
 					{% set jour = carpool.departure_time|slice(0, 10) %}
