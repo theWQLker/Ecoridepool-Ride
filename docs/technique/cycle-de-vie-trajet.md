@@ -167,5 +167,3 @@ toutes.
   récupérer ses crédits.
 - Si le conducteur change son prix pendant qu'un passager lit la page, la
   réservation se fait au nouveau prix.
-- Une date passée est encore acceptée à la publication : le trajet ne
-  s'affiche alors pas dans la recherche.

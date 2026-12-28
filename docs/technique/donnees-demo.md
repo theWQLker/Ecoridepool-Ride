@@ -107,6 +107,4 @@ terminée, dates dans le désordre.
 - La recherche Lyon – Paris marche 45 jours après le chargement, et la liste des trajets
   60 jours. Après, il faut avancer les dates.
 - Un trajet « en cours » le reste jusqu'à ce que son conducteur clique sur l'arrivée.
-- `checks.sql` ne voit pas deux trajets du même conducteur aux mêmes heures. Le site ne
-  l'interdit pas non plus.
 - Un essai change les données : une demande acceptée ne revient pas en attente.
