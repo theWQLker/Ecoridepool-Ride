@@ -18,7 +18,7 @@ use App\Models\Carpool;
 final class CarpoolSearch
 {
     /** Durées proposées, en heures. EN: choices for the longest trip, in hours. */
-    public const DURATIONS = [1, 2, 3, 4, 6, 8, 12];
+    public const DURATIONS = [1, 2, 3, 4, 5, 6, 8, 12];
     public const RATINGS = [3, 4, 5];
 
     private const MAX_PLACE_LENGTH = 255;

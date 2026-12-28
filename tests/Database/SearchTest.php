@@ -214,6 +214,17 @@ final class SearchTest extends DatabaseTestCase
         ];
     }
 
+    #[TestDox('« 5 h » est proposé dans la liste des durées, et reste choisi après la recherche')]
+    public function testFiveHoursIsOffered(): void
+    {
+        $this->assertStringContainsString('<option value="5">5 h</option>', (string) $this->send('GET', '/carpools')->getBody());
+        $this->assertStringContainsString('<option value="5" selected>5 h</option>', (string) $this->send('GET', '/carpools?max_duration=5')->getBody());
+
+        $this->publish(['duration_min' => '300']);
+        $this->assertCount(1, $this->search(['max_duration' => '5']));
+        $this->assertCount(0, $this->search(['max_duration' => '4']));
+    }
+
     #[TestDox('Une ville écrite en HTML s’affiche comme du texte')]
     public function testTypedTextIsEscaped(): void
     {
