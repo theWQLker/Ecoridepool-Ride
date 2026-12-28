@@ -77,12 +77,18 @@ rétrogradé perd ses droits à la requête suivante, sans attendre sa
 déconnexion. Seulement les deux colonnes utiles, jamais le hash du mot de
 passe ; requête préparée.
 
+**De vraies requêtes préparées** (ajouté le 2026-12-28). Par défaut, PDO échappe les valeurs
+et envoie un seul texte SQL. Avec `PDO::ATTR_EMULATE_PREPARES => false`
+(`app/Services/Database.php`), la base reçoit le SQL avec ses `?`, puis les valeurs. Le coût :
+un aller-retour de plus par requête, 1 à 2 ms par page sur mon poste, davantage si la base
+est loin du site.
+
 **Comparaison stricte.** `in_array($role, $liste, true)` : le `true` compare
 le type et la valeur, comme `===`. Sans lui, PHP convertit avant de comparer.
 
 **Le propriétaire est vérifié en PHP, pas dans l'`UPDATE`.** `startCarpool` a
 déjà lu le trajet : on compare `driver_id` à l'id de session, ramenés tous deux
-en entier (la base renvoie `"5"`, la session `5`). Ainsi on distingue « trajet
+en entier : la comparaison stricte ne dépend pas du type reçu. Ainsi on distingue « trajet
 inexistant » (404) et « pas le tien » (403). Le propriétaire d'un trajet ne
 change jamais, donc rien ne peut bouger entre la lecture et l'écriture.
 L'**update conditionnel** (`WHERE id = ? AND status = …` puis `rowCount()`)

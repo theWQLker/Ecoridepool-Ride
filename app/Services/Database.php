@@ -55,6 +55,12 @@ class Database
         $options = [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            // Vraies requêtes préparées : la base reçoit d'abord le SQL avec ses « ? »,
+            // puis les valeurs. Par défaut, PDO les insère lui-même dans le texte SQL,
+            // après les avoir échappées.
+            // EN: real prepared statements. The database gets the SQL first, then the
+            // values; by default PDO escapes them and builds one SQL text itself.
+            PDO::ATTR_EMULATE_PREPARES   => false,
             // Délai de connexion borné à 3 s, comme PrefsService : une base
             // injoignable doit échouer vite, pas bloquer Apache ~60 s.
             PDO::ATTR_TIMEOUT            => 3,
