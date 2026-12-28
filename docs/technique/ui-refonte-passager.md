@@ -23,8 +23,8 @@ pages internes ont suivi dans la deuxième partie.
 partager, revenir en arrière, et tout marche sans JavaScript. `CarpoolSearch` les contrôle.
 Un critère illisible reçoit 400 et une phrase : l'ignorer ferait croire qu'il s'applique.
 Les valeurs passent par des requêtes préparées, y compris `%` et `_`.
-Comme sur la maquette, la case « Électrique ou hybride » remplace l'ancienne liste des
-énergies.
+Une case « Écologique » remplace l'ancienne liste des énergies. Elle comprend l'hybride, et une
+précision permet de l'écarter : voir [énergie et graphiques](energie-et-graphiques.md).
 
 **La date la plus proche.** Sans trajet ce jour-là, le serveur cherche avant et après, avec
 les mêmes filtres.
@@ -101,8 +101,8 @@ L'un d'eux ne voyait rien au départ, je l'ai renforcé.
 ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
 
 **Le choix.** Une couleur de plus dans la [charte](../maquettes/charte-graphique.pdf), le bleu
-« Repère » `#1e4e79`. Il montre une information, jamais un bouton. Le vert garde son seul sens :
-« tapez ici ». L'attente et le refus gardent leurs couleurs, avec une teinte claire en fond.
+« Repère » `#1e4e79`. Il montre une information, jamais un bouton. Un vert plein garde son seul sens :
+« tapez ici ». Depuis, un bord vert montre aussi l'[énergie](energie-et-graphiques.md) d'un trajet. L'attente et le refus gardent leurs couleurs, avec une teinte claire en fond.
 
 | Texte | Fond | Contraste | Où |
 |---|---|---|---|
@@ -139,7 +139,7 @@ ressemblaient : il fallait tout lire pour trouver celui qui attend une réponse.
   sans faire défiler.
 
 Si plusieurs trajets attendent une réponse, chacun garde son bouton vert : c'est la seule
-exception à la règle du vert unique.
+exception à la règle d'un seul bouton vert par écran.
 
 ## 7. Limites
 
