@@ -18,13 +18,14 @@
 <button type="button" class="bouton filtres-bouton" aria-expanded="false" aria-controls="panneau">Filtres (4)</button>
 <div class="contenu" id="panneau">
 <h2>Filtres</h2>
-<label class="case"><input type="checkbox" checked>Électrique ou hybride</label>
+<div class="ecologique"><label class="case"><input type="checkbox" checked>Écologique, hybrides compris</label>
+<label class="case sous-case"><input type="checkbox">sans les hybrides</label></div>
 <div class="champ"><label for="prix">Prix maximum (crédits)</label><input id="prix" type="text" inputmode="numeric" value="24"></div>
 <div class="champ"><label for="duree">Durée maximale</label><select id="duree"><option>6 h</option></select></div>
 <div class="champ"><label for="note">Note minimale</label><select id="note"><option>4 sur 5</option></select></div>
 <p class="petit sec">Les résultats changent dès que vous modifiez un filtre.</p>
 <a class="lien effacer" href="01-liste.html">Effacer les filtres</a>
-</div></div><section class="resultats" aria-labelledby="t"><h1 id="t">3 trajets Lyon → Paris</h1><p class="intro">Mardi 12 janvier 2027 · dont 1 complet · du plus tôt au plus tard</p><a href="02-detail.html" class="trajet">
+</div></div><section class="resultats" aria-labelledby="t"><h1 id="t">3 trajets Lyon → Paris</h1><p class="intro">Mardi 12 janvier 2027 · dont 1 complet · du plus tôt au plus tard</p><p class="legende" aria-hidden="true"><span>électrique</span><span class="hybride">hybride</span></p><a href="02-detail.html" class="trajet electrique">
 <span class="heure">08:00<span>13:15</span></span>
 <span class="route">Lyon → Paris<span>Durée 5 h 15</span></span>
 <span class="conducteur"><span class="avatar" aria-hidden="true">KB</span>Karim B. · 4,8</span>
@@ -32,7 +33,7 @@
 <span class="places">3 places libres</span>
 <span class="prix">24<span>crédits</span></span>
 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#4b5563" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
-</a><a href="02-detail.html" class="trajet">
+</a><a href="02-detail.html" class="trajet hybride">
 <span class="heure">11:30<span>16:15</span></span>
 <span class="route">Lyon → Paris<span>Durée 4 h 45</span></span>
 <span class="conducteur"><span class="avatar" aria-hidden="true">SR</span>Sofia R. · 4,5</span>
@@ -40,7 +41,7 @@
 <span class="places">2 places libres</span>
 <span class="prix">22<span>crédits</span></span>
 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#4b5563" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
-</a><div class="trajet">
+</a><div class="trajet electrique">
 <span class="heure">17:00<span>22:00</span></span>
 <span class="route">Lyon → Paris<span>Durée 5 h 00</span></span>
 <span class="conducteur"><span class="avatar" aria-hidden="true">NT</span>Nadia T. · 4,3</span>
