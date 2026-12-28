@@ -202,12 +202,12 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .colonnes { display: flex; gap: 32px; padding: 28px 40px 40px; }
 .filtres { flex: none; width: 230px; }
 .filtres .contenu { display: flex; flex-direction: column; gap: 14px; }
-.resultats { flex: 1; min-width: 0; }
-.resultats[aria-busy=true] { opacity: 0.6; }
-.intro { margin: 6px 0 18px; font-size: 0.8125rem; color: var(--secondaire); }
-.trajet { display: grid; grid-template-columns: 64px 1.6fr 1.3fr 1.3fr 0.9fr 70px 16px; grid-template-areas: "heure route conducteur energie places prix fleche"; align-items: center; gap: 4px 20px; margin-bottom: 10px; padding: 16px 20px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; text-decoration: none; }
-.trajet:hover { border-color: var(--trait-champ); }
 /* « sans les hybrides » précise « Écologique » : plus petit, décalé, visible seulement quand
+   la case est cochée. Un navigateur sans :has() la montre toujours, et le serveur l'ignore
+   seule. EN: sub-option shown by CSS alone; browsers without :has() always show it. */
+.sous-case { margin-left: 30px; font-size: 0.8125rem; color: var(--secondaire); }
+.sous-case input { width: 16px; height: 16px; }
+.ecologique:not(:has(#eco:checked)) .sous-case, .ecologique:has(#no_hybrid:checked) .precision { display: none; }
 .resultats { flex: 1; min-width: 0; }
 .resultats[aria-busy=true] { opacity: 0.6; }
 .intro { margin: 6px 0 18px; font-size: 0.8125rem; color: var(--secondaire); }
@@ -220,11 +220,6 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .legende { display: flex; gap: 16px; margin: -10px 0 12px; font-size: 0.8125rem; color: var(--secondaire); }
 .legende span::before { content: ""; display: inline-block; width: 7px; height: 14px; margin-right: 7px; border-radius: 3px 0 0 3px; background: var(--energie-electrique); vertical-align: -2px; forced-color-adjust: none; }
 .legende .hybride::before { background: var(--energie-hybride); }
-   la case est cochée. Un navigateur sans :has() la montre toujours, et le serveur l'ignore
-   seule. EN: sub-option shown by CSS alone; browsers without :has() always show it. */
-.sous-case { margin-left: 30px; font-size: 0.8125rem; color: var(--secondaire); }
-.sous-case input { width: 16px; height: 16px; }
-.ecologique:not(:has(#eco:checked)) .sous-case, .ecologique:has(#no_hybrid:checked) .precision { display: none; }
 .trajet .heure { grid-area: heure; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
 .trajet .route { grid-area: route; font-weight: 600; }
 .trajet .detail-ligne { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--secondaire); }
@@ -369,12 +364,29 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .chiffres h2 { font-weight: 400; font-size: 0.8125rem; }
 .chiffres .gros { margin: 8px 0 2px; }
+.plages { max-width: 360px; margin-top: 24px; }
 .graphes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 24px; }
+.graphes.sur-30 { grid-template-columns: 1fr; }
+.graphes figure { container-type: inline-size; }
 .graphes figcaption { margin-bottom: 18px; font-weight: 600; }
-.barres { display: flex; align-items: flex-end; gap: 10px; height: 190px; }
-.barres li { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.75rem; }
-.barres i { width: 100%; background: var(--barre); }
+/* Une colonne par jour, large d'au moins trois chiffres. Quand la place manque, les jours
+   passent sur plusieurs rangées, à la même échelle, au lieu de se superposer.
+   EN: one column per day, wide enough for three digits; days wrap onto rows if needed. */
+.barres { --rang: 7; --haut: 140px; display: grid; grid-template-columns: repeat(var(--rang), minmax(0, 1fr)); gap: 16px 10px; }
+.sur-15 .barres { --rang: 15; column-gap: 6px; }
+.sur-30 .barres { --rang: 30; column-gap: 2px; }
+.barres li { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: calc(var(--haut) + 2.75rem); font-size: 0.75rem; white-space: nowrap; }
+.barres b { line-height: 1.2; }
+.barres i { width: 100%; height: max(2px, calc(var(--part) * var(--haut))); background: var(--barre); }
+.barres .date { min-height: 1.5em; }
 .barres .aujourdhui i { background: var(--texte); }
+@container (max-width: 40em) {
+  .sur-30 .barres { --rang: 15; --haut: 100px; }
+}
+@container (max-width: 20em) {
+  .sur-15 .barres { --rang: 8; --haut: 100px; }
+  .sur-30 .barres { --rang: 10; --haut: 80px; }
+}
 
 /* Le dossier passe sous la liste quand la largeur manque. */
 @media (max-width: 1200px) {
@@ -492,7 +504,7 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .chiffres { gap: 10px; }
   .chiffres .carte { padding: 14px; }
   .champs .date { grid-column: 1 / -1; }
-  .barres { gap: 6px; }
+  .graphes figure { padding: 14px 12px; }
   .outils { flex-wrap: wrap; }
   .outils .champ { flex-basis: 100%; }
   .outils .bouton { width: 100%; }

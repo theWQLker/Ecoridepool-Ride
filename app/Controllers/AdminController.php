@@ -28,9 +28,6 @@ use Slim\Views\Twig;
  */
 class AdminController
 {
-    /** Jours montrés par les graphiques. Le tableau garde tous les jours. */
-    private const CHART_DAYS = 7;
-
     private PDO $db;
     private Twig $view;
     private User $users;
@@ -49,8 +46,10 @@ class AdminController
     public function stats(Request $request, Response $response): Response
     {
         $perDay = (new PlatformStats($this->db))->perDay();
+        // La plage vaut pour les graphiques ; le tableau garde tous les jours.
+        $range = PlatformStats::range($request->getQueryParams()['jours'] ?? null);
         // Les dates viennent de l'horloge de la base, en UTC : « aujourd'hui » aussi.
-        $lastDays = PlatformStats::lastDays($perDay, self::CHART_DAYS, gmdate('Y-m-d'));
+        $lastDays = PlatformStats::lastDays($perDay, $range, gmdate('Y-m-d'));
 
         return $this->render($response, 'admin-stats.twig', [
             'totals'    => (new CreditMovement($this->db))->platformTotals(),
