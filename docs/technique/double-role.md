@@ -104,7 +104,8 @@ elle est dans « Mes trajets », onglet « Je suis passager ».
 
 - Personne ne contrôle le permis ni l'assurance d'un conducteur : il s'y engage en
   cochant une case.
-- Rien n'empêche de réserver un trajet à la même heure que celui qu'on conduit.
+- Réserver un trajet à la même heure que celui qu'on conduit était possible. C'est refusé
+  depuis le 28 décembre 2026 : voir [cycle-de-vie-trajet.md](cycle-de-vie-trajet.md).
 - Pas de retour de conducteur à passager depuis le profil.
 - Ces essais n'ont pas été faits sur la base en ligne, et ne sont pas encore
   automatiques.
