@@ -148,8 +148,19 @@ class CarpoolService
         // conducteur publierait avec la voiture électrique d'un autre et ferait
         // verser un bonus qui n'a pas lieu d'être.
         $vehicleId = self::positiveInt($form['vehicle_id'] ?? null);
-        if ($vehicleId === null || !$this->vehicles->belongsTo($vehicleId, $driverId)) {
+        $vehicle = $vehicleId === null ? null : $this->vehicles->findOwn($vehicleId, $driverId);
+        if ($vehicle === null) {
             throw new Refusal('Choisissez un de vos véhicules.', 403);
+        }
+
+        // vehicles.seats compte les places des passagers, sans le conducteur,
+        // comme total_seats : les deux nombres se comparent directement.
+        if ($seats > (int) $vehicle['seats']) {
+            throw new Refusal(
+                "Trop de places : votre {$vehicle['make']} {$vehicle['model']} a {$vehicle['seats']} place"
+                . ($vehicle['seats'] > 1 ? 's' : '') . ' pour les passagers. Baissez le nombre de places ou changez de véhicule.',
+                400
+            );
         }
 
         return [

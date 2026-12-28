@@ -171,14 +171,17 @@ recharge?.addEventListener("change", () => {
 // EN: display only. The figures come from the server rules, and the server decides.
 const publier = document.getElementById("publier");
 if (publier) {
-  const { distance_km: distance, price_per_seat: prix, total_seats: places } = publier.elements;
+  const { distance_km: distance, price_per_seat: prix, total_seats: places, vehicle_id: voiture } = publier.elements;
   const minimum = Number(publier.dataset.minimum);
   const commission = Number(publier.dataset.commission);
   const ecrire = (nom, texte) => (un(`[data-prix="${nom}"]`, publier).textContent = texte);
+  // Pas plus de places que la voiture choisie. Sans voiture, la limite de la page reste.
+  const placesMax = places.max;
   // Tant que la personne n'a pas choisi son prix, il suit le prix conseillé.
   let choisi = prix.value !== "";
 
   const calculer = () => {
+    places.max = voiture.selectedOptions[0]?.dataset.places ?? placesMax;
     const km = Number(distance.value);
     const conseil = km >= 1 ? Math.max(minimum, Math.ceil(km / Number(publier.dataset.km))) : 0;
     document.getElementById("conseil").hidden = !conseil;
