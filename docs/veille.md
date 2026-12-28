@@ -18,6 +18,25 @@ Modèle à copier :
 
 ---
 
+## 2026-12-28 — Logique métier : des valeurs correctes, mais impossibles ensemble
+
+- **Date** : 2026-12-28
+- **Source** : OWASP, Web Security Testing Guide, « Business Logic Data Validation »
+  (WSTG-BUSL-01) —
+  https://wstg.owasp.org/latest/14-Business_Logic/01-Business_Logic_Data_Validation/ ;
+  CWE-367, « Time-of-check Time-of-use (TOCTOU) Race Condition » —
+  https://cwe.mitre.org/data/definitions/367.html
+- **Impact EcoRide** : `POST /driver/carpools`, `POST /driver/carpools/{id}/edit` et
+  `POST /carpools/{id}/join`. Chaque champ était contrôlé seul, jamais avec le reste : 8 places
+  dans une voiture de 4, ou deux trajets à la même heure pour une personne. OWASP cite ce cas,
+  des valeurs correctes une par une mais incohérentes entre elles. Et contrôler ne suffit
+  pas : entre la lecture et l'écriture, une autre demande peut passer (CWE-367).
+- **Correction** (branche `fix/places-et-horaires`) : les deux règles sont sur le serveur, dans
+  `CarpoolService`. Le compte est verrouillé avant la lecture, comme le conseille CWE-367. Six
+  demandes en même temps, dix essais sur MySQL et TiDB : une seule passe. Sans le verrou, les
+  six passent. Reste ouvert : la durée et la distance sont déclarées par le conducteur,
+  personne ne les vérifie. Leçon : contrôler chaque champ ne contrôle pas la demande.
+
 ## 2026-12-23 — Scripts d'un autre site sur les pages d'administration
 
 - **Date** : 2026-12-23
