@@ -50,7 +50,7 @@ Ecoridepool-Ride/
 ├── public/
 │   ├── index.php       # Slim entry point
 │   └── js/             # Frontend scripts
-├── database/           # schema.sql, seed.sql (test data), checks.sql (consistency), backup.sh, restore.sh, migrations for an existing database
+├── database/           # schema.sql, seed.sql (test data), seed-demo.sql (demo data), decaler-dates.sql (moves demo dates to today), checks.sql (consistency), backup.sh, restore.sh, migrations for an existing database
 ├── tests/              # PHPUnit: rules without a database, user journeys with MySQL
 ├── .github/workflows/  # The same tests on every pull request
 ├── compose.test.yaml   # Tests and their throwaway database
@@ -77,10 +77,10 @@ Then open http://localhost:8080. `http://localhost:8080/health` should answer `{
 - The app container is built from the same `Dockerfile` as production (Apache + PHP 8.2), so local and production run the identical image.
 - Emails sent by the app are caught by Mailpit and never delivered: read them at http://localhost:8025.
 - `app/` and `public/` are mounted: code changes show without a rebuild. After a `composer.json` change (PHPMailer was added in December 2026), run `docker compose up --build`.
-- MySQL is created on first start from `database/schema.sql`, then filled by `database/seed.sql`. Trip dates are relative to that day. To reset the database, for example after a schema change: `docker compose down -v`, then `docker compose up`.
+- MySQL is created on first start from `database/schema.sql`, then filled by `database/seed.sql` and `database/seed-demo.sql`. Trip dates are relative to that day. To reset the database, for example after a schema change: `docker compose down -v`, then `docker compose up`.
 - `.env` holds local-only values and is never committed.
 
-The seeded local database already contains the demo accounts listed below. `user6` has a pending driver application, `user7` a rejected one.
+The seeded local database already contains the demo accounts listed below. `user6` has a pending driver application, `user7` a rejected one. The full set is 45 accounts, 80 trips and 50 reviews.
 
 ---
 
@@ -111,9 +111,23 @@ The test dataset ships with known accounts, one set per role, so every user jour
 
 The employee and admin passwords of the online instance are not published: these roles moderate reviews, resolve disputes and suspend accounts, and the public demo must stay intact until the exam.
 
+A few more accounts, each ready to show one case. Same password as the passengers:
+
+| Login (email) | What it shows |
+|---|---|
+| `pauline.renard@example.com` | 23 credits: refused for a 24-credit trip, accepted at 22 |
+| `clara.teissier@example.com` | just signed up, empty lists |
+| `manon.lefort@example.com` | suspended, login refused |
+| `louis.chevrel@example.com` | a finished trip to confirm |
+| `lucie.fabre@example.com` | a full credit history |
+| `nicolas.perrin@example.com` | a new driver with no rating, who also books as a passenger |
+| `julie.carpentier@example.com` | a driver with a trip under way |
+
+For the search filters, look for Lyon to Paris, 45 days after the data was loaded: six trips, and each filter gives a different result. Every account and its reason (in French): [docs/technique/donnees-demo.md](docs/technique/donnees-demo.md).
+
 ### Where the accounts come from
 
-`database/seed.sql` is the only source: it creates the accounts above (plus `employee2@ecoride.com`) with their vehicles, trips, bookings, reviews and credit movements. Passwords are stored as bcrypt hashes. The script expects an empty database created by `database/schema.sql`; Docker runs both on first start.
+`database/seed.sql` creates the accounts of the first table (plus `employee2@ecoride.com`) with their vehicles, trips, bookings, reviews and credit movements. `database/seed-demo.sql` adds the others. Passwords are stored as bcrypt hashes. The scripts expect an empty database created by `database/schema.sql`; Docker runs all three on first start.
 
 To try the admin or employee screens locally, give the role to a passenger account, then log in with it:
 
@@ -138,7 +152,7 @@ docker compose run --rm db-tools restore.sh <file> --ecraser
 
 The checks also hold after using the application: every balance change writes its line in `credit_movements` in the same transaction. The business rules (price, commission, eco bonus) and the booking test cases are described in [docs/technique/model-layer.md](docs/technique/model-layer.md), the trip statuses and cancellation in [docs/technique/cycle-de-vie-trajet.md](docs/technique/cycle-de-vie-trajet.md), passenger validation, disputes and emails in [docs/technique/validation-passager.md](docs/technique/validation-passager.md), driving and booking with one account in [docs/technique/double-role.md](docs/technique/double-role.md), driver applications in [docs/technique/validation-conducteur.md](docs/technique/validation-conducteur.md), and what was removed as unused in [docs/technique/nettoyage.md](docs/technique/nettoyage.md) (in French).
 
-A database created before passenger validation is updated with `database/migration-validation-passager.sql`, then `database/migration-validation-conducteur.sql` for driver applications and `database/migration-nettoyage.sql`, which drops the unused licence number column; follow sections 10 to 12 of [docs/deploiement.md](docs/deploiement.md).
+A database created before passenger validation is updated with `database/migration-validation-passager.sql`, then `database/migration-validation-conducteur.sql` for driver applications and `database/migration-nettoyage.sql`, which drops the unused licence number column; follow sections 10 to 12 of [docs/deploiement.md](docs/deploiement.md). Section 13 loads the demo data online and moves its dates before a presentation.
 
 ---
 

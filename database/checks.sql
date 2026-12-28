@@ -123,7 +123,50 @@ UNION ALL
 SELECT 'heure d''arrivée absente, ou écrite avant l''arrivée', COUNT(*)
   FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
  WHERE r.status <> 'canceled'
-   AND (c.status IN ('completed', 'disputed', 'resolved')) <> (r.completed_at IS NOT NULL);
+   AND (c.status IN ('completed', 'disputed', 'resolved')) <> (r.completed_at IS NOT NULL)
+UNION ALL
+SELECT 'cadeau ou recharge d''un montant inconnu', COUNT(*)
+  FROM credit_movements
+ WHERE (type = 'signup' AND amount <> 20) OR (type = 'free_km' AND amount <> 80)
+    OR (type = 'topup' AND amount NOT IN (10, 20, 50))
+UNION ALL
+-- 1 crédit par tranche entière de 20, en électrique, au plus la commission. Un
+-- bonus versé avant cette limite est accepté : la partie 4 le compte à part.
+SELECT 'bonus éco absent, en trop, ou d''un montant faux', COUNT(*)
+  FROM (SELECT r.id
+          FROM ride_requests r
+          JOIN carpools c ON c.id = r.carpool_id
+          JOIN vehicles v ON v.id = c.vehicle_id
+          LEFT JOIN credit_movements m ON m.ride_request_id = r.id
+                                      AND m.type = 'eco_bonus' AND m.user_id IS NOT NULL
+         GROUP BY r.id, r.status, r.passenger_count, r.price_per_seat, r.commission, v.energy_type
+        HAVING COALESCE(SUM(m.amount), 0) NOT IN (
+                 CASE WHEN r.status = 'completed' AND v.energy_type = 'electric'
+                      THEN LEAST(FLOOR(r.passenger_count * r.price_per_seat / 20), r.commission) ELSE 0 END,
+                 CASE WHEN r.status = 'completed' AND v.energy_type = 'electric'
+                      THEN FLOOR(r.passenger_count * r.price_per_seat / 20) ELSE 0 END)) t
+UNION ALL
+SELECT 'conducteur passager de son propre trajet', COUNT(*)
+  FROM ride_requests WHERE passenger_id = driver_id
+UNION ALL
+SELECT 'avis sur une réservation non terminée', COUNT(*)
+  FROM ride_reviews a JOIN ride_requests r ON r.id = a.ride_request_id
+ WHERE r.status <> 'completed'
+UNION ALL
+-- Inscription, publication, réservation, arrivée, paiement, avis. Le départ n'est pas
+-- comparé : il est à l'heure de Paris, les autres dates à l'heure de la base.
+SELECT 'dates dans le désordre',
+       (SELECT COUNT(*) FROM carpools c JOIN users u ON u.id = c.driver_id
+         WHERE c.created_at < u.created_at)
+     + (SELECT COUNT(*) FROM ride_requests r JOIN carpools c ON c.id = r.carpool_id
+                                             JOIN users u ON u.id = r.passenger_id
+         WHERE r.created_at < c.created_at OR r.created_at < u.created_at
+            OR r.completed_at < r.created_at OR r.decided_at < r.completed_at)
+     + (SELECT COUNT(*) FROM credit_movements m JOIN ride_requests r ON r.id = m.ride_request_id
+         WHERE m.type = 'earning' AND m.created_at < r.completed_at)
+     + (SELECT COUNT(*) FROM ride_reviews a JOIN credit_movements m ON m.ride_request_id = a.ride_request_id
+         WHERE m.type = 'earning' AND a.created_at < m.created_at)
+     + (SELECT COUNT(*) FROM driver_applications WHERE decided_at < created_at);
 
 -- ── 2. Ce que garantissent les contraintes (utile si TiDB les ignore) ──────
 SELECT 'lien vers une ligne absente' AS controle,
