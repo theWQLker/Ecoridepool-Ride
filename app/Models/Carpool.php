@@ -271,6 +271,44 @@ class Carpool
     }
 
     /**
+     * Le premier trajet qui occupe déjà cette personne, conductrice ou passagère,
+     * entre $departure et $departure + $minutes ; null si elle est libre.
+     *
+     * Deux trajets se croisent si chacun part avant l'arrivée de l'autre. Les
+     * signes sont stricts : partir à la minute où l'autre arrive est permis. Un
+     * trajet de durée inconnue compte pour une minute, celle de son départ.
+     *
+     * Lecture sans verrou : l'appelant tient déjà celui du compte, et verrouiller
+     * d'autres trajets ici casserait l'ordre des verrous (interblocage).
+     *
+     * EN: first trip already keeping this person busy in that time slot, as driver
+     * or passenger. Plain read: the caller holds the account lock, and locking more
+     * carpools here would break the lock order.
+     *
+     * @param int|null $minutes  Durée, null si elle est inconnue.
+     * @param int      $exceptId Trajet à ne pas compter : celui qu'on modifie.
+     */
+    public function findOverlap(int $userId, string $departure, ?int $minutes, int $exceptId = 0): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT c.driver_id, c.pickup_location, c.dropoff_location, c.departure_time, c.duration_min, c.status
+              FROM carpools c
+             WHERE c.status IN ('upcoming', 'in progress')
+               AND c.id <> ?
+               AND (c.driver_id = ?
+                    OR c.id IN (SELECT r.carpool_id FROM ride_requests r
+                                 WHERE r.passenger_id = ? AND r.status = 'accepted'))
+               AND c.departure_time < ? + INTERVAL ? MINUTE
+               AND c.departure_time + INTERVAL COALESCE(c.duration_min, 1) MINUTE > ?
+             ORDER BY c.departure_time, c.id
+             LIMIT 1
+        ");
+        $stmt->execute([$exceptId, $userId, $userId, $departure, $minutes ?? 1, $departure]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
      * Ajoute des places réservées. L'appelant tient le verrou et a vérifié.
      * EN: adds booked seats. The caller holds the lock and has checked them.
      */

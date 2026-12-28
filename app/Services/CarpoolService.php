@@ -7,6 +7,7 @@ use App\Models\CreditMovement;
 use App\Models\RideRequest;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Twig\FrenchExtension;
 use PDO;
 
 /**
@@ -52,7 +53,16 @@ class CarpoolService
      */
     public function publish(int $driverId, array $form): void
     {
-        $this->carpools->create(['driver_id' => $driverId] + $this->checkForm($driverId, $form));
+        $trip = $this->checkForm($driverId, $form);
+
+        Transaction::run($this->db, function () use ($driverId, $trip): void {
+            // Le compte est verrouillé avant de lire ses trajets : deux
+            // publications en même temps passent l'une après l'autre, et la
+            // deuxième voit le trajet de la première.
+            $this->users->lockBalances([$driverId]);
+            $this->requireFree($driverId, $trip, 0, "Changez l'heure ou la durée");
+            $this->carpools->create(['driver_id' => $driverId] + $trip);
+        });
     }
 
     /**
@@ -66,8 +76,17 @@ class CarpoolService
     public function edit(int $carpoolId, int $driverId, array $form): void
     {
         Transaction::run($this->db, function () use ($carpoolId, $driverId, $form): void {
-            $this->lockEditable($carpoolId, $driverId);
-            $this->carpools->update($carpoolId, $this->checkForm($driverId, $form));
+            $carpool = $this->lockEditable($carpoolId, $driverId);
+            $trip = $this->checkForm($driverId, $form);
+
+            // Sans changement d'heure ni de durée, rien à revérifier : un trajet
+            // d'avant cette règle peut encore corriger son prix ou son lieu.
+            if ($trip['departure_time'] !== $carpool['departure_time']
+                || $trip['duration_min'] !== (int) $carpool['duration_min']) {
+                $this->users->lockBalances([$driverId]);
+                $this->requireFree($driverId, $trip, $carpoolId, "Changez l'heure ou la durée");
+            }
+            $this->carpools->update($carpoolId, $trip);
         });
     }
 
@@ -97,6 +116,43 @@ class CarpoolService
         }
 
         return $carpool;
+    }
+
+    /**
+     * Refuse un trajet si cette personne en a déjà un, comme conductrice ou comme
+     * passagère, aux mêmes heures. L'appelant tient le verrou de son compte.
+     *
+     * EN: refuses a trip overlapping another one of this person's. The caller holds
+     * the account lock.
+     *
+     * @param array  $trip     Départ et durée du trajet demandé.
+     * @param int    $exceptId Trajet à ne pas compter : celui qu'on modifie.
+     * @param string $advice   Ce que la personne peut changer sur cette page.
+     * @throws Refusal
+     */
+    private function requireFree(int $userId, array $trip, int $exceptId, string $advice): void
+    {
+        $minutes = $trip['duration_min'] === null ? null : (int) $trip['duration_min'];
+        $other = $this->carpools->findOverlap($userId, $trip['departure_time'], $minutes, $exceptId);
+        if ($other === null) {
+            return;
+        }
+
+        $day = FrenchExtension::day($other['departure_time'], 'sans annee');
+        $start = date('H:i', strtotime($other['departure_time']));
+        $hours = $other['duration_min'] === null
+            ? "à {$start}"
+            : "de {$start} à " . FrenchExtension::arrival($other['departure_time'], (int) $other['duration_min']);
+
+        $drives = (int) $other['driver_id'] === $userId;
+        // Un trajet en cours ne s'annule plus : ne pas le proposer.
+        if ($other['status'] === 'upcoming') {
+            $advice .= $drives ? ", ou annulez d'abord celui que vous conduisez" : ", ou annulez d'abord cette réservation";
+        }
+
+        throw new Refusal("Horaire impossible : le {$day} {$hours}, "
+            . ($drives ? 'vous conduisez déjà' : 'vous avez déjà réservé')
+            . " {$other['pickup_location']} – {$other['dropoff_location']}. {$advice}.");
     }
 
     /**
@@ -268,6 +324,11 @@ class CarpoolService
                 if ($previous !== null && $previous['status'] !== 'canceled') {
                     throw new Refusal('Vous avez déjà réservé ce trajet.');
                 }
+
+                // Le compte est verrouillé juste au-dessus : aucune autre
+                // réservation ni publication de cette personne ne passe entre
+                // cette lecture et l'écriture.
+                $this->requireFree($passengerId, $carpool, $carpoolId, 'Choisissez un autre trajet');
 
                 $free = $carpool['total_seats'] - $carpool['occupied_seats'];
                 if ($seats > $free) {
