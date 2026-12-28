@@ -1,5 +1,5 @@
-{# Statistiques : totaux, sept derniers jours en barres, tous les jours en tableau.
-   EN: totals, last seven days as bars, every day as a table. #}
+{# Statistiques : totaux, 7, 15 ou 30 derniers jours en barres, tous les jours en tableau.
+   EN: totals, last 7, 15 or 30 days as bars, every day as a table. #}
 {% extends "espace.twig" %}
 {% set page = 'stats' %}
 
@@ -33,7 +33,13 @@
 				{% endfor %}
 			</div>
 
-			<div class="graphes">
+			{# De vrais liens : la plage est dans l'adresse. L'ancre ramène aux graphiques. #}
+			<nav id="graphiques" aria-label="Plage des graphiques" class="onglets plages">
+				{% for plage in constant('App\\Services\\PlatformStats::RANGES') %}
+					<a href="/admin?jours={{ plage }}#graphiques"{% if plage == dates|length %} aria-current="page"{% endif %}>{{ plage }} jours</a>
+				{% endfor %}
+			</nav>
+			<div class="graphes sur-{{ dates|length }}">
 				{% for cle, graphe in {
 					trips: {titre: 'Trajets publiés par jour', unite: 'trajet'},
 					commission: {titre: 'Commissions gagnées par jour', unite: 'crédit'}
@@ -45,11 +51,13 @@
 						   EN: each bar has a sentence for screen readers. #}
 						<ul class="barres">
 							{% for date, jour in last_days %}
+								{# Sur 15 et 30 jours, une date par semaine, comptée depuis aujourd'hui. #}
+								{% set datee = dates|length == 7 or loop.revindex0 % 7 == 0 %}
 								<li{% if loop.last %} class="aujourdhui"{% endif %}>
 									<span class="masque">{{ date|jour('sans annee') }} : {{ jour[cle] }} {{ graphe.unite }}{{ jour[cle] > 1 ? 's' }}</span>
 									<b aria-hidden="true">{{ jour[cle] }}</b>
-									<i aria-hidden="true" style="height:{{ (140 * jour[cle] / plus_haut)|round }}px"></i>
-									<span class="sec" aria-hidden="true">{{ loop.last ? 'auj.' : date|jour('court')|slice(0, 4) }}</span>
+									{% if jour[cle] %}<i aria-hidden="true" style="--part:{{ (jour[cle] / plus_haut)|round(3) }}"></i>{% endif %}
+									<span class="date sec" aria-hidden="true">{{ loop.last ? 'auj.' : (datee ? date|date('j/m')) }}</span>
 								</li>
 							{% endfor %}
 						</ul>

@@ -18,7 +18,7 @@ use App\Models\Carpool;
 final class CarpoolSearch
 {
     /** Durées proposées, en heures. EN: choices for the longest trip, in hours. */
-    public const DURATIONS = [1, 2, 3, 4, 6, 8, 12];
+    public const DURATIONS = [1, 2, 3, 4, 5, 6, 8, 12];
     public const RATINGS = [3, 4, 5];
 
     private const MAX_PLACE_LENGTH = 255;
@@ -65,7 +65,13 @@ final class CarpoolSearch
         $read('dropoff', 'Arrivée : écrivez une ville, ' . self::MAX_PLACE_LENGTH . ' caractères au maximum.', $place('dropoff'));
         $read('date', 'Date : choisissez un jour qui existe.', self::realDay(...));
         $read('min_seats', 'Places : un nombre de 1 à ' . Carpool::MAX_SEATS . '.', $integer(1, Carpool::MAX_SEATS));
-        $read('eco', 'Électrique ou hybride : cochez ou décochez la case.', fn (string $text): ?string => $text === '1' ? '1' : null);
+        $box = fn (string $text): ?string => $text === '1' ? '1' : null;
+        $read('eco', 'Écologique : cochez ou décochez la case.', $box);
+        // Une précision de la case « Écologique » : sans elle, il n'y a rien à préciser et
+        // la valeur n'est pas lue. EN: only refines "eco", so it is not read without it.
+        if (isset($criteria['eco'])) {
+            $read('no_hybrid', 'Sans les hybrides : cochez ou décochez la case.', $box);
+        }
         $read('max_price', 'Prix maximum : un nombre entier de crédits, à partir de 1.', $integer(1, self::MAX_PRICE));
         $read('max_duration', 'Durée maximale : un nombre d\'heures de 1 à 24.', $integer(1, 24));
         $read('min_rating', 'Note minimale : un nombre de 1 à 5.', $integer(1, 5));
@@ -87,7 +93,7 @@ final class CarpoolSearch
     /** Combien de filtres sont actifs, sans compter le trajet, la date et les places. */
     public function filterCount(): int
     {
-        return count(array_intersect_key($this->criteria, array_flip(['eco', 'max_price', 'max_duration', 'min_rating'])));
+        return count(array_intersect_key($this->criteria, array_flip(['eco', 'no_hybrid', 'max_price', 'max_duration', 'min_rating'])));
     }
 
     /** Les mêmes critères sans les filtres. EN: same trip, filters removed. */

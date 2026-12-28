@@ -202,7 +202,9 @@ class Carpool
                 : $criteria[$field];
         }
         if (isset($criteria['eco'])) {
-            $where .= " AND v.energy_type IN ('electric', 'hybrid')";
+            $where .= isset($criteria['no_hybrid'])
+                ? " AND v.energy_type = 'electric'"
+                : " AND v.energy_type IN ('electric', 'hybrid')";
         }
 
         return [$where, $values];

@@ -22,7 +22,7 @@ final class AdminTest extends DatabaseTestCase
         $target = $this->createAccount();
         $this->actAs($this->createAccount($role));
 
-        foreach (['/admin', '/admin/users', '/admin/employees'] as $page) {
+        foreach (['/admin', '/admin?jours=7', '/admin/users', '/admin/employees'] as $page) {
             $this->assertSame(403, $this->send('GET', $page)->getStatusCode(), $page);
         }
         $actions = [
@@ -42,6 +42,29 @@ final class AdminTest extends DatabaseTestCase
     public static function otherRoles(): array
     {
         return [['user'], ['driver'], ['employee']];
+    }
+
+    #[TestDox('Statistiques « $query » : $days jours, une barre et une phrase par jour')]
+    #[DataProvider('chartRanges')]
+    public function testChartRange(string $query, int $days): void
+    {
+        $this->actAs($this->createAccount('admin'));
+
+        $response = $this->send('GET', '/admin' . $query);
+        $page = (string) $response->getBody();
+
+        $this->assertSame(200, $response->getStatusCode());
+        // Deux graphiques : chaque jour y a sa phrase pour un lecteur d'écran.
+        $this->assertSame($days, preg_match_all('~<span class="masque">[^<]+ : \d+ trajets?</span>~', $page));
+        $this->assertSame($days, preg_match_all('~<span class="masque">[^<]+ : \d+ crédits?</span>~', $page));
+        $this->assertStringContainsString("sur $days jours", $page);
+        $this->assertSame(1, preg_match_all('~aria-current="page">\d+ jours~', $page));
+        $this->assertStringContainsString("jours=$days#graphiques\" aria-current=\"page\">$days jours", $page);
+    }
+
+    public static function chartRanges(): array
+    {
+        return [['', 30], ['?jours=7', 7], ['?jours=15', 15], ['?jours=30', 30], ['?jours=8', 30], ['?jours[]=7', 30]];
     }
 
     #[TestDox('La recherche trouve un compte par son e-mail, et les filtres se cumulent')]

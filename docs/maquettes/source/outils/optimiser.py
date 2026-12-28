@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-CHARTE = "15803d 1f2937 4b5563 b45309 b91c1c f4f4f3 ffffff e5e5e3 efefed c9c9c5 eceae7 f7f6f4 d6d5d1 f0efec ededed 000000 767676 d9d9d9 16a34a 1e4e79 e4edf5 fdf0dd 8a3c06 fdecec dbe7f2".split()
+CHARTE = "15803d 1f2937 4b5563 b45309 b91c1c f4f4f3 ffffff e5e5e3 efefed c9c9c5 eceae7 f7f6f4 d6d5d1 f0efec ededed 000000 767676 d9d9d9 16a34a 1e4e79 e4edf5 fdf0dd 8a3c06 fdecec dbe7f2 65a30d".split()
 racine = Path(__file__).resolve().parents[2]
 for f in sorted(racine.glob("**/*.png")):
     image = Image.open(f)

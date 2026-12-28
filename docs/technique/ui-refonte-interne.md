@@ -30,8 +30,8 @@ Un filtre inconnu reçoit 400 : ignoré, il montrerait tous les comptes. 50 comp
 **Le prix vient d'une seule règle.** `CreditRules` donne le minimum, le prix conseillé et la
 commission. JavaScript met l'affichage à jour, le serveur recalcule et décide.
 
-**Des graphiques sans bibliothèque.** Sept barres en HTML et CSS, avec leur valeur écrite. Un
-tableau donne tous les jours. Les deux lisent les mêmes nombres (`PlatformStats`).
+**Des graphiques sans bibliothèque.** Des barres en HTML et CSS, avec leur valeur écrite, sur
+[7, 15 ou 30 jours](energie-et-graphiques.md). Un tableau donne tous les jours. Les deux lisent les mêmes nombres (`PlatformStats`).
 
 **Trois règles ajoutées sur le serveur.** Un avis se relit une seule fois : une page restée
 ouverte ne peut plus renverser la décision d'un collègue. Un compte administrateur ne se

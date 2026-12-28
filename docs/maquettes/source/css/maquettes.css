@@ -24,6 +24,10 @@
   --attente-fonce: #8a3c06;
   --refus-teinte: #fdecec;
 
+  /* Énergie de la voiture : le bord gauche d'un trajet, jamais un bouton ni un texte. */
+  --energie-electrique: var(--action);
+  --energie-hybride: #65a30d;
+
   --police: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -111,8 +115,15 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; margin: 0; 
 .filtres { flex: none; width: 230px; display: flex; flex-direction: column; gap: 14px; align-self: flex-start; }
 .filtres-bouton, .filtres .effacer { display: none; }
 .filtres .contenu { display: flex; flex-direction: column; gap: 14px; }
+.sous-case { margin-left: 30px; font-size: 13px; color: var(--secondaire); }
+.sous-case input { width: 16px; height: 16px; }
 .resultats { flex: 1; min-width: 0; }
-.trajet { display: grid; grid-template-columns: 64px 1.6fr 1.3fr 1.2fr 1fr 90px 16px; grid-template-areas: "heure route conducteur energie places prix fleche"; align-items: center; gap: 4px 20px; margin-bottom: 10px; padding: 16px 20px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; text-decoration: none; }
+.trajet { display: grid; grid-template-columns: 64px 1.6fr 1.3fr 1.2fr 1fr 90px 16px; grid-template-areas: "heure route conducteur energie places prix fleche"; align-items: center; gap: 4px 20px; margin-bottom: 10px; padding: 16px 20px 16px 24px; position: relative; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; text-decoration: none; }
+.trajet.electrique::before, .trajet.hybride::before { content: ""; position: absolute; inset: -1px; border-left: 7px solid var(--energie-electrique); border-radius: 10px; }
+.trajet.hybride::before { border-left-color: var(--energie-hybride); }
+.legende { display: flex; gap: 16px; margin: -10px 0 12px; font-size: 13px; color: var(--secondaire); }
+.legende span::before { content: ""; display: inline-block; width: 7px; height: 14px; margin-right: 7px; border-radius: 3px 0 0 3px; background: var(--energie-electrique); vertical-align: -2px; }
+.legende .hybride::before { background: var(--energie-hybride); }
 .trajet .heure { grid-area: heure; font-size: 18px; font-weight: 600; line-height: 1.25; }
 .trajet .heure span { display: block; font-size: 13px; font-weight: 400; color: var(--secondaire); }
 .trajet .route { grid-area: route; font-weight: 600; }
@@ -201,12 +212,14 @@ blockquote { background: var(--selection); border: 1px solid var(--trait); borde
 .roles .bouton { flex: 1; padding: 0 6px; }
 .chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
 .chiffres .gros { margin: 8px 0 2px; }
-.graphes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.onglets.plages { max-width: 360px; margin-bottom: 16px; padding: 0; background: none; border: 0; }
+.plages a { background: var(--blanc); border: 1px solid var(--trait); }
+.graphes { display: grid; gap: 16px; }
 .graphes figcaption { font-weight: 600; margin-bottom: 18px; }
-.barres { display: flex; align-items: flex-end; gap: 10px; height: 190px; }
-.barres > span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--texte); }
+.barres { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); align-items: end; gap: 2px; height: 190px; }
+.barres > span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--texte); }
 .barres i { width: 100%; background: var(--barre); }
-.barres .jour { color: var(--secondaire); }
+.barres .jour { height: 18px; padding: 0; line-height: 18px; white-space: nowrap; color: var(--secondaire); }
 .barres .auj i { background: var(--texte); }
 
 /* Publier un trajet */
@@ -250,10 +263,10 @@ blockquote { background: var(--selection); border: 1px solid var(--trait); borde
   .filtres .contenu { display: none; }
   .filtres.ouvert .contenu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 6px 14px 10px; background: var(--blanc); border: 1px solid var(--trait); border-radius: 10px; }
   .filtres .effacer { display: inline-flex; grid-column: 1 / -1; justify-self: start; }
-  .filtres .contenu .case, .filtres .contenu p { grid-column: 1 / -1; margin: 0; }
+  .filtres .contenu .ecologique, .filtres .contenu p { grid-column: 1 / -1; margin: 0; }
   .filtres .champ label { min-height: 36px; display: flex; align-items: flex-end; }
   .filtres input[type=text], .filtres select { padding: 8px; font-size: 14px; }
-  .trajet { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "heure route prix" "heure conducteur prix" "heure energie prix" "heure places prix"; gap: 2px 12px; padding: 14px; }
+  .trajet { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "heure route prix" "heure conducteur prix" "heure energie prix" "heure places prix"; gap: 2px 12px; padding: 14px 14px 14px 18px; }
   .trajet .heure { align-self: start; }
   .trajet .conducteur, .trajet .energie, .trajet .places { font-size: 13px; }
   .trajet svg { display: none; }
@@ -272,6 +285,7 @@ blockquote { background: var(--selection); border: 1px solid var(--trait); borde
 .wf { --action: #000000; --texte: #000000; --secondaire: #767676; --attente: #000000; --refus: #000000; --fond: #ffffff; --actif: #d9d9d9; --selection: #ffffff; --trait: #767676; --trait-fin: #d9d9d9; --trait-bouton: #767676; --trait-champ: #767676; --barre: #d9d9d9; }
 .wf body { font-family: system-ui, "Segoe UI", sans-serif; }
 .wf * { border-radius: 0 !important; box-shadow: none !important; }
+.wf .trajet::before, .wf .legende, .wf .sous-case { display: none; }
 .wf .barre { color: transparent; background: linear-gradient(var(--barre), var(--barre)) center / 100% 0.62em no-repeat; box-decoration-break: clone; }
 .wf .x { display: inline-block; flex: none; border: 1px solid var(--trait);
   background: linear-gradient(to top right, transparent calc(50% - 0.7px), var(--trait) 50%, transparent calc(50% + 0.7px)),

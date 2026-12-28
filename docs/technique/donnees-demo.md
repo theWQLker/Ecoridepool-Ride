@@ -71,14 +71,11 @@ différent :
 | Filtre | Trajets | Qui |
 |---|---|---|
 | aucun | 6 | tous |
-| électrique ou hybride | 4 | Camille, Élodie, Aïcha, Nicolas |
+| écologique (électrique ou hybride) | 4 | Camille, Élodie, Aïcha, Nicolas |
 | 20 crédits au plus | 4 | Mehdi, Élodie, Thomas, Nicolas |
 | 5 h au plus | 3 | Élodie, Thomas, Nicolas |
 | note de 4 au moins | 3 | Camille, Élodie, Aïcha |
 | les quatre ensemble | 1 | Élodie |
-
-La liste du site ne propose pas 5 h, seulement 4 h puis 6 h. Pour l'essayer, il faut
-écrire `max_duration=5` dans l'adresse.
 
 ## 5. Les graphiques de l'admin
 

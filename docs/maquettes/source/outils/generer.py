@@ -4,6 +4,7 @@ Le menu, le pied de page et le logo ne sont écrits qu'ici : ils sont donc
 identiques sur tous les écrans.
 Lancer depuis la racine du dépôt : python docs/maquettes/source/outils/generer.py
 """
+from datetime import date, timedelta
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -89,7 +90,8 @@ FILTRES = """<div class="filtres">
 <button type="button" class="bouton filtres-bouton" aria-expanded="false" aria-controls="panneau">Filtres (4)</button>
 <div class="contenu" id="panneau">
 <h2>Filtres</h2>
-<label class="case"><input type="checkbox" checked>Électrique ou hybride</label>
+<div class="ecologique"><label class="case"><input type="checkbox" checked>Écologique, hybrides compris</label>
+<label class="case sous-case"><input type="checkbox">sans les hybrides</label></div>
 <div class="champ"><label for="prix">Prix maximum (crédits)</label><input id="prix" type="text" inputmode="numeric" value="24"></div>
 <div class="champ"><label for="duree">Durée maximale</label><select id="duree"><option>6 h</option></select></div>
 <div class="champ"><label for="note">Note minimale</label><select id="note"><option>4 sur 5</option></select></div>
@@ -105,8 +107,10 @@ def avatar(nom):
 def trajet(heure, arrivee, duree, conducteur, note, voiture, energie, places, prix, complet=False):
     balise = "div" if complet else 'a href="02-detail.html"'
     fin = "div" if complet else "a"
+    # Le bord gauche montre l'énergie, toujours écrite aussi en mots.
+    bord = {"électrique": " electrique", "hybride": " hybride"}.get(energie, "")
     dispo = '<span class="places rouge">Complet</span>' if complet else f'<span class="places">{places} places libres</span>'
-    return f"""<{balise} class="trajet">
+    return f"""<{balise} class="trajet{bord}">
 <span class="heure">{heure}<span>{arrivee}</span></span>
 <span class="route">Lyon → Paris<span>Durée {duree}</span></span>
 <span class="conducteur">{avatar(conducteur)}{conducteur} · {note}</span>
@@ -120,6 +124,7 @@ def trajet(heure, arrivee, duree, conducteur, note, voiture, energie, places, pr
 liste = (barre_recherche("mar. 12/01/2027", "principal") + resume("Mar. 12 janvier 2027") + '<div class="colonnes">' + FILTRES +
          '<section class="resultats" aria-labelledby="t"><h1 id="t">3 trajets Lyon → Paris</h1>'
          '<p class="intro">Mardi 12 janvier 2027 · dont 1 complet · du plus tôt au plus tard</p>'
+         '<p class="legende" aria-hidden="true"><span>électrique</span><span class="hybride">hybride</span></p>'
          + trajet("08:00", "13:15", "5 h 15", "Karim B.", "4,8", "Renault Zoe", "électrique", 3, 24)
          + trajet("11:30", "16:15", "4 h 45", "Sofia R.", "4,5", "Toyota Yaris", "hybride", 2, 22)
          + trajet("17:00", "22:00", "5 h 00", "Nadia T.", "4,3", "Peugeot e-208", "électrique", 0, 24, True)
@@ -302,32 +307,38 @@ def chiffre(titre, valeur, note):
     return f'<div class="carte"><p class="petit sec">{titre}</p><p class="gros">{valeur}</p><p class="petit sec">{note}</p></div>'
 
 
-JOURS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "auj."]
+AUJOURDHUI = date(2027, 1, 10)
 
 
 def graphe(titre, valeurs):
+    """Une barre par jour jusqu'à aujourd'hui, une date par semaine."""
     maxi = max(valeurs)
-    barres = "".join(
-        f'<span{" class=auj" if j == "auj." else ""}><b>{v}</b><i style="height:{round(v / maxi * 140)}px"></i><span class="jour">{j}</span></span>'
-        for j, v in zip(JOURS, valeurs))
+    barres = ""
+    for recul, v in zip(range(len(valeurs) - 1, -1, -1), valeurs):
+        jour = AUJOURDHUI - timedelta(days=recul)
+        nom = "auj." if recul == 0 else f"{jour.day}/{jour.month}" if recul % 7 == 0 else ""
+        barre = f'<i style="height:{round(v / maxi * 140)}px"></i>' if v else ""
+        barres += f'<span{" class=auj" if recul == 0 else ""}><b>{v}</b>{barre}<span class="jour">{nom}</span></span>'
     return f'<figure class="carte"><figcaption>{titre}</figcaption><div class="barres">{barres}</div></figure>'
 
 
-TRAJETS_JOUR = [1, 2, 1, 2, 2, 1, 2]
-COMMISSIONS_JOUR = [4, 4, 2, 6, 4, 2, 6]
-semaine = sum(COMMISSIONS_JOUR)  # 28 : 14 places à 2 crédits
+# Les 30 derniers jours ; la dernière semaine a 14 places à 2 crédits.
+TRAJETS_JOUR = [0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 2, 0, 1, 0, 1, 1, 0, 2] + [1, 2, 1, 2, 2, 1, 2]
+COMMISSIONS_JOUR = [0, 0, 2, 0, 0, 2, 0, 0, 0, 0, 0, 4, 0, 0, 2, 0, 0, 2, 0, 4, 0, 0, 2] + [4, 4, 2, 6, 4, 2, 6]
+gagne = sum(COMMISSIONS_JOUR)
+PLAGES = "".join(f'<a href="#{n}"{" aria-current=page" if n == 30 else ""}>{n} jours</a>' for n in (7, 15, 30))
 ecrire("14-statistiques.html", "Statistiques", espace(ADMIN, "Statistiques", "Camille R.", "Administratrice",
-    '<section><h1>Statistiques</h1><p class="intro">Totaux depuis le lancement, détail du lundi 4 au dimanche 10 janvier 2027.</p>'
+    '<section><h1>Statistiques</h1><p class="intro">Totaux depuis le lancement, détail du samedi 12 décembre au dimanche 10 janvier 2027.</p>'
     '<div class="chiffres">'
-    + chiffre("Commissions gagnées (2 par place)", 52, f"dont {semaine} sur 7 jours")
-    + chiffre("Bonus éco rendus", 9, "dont 4 sur 7 jours")
-    + chiffre("Résultat net", 43, f"commissions moins bonus, dont {semaine - 4} sur 7 jours")
+    + chiffre("Commissions gagnées (2 par place)", 52, f"dont {gagne} sur 30 jours")
+    + chiffre("Bonus éco rendus", 9, "dont 8 sur 30 jours")
+    + chiffre("Résultat net", 43, f"commissions moins bonus, dont {gagne - 8} sur 30 jours")
     + chiffre("Crédits offerts, comptés à part", 460, "inscription et kilomètres offerts")
     + chiffre("Crédits rechargés, comptés à part", 130, "pas un gain : dus en trajets")
     + chiffre("Litiges ouverts", 4, "le plus ancien : 6 jours")
-    + '</div><div class="graphes">'
-    + graphe(f"Trajets par jour ({sum(TRAJETS_JOUR)} sur 7 jours)", TRAJETS_JOUR)
-    + graphe(f"Commissions par jour ({semaine} sur 7 jours)", COMMISSIONS_JOUR)
+    + f'</div><nav class="onglets plages" aria-label="Plage des graphiques">{PLAGES}</nav><div class="graphes">'
+    + graphe(f"Trajets par jour ({sum(TRAJETS_JOUR)} sur 30 jours)", TRAJETS_JOUR)
+    + graphe(f"Commissions par jour ({gagne} sur 30 jours)", COMMISSIONS_JOUR)
     + "</div></section>"))
 
 
@@ -517,6 +528,8 @@ COULEURS = [("Action", "#15803d", "Le bouton principal de l'écran, et le logo."
             ("Texte secondaire", "#4b5563", "Libellés, légendes, bordures de champ."),
             ("Statut en attente", "#b45309", "Litige ouvert, avis à relire."),
             ("Statut refusé", "#b91c1c", "Complet, compte suspendu, crédits insuffisants."),
+            ("Énergie électrique", "#15803d", "Bord gauche d'un trajet, jamais un texte. Le mot est écrit sur la carte."),
+            ("Énergie hybride", "#65a30d", "Bord gauche d'un trajet, jamais un texte : un repère visuel demande 3:1 sur la carte."),
             ("Repère", "#1e4e79", "Une information : date à venir, réservation confirmée, solde.")]
 # Teintes : (nom, fond, texte posé dessus, usage)
 TEINTES = [("Repère", "#e4edf5", "#1e4e79", "Date à venir, statut confirmé ou en cours, liste vide."),
@@ -553,9 +566,9 @@ table{{font-size:11.5px}} th,td{{height:auto;padding:6px 8px}} thead th{{height:
 <h2>Couleurs</h2>
 <table><thead><tr><th>Rôle</th><th>Valeur</th><th>Sur blanc</th><th>Sur #f4f4f3</th><th>Où</th></tr></thead><tbody>{couleurs}
 <tr><th scope="row" class="rouge">Retiré</th><td>{pastille("#16a34a")}</td><td class="rouge">{ratio("#16a34a", "#ffffff")}</td><td class="rouge">{ratio("#16a34a", "#f4f4f3")}</td><td>Ancien vert : sous 4,5:1 pour du texte.</td></tr></tbody></table>
-<div class="bloc" style="margin-top:14px;border-radius:10px;background:#f4f4f3;padding:14px 18px"><p><b>Règle du vert unique.</b> Le vert veut dire « tapez ici ». Une seule action verte par écran, hors logo (la feuille verte), et aucune sur un écran sans action principale. Jamais de vert sur un titre, une valeur, une énergie ou un statut. Seule exception : si plusieurs trajets attendent une réponse, chacun garde son bouton vert.</p></div>
+<div class="bloc" style="margin-top:14px;border-radius:10px;background:#f4f4f3;padding:14px 18px"><p><b>Règle du vert : plein pour agir, au bord pour l'énergie.</b> Un vert plein veut dire « tapez ici ». Une seule action verte par écran, hors logo (la feuille verte), et aucune sur un écran sans action principale. Si plusieurs trajets attendent une réponse, chacun garde son bouton vert.</p><p>Un bord vert, à gauche d'un trajet de la liste, montre l'énergie de la voiture : vert pour l'électrique, jaune-vert pour l'hybride, aucun bord coloré pour l'essence et le diesel. L'énergie est toujours écrite en mots. Jamais de vert sur un titre, une valeur ou un statut.</p></div>
 <div class="bloc"><h2>Repère et teintes</h2>
-<p><b>Règle du repère.</b> Le bleu « Repère » veut dire « à savoir ». Il montre une information, jamais un bouton ni un lien. Les teintes sont des fonds, pour une date ou un statut. Le statut est toujours écrit en mots : la couleur ne le dit jamais seule. Pas de barre de couleur sur le bord d'une carte.</p>
+<p><b>Règle du repère.</b> Le bleu « Repère » veut dire « à savoir ». Il montre une information, jamais un bouton ni un lien. Les teintes sont des fonds, pour une date ou un statut. Le statut est toujours écrit en mots : la couleur ne le dit jamais seule. Le bord coloré d'une carte est réservé à l'énergie de la voiture.</p>
 <table style="margin-top:10px"><thead><tr><th>Teinte</th><th>Fond</th><th>Texte</th><th>Contraste</th><th>Où</th></tr></thead><tbody>{teintes}</tbody></table></div>
 <div class="bloc"><h2>Neutres</h2><table><thead><tr><th>Rôle</th><th>Valeur</th><th>Où</th></tr></thead><tbody>{neutres}</tbody></table></div>
 <div class="bloc"><h2>Typographie</h2>
