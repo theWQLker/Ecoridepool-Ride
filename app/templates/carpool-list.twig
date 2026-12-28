@@ -33,7 +33,12 @@
 			<button type="button" class="bouton filtres-bouton" data-ouvre="filtres" aria-controls="panneau" aria-expanded="{{ errors ? 'true' : 'false' }}">Filtres <span id="nombre-filtres" data-maj>{{ filter_count ? '(' ~ filter_count ~ ')' }}</span></button>
 			<div class="contenu" id="panneau" role="group" aria-label="Filtres">
 				<h2>Filtres</h2>
-				<label class="case"><input form="recherche" type="checkbox" name="eco" value="1"{{ typed.eco ?? null ? ' checked' }}>Électrique ou hybride</label>
+				{# La deuxième ligne n'apparaît que si « Écologique » est coché. Le CSS s'en charge,
+				   donc aussi sans JavaScript. EN: the second line is shown by CSS alone. #}
+				<div class="ecologique">
+					<label class="case"><input form="recherche" type="checkbox" id="eco" name="eco" value="1" aria-controls="sans-hybrides"{{ typed.eco ?? null ? ' checked' }}><span>Écologique<span class="precision">, hybrides compris</span></span></label>
+					<label class="case sous-case" id="sans-hybrides"><input form="recherche" type="checkbox" id="no_hybrid" name="no_hybrid" value="1"{{ typed.no_hybrid ?? null ? ' checked' }}><span><span class="masque">Écologique, </span>sans les hybrides</span></label>
+				</div>
 				<div class="champ">
 					<label for="max_price">Prix maximum (crédits)</label>
 					<input form="recherche" class="saisie" id="max_price" name="max_price" type="text" inputmode="numeric" value="{{ typed.max_price ?? '' }}"{% if errors.max_price ?? null %} aria-invalid="true" aria-describedby="erreurs"{% endif %}>
@@ -73,6 +78,11 @@
 				{% set limite = nombre == constant('App\\Models\\Carpool::MAX_RESULTS') %}
 				<h1 id="titre-resultats">{{ limite ? 'Les ' ~ nombre ~ ' premiers trajets' : nombre ~ ' trajet' ~ (nombre > 1 ? 's') }} {{ trajet ?: 'à venir' }}</h1>
 				<p class="intro">{{ date ? date|jour|capitalize_premiere : 'Toutes les dates' }} · du plus tôt au plus tard{{ limite ? ' · choisissez une date pour voir les suivants' }}</p>
+				{# Pour les yeux seulement : chaque carte écrit déjà son énergie. #}
+				{% set energies = carpools|column('energy_type') %}
+				{% if 'electric' in energies or 'hybrid' in energies %}
+					<p class="legende" aria-hidden="true">{% if 'electric' in energies %}<span>électrique</span>{% endif %}{% if 'hybrid' in energies %}<span class="hybride">hybride</span>{% endif %}</p>
+				{% endif %}
 				{% set jour_precedent = date %}
 				{% for carpool in carpools %}
 					{% set jour = carpool.departure_time|slice(0, 10) %}

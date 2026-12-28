@@ -78,6 +78,17 @@ if (recherche) {
     }
   };
 
+  // « sans les hybrides » précise « Écologique » : décocher l'une efface l'autre. Le CSS
+  // montre la ligne, ici on dit seulement à un lecteur d'écran qu'elle est apparue.
+  // EN: unchecking the main box clears the sub-option. CSS alone shows or hides it.
+  const { eco, no_hybrid: sansHybrides } = recherche.elements;
+  const suivreEco = () => {
+    if (!eco.checked) sansHybrides.checked = false;
+    eco.setAttribute("aria-expanded", eco.checked);
+  };
+  eco.addEventListener("input", suivreEco);
+  window.addEventListener("pageshow", suivreEco);
+
   // Un filtre est relié au formulaire par son attribut « form ».
   tous("#filtres input, #filtres select").forEach((filtre) =>
     filtre.addEventListener("input", () => {

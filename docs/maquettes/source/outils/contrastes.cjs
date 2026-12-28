@@ -23,6 +23,8 @@ const couples = [
   ['Bordure de champ sur fond de page', '#4b5563', '#f4f4f3', 3],
   ['Contour de focus sur blanc', '#1f2937', '#ffffff', 3],
   ['Contour de focus sur fond de page', '#1f2937', '#f4f4f3', 3],
+  ['Bord « électrique » sur la carte', '#15803d', '#ffffff', 3],
+  ['Bord « hybride » sur la carte', '#65a30d', '#ffffff', 3],
   ['Repère sur blanc', '#1e4e79', '#ffffff', 4.5],
   ['Repère sur sa teinte', '#1e4e79', '#e4edf5', 4.5],
   ['Attente sur sa teinte', '#8a3c06', '#fdf0dd', 4.5],

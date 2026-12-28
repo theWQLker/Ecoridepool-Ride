@@ -41,7 +41,7 @@ flowchart TD
   COMPOSE --> MO["mongo : MongoDB 7.0"]
   COMPOSE --> MAIL["mailpit : garde les mails, http://localhost:8025"]
   MY --> DUMPS["Premier démarrage seulement : database/schema.sql, les sept tables et leurs contraintes"]
-  DUMPS --> COM["database/seed.sql : données de test, dates calculées depuis ce jour-là"]
+  DUMPS --> COM["database/seed.sql et seed-demo.sql : données de test et de démonstration, dates calculées depuis ce jour-là"]
   COM --> VOL1["Volume db_data : la base survit aux redémarrages"]
   MO --> VOL2["Volume mongo_data : préférences vides au départ, l'application le tolère"]
   APP --> CFG["Variables : APP_ENV=development, DB_HOST=mysql, DB_PORT=3306, DB_SSL=0, MONGO_URI=mongodb://mongo:27017"]
@@ -64,7 +64,7 @@ pas un diagramme UML.
    `app` si elle n'existe pas, puis démarre `mysql` et `mongo`.
 3. **MySQL**, si son volume `db_data` est vide, exécute dans l'ordre les
    fichiers montés dans `/docker-entrypoint-initdb.d/` : `schema.sql`
-   puis `seed.sql` (préfixes `01` et `02`). Au démarrage suivant, le volume
+   `seed.sql` puis `seed-demo.sql` (préfixes `01` à `03`). Au démarrage suivant, le volume
    n'est plus vide : rien n'est rejoué, les données sont conservées.
 4. **`app`** attend que le healthcheck de MySQL réponde (`mysqladmin ping`),
    puis démarre Apache. Ses variables d'environnement pointent vers les
@@ -90,7 +90,7 @@ volumes), puis `docker compose up`.
 | Apache avec PHP intégré, pas nginx + php-fpm | Parité avec la production : un seul conteneur, un seul processus à surveiller (Apache), là où nginx + php-fpm en demandent deux qui doivent se parler. Le trafic d'une application de démonstration ne justifie pas cette complexité. |
 | `compose.yaml` à la racine | `docker compose up` marche directement depuis la racine d'un clone, sans option ni chemin à connaître. |
 | Montage de `app/` et `public/` seulement | Le code modifié se voit tout de suite. Monter tout le dépôt cacherait le `vendor/` installé dans l'image, et un clone neuf, qui n'a pas de `vendor/`, planterait. Après un changement de `composer.json` : `docker compose build`. |
-| Base créée au premier démarrage par `database/schema.sql` puis `seed.sql` | Sans données, impossible de tester une recherche ou une réservation. Ces deux fichiers ont remplacé les exports de 2025 et le script `10-commission.sql`, qui complétait leur colonne manquante : voir [`bdd-schema.md`](bdd-schema.md). |
+| Base créée au premier démarrage par `database/schema.sql`, `seed.sql` puis `seed-demo.sql` | Sans données, impossible de tester une recherche ou une réservation. Ils ont remplacé les exports de 2025 et le script `10-commission.sql`, qui complétait leur colonne manquante : voir [`bdd-schema.md`](bdd-schema.md). |
 | Service `db-tools`, lancé seulement à la demande | Sauvegarder et restaurer sans installer de client MySQL, avec la même version que la base. |
 | Healthcheck sur MySQL, et `app` qui l'attend | Les premières requêtes ne partent pas vers une base qui n'accepte pas encore les connexions. |
 | `APP_ENV=development` et `DB_SSL=0` en local seulement | Les traces d'erreur aident à développer ; le MySQL local ne chiffre pas ses connexions. En ligne, `APP_ENV` vaut `production` et TLS est actif vers TiDB Cloud. |

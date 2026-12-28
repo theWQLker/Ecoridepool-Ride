@@ -37,6 +37,18 @@ Modèle à copier :
   six passent. Reste ouvert : la durée et la distance sont déclarées par le conducteur,
   personne ne les vérifie. Leçon : contrôler chaque champ ne contrôle pas la demande.
 
+## 2026-12-28 — Décision de sécurité : filtre et plage des graphiques
+
+- **Date** : 2026-12-28
+- **Source** : OWASP, Input Validation Cheat Sheet —
+  https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
+- **Impact EcoRide** : `no_hybrid` (`/carpools`) et `jours` (`/admin`) sont modifiables dans
+  l'adresse. Sans contrôle, une plage énorme alourdirait la page d'administration. Pas
+  d'injection SQL : ces valeurs n'entrent pas dans le texte SQL.
+- **Correction** (branche `feature/energie-et-graphiques`) : `no_hybrid` accepte seulement 1,
+  sinon un message d'erreur s'affiche. `jours` accepte 7, 15 ou 30, sinon 30. Vérifié :
+  `jours=100000` donne 30, et `no_hybrid=1' OR 1=1 --` est refusé.
+
 ## 2026-12-23 — Scripts d'un autre site sur les pages d'administration
 
 - **Date** : 2026-12-23

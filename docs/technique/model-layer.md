@@ -76,12 +76,18 @@ mêmes résultats.
 | Places : -1, 0, abc, 1.5, vide | 400, rien d'écrit | identique | aucun |
 | Prix à 1 ajouté dans la requête | ignoré, 24 débités | identique | aucun |
 | Trajet en cours, terminé, en litige ou annulé | 409 | identique | aucun |
-| Son propre trajet, ou compte conducteur | 403 | identique | aucun |
+| Son propre trajet, ou compte employé ou admin | 403 | identique | aucun |
+| Conducteur, sur le trajet d'un autre | réservation confirmée | identique | aucun |
 | Sans session / sans jeton CSRF | 302 vers `/login` / 400 | identique | aucun |
 | 10 passagers en même temps, 1 place (5 essais) | 1 réservation, 9 refus | identique | aucun |
 | 10 demandes du même passager (5 essais) | 1 réservation, 1 débit | identique | aucun |
 | Solde pour 1 trajet, 8 trajets demandés ensemble (5 essais) | 1 réservation, solde jamais négatif | identique | aucun |
 | Processus tué après la réservation, après les places ou après le débit | rien n'est écrit | identique | aucun |
+
+Les deux lignes sur le propre trajet et sur le conducteur ont été rejouées le
+28 décembre 2026, sur les deux bases. Depuis l'essai d'origine, un conducteur peut
+réserver chez un autre ([double-role.md](double-role.md)). Les autres lignes gardent
+leur date et leur résultat.
 
 L'ancien code, sur le même TiDB, vendait la dernière place plusieurs fois dans
 5 essais sur 5.

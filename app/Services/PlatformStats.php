@@ -17,6 +17,10 @@ use PDO;
  */
 final class PlatformStats
 {
+    /** Plages proposées pour les graphiques, en jours. EN: chart ranges, in days. */
+    public const RANGES = [7, 15, 30];
+    private const DEFAULT_RANGE = 30;
+
     private const EMPTY_DAY = ['trips' => 0, 'commission' => 0, 'bonus' => 0, 'earning' => 0];
 
     public function __construct(private PDO $db)
@@ -50,6 +54,16 @@ final class PlatformStats
         krsort($days);
 
         return array_map(fn (array $day): array => $day + self::EMPTY_DAY, $days);
+    }
+
+    /**
+     * La plage demandée dans l'URL, ou 30 jours si elle n'est pas proposée. Pas de refus
+     * ici : ce choix ne change que l'affichage, et la page dit toujours sa plage.
+     * EN: the range asked in the URL, 30 days when it is not one of the choices.
+     */
+    public static function range(mixed $asked): int
+    {
+        return in_array($asked, array_map('strval', self::RANGES), true) ? (int) $asked : self::DEFAULT_RANGE;
     }
 
     /**
