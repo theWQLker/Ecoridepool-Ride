@@ -60,14 +60,95 @@ final class SearchTest extends DatabaseTestCase
         ];
     }
 
-    #[TestDox('« Électrique ou hybride » écarte une voiture à essence')]
-    public function testEcoFilter(): void
+    #[TestDox('Écologique : $_dataName')]
+    #[DataProvider('ecoFilters')]
+    public function testEcoFilter(array $query, array $energies): void
     {
-        $driverId = $this->publish();
-        $this->assertCount(1, $this->search(['eco' => '1']));
+        foreach (['electric', 'hybrid', 'gasoline', 'diesel'] as $energy) {
+            $this->publish(energy: $energy);
+        }
 
-        $this->db->prepare("UPDATE vehicles SET energy_type = 'gasoline' WHERE driver_id = ?")->execute([$driverId]);
-        $this->assertCount(0, $this->search(['eco' => '1']));
+        $this->assertEqualsCanonicalizing($energies, array_column($this->search($query), 'energy_type'));
+    }
+
+    public static function ecoFilters(): array
+    {
+        return [
+            'électrique et hybride' => [['eco' => '1'], ['electric', 'hybrid']],
+            'sans les hybrides, électrique seulement' => [['eco' => '1', 'no_hybrid' => '1'], ['electric']],
+            '« sans les hybrides » seul ne change rien' => [['no_hybrid' => '1'], ['electric', 'hybrid', 'gasoline', 'diesel']],
+        ];
+    }
+
+    #[TestDox('« Sans les hybrides » se cumule avec les autres filtres et avec le jour le plus proche')]
+    public function testNoHybridCombines(): void
+    {
+        $this->publish(['departure_time' => $this->day(9) . 'T08:00', 'price_per_seat' => '6'], 'hybrid');
+        $this->publish(['departure_time' => $this->day(12) . 'T08:00', 'price_per_seat' => '10']);
+        $this->publish(['departure_time' => $this->day(14) . 'T08:00', 'price_per_seat' => '6']);
+
+        $this->assertCount(2, $this->search(['eco' => '1', 'max_price' => '6']));
+        $this->assertCount(1, $this->search(['eco' => '1', 'no_hybrid' => '1', 'max_price' => '6']));
+
+        $query = ['date' => $this->day(10), 'max_price' => '6', 'eco' => '1'];
+        $this->assertSame([$this->day(9), 1], $this->nearest($query));
+        $this->assertSame([$this->day(14), 1], $this->nearest($query + ['no_hybrid' => '1']));
+    }
+
+    #[TestDox('« Sans les hybrides » compte comme un filtre, et seulement avec « Écologique »')]
+    public function testNoHybridIsCountedAndCleared(): void
+    {
+        $both = new CarpoolSearch(['pickup' => 'Lyon', 'eco' => '1', 'no_hybrid' => '1']);
+        $this->assertSame(['pickup' => 'Lyon', 'eco' => '1', 'no_hybrid' => '1'], $both->criteria);
+        $this->assertSame(2, $both->filterCount());
+        $this->assertSame(['pickup' => 'Lyon'], $both->withoutFilters());
+
+        // Sans la case principale, la valeur n'est pas lue, même illisible.
+        foreach (['1', 'oui'] as $value) {
+            $alone = new CarpoolSearch(['no_hybrid' => $value]);
+            $this->assertSame([[], [], [], 0], [$alone->criteria, $alone->errors, $alone->typed, $alone->filterCount()]);
+        }
+    }
+
+    #[TestDox('La liste marque l’électrique et l’hybride, garde le filtre dans ses liens et l’énergie en mots')]
+    public function testListShowsTheEnergy(): void
+    {
+        foreach (['electric', 'hybrid', 'gasoline'] as $energy) {
+            $this->publish(energy: $energy);
+        }
+
+        $page = (string) $this->send('GET', '/carpools?' . http_build_query(['pickup' => $this->city]))->getBody();
+        $this->assertSame(1, substr_count($page, 'class="trajet electrique"'));
+        $this->assertSame(1, substr_count($page, 'class="trajet hybride"'));
+        $this->assertSame(1, substr_count($page, 'class="trajet"'));
+        foreach (['électrique', 'hybride', 'essence'] as $word) {
+            $this->assertStringContainsString("Renault Zoe, $word", $page);
+        }
+        $this->assertSame(1, substr_count($page, 'Voyage écologique'));
+
+        $page = (string) $this->send('GET', '/carpools?' . http_build_query(['pickup' => $this->city, 'eco' => '1', 'no_hybrid' => '1']))->getBody();
+        $this->assertStringContainsString('eco=1&amp;no_hybrid=1"', $page);
+        $this->assertStringContainsString('(2)', $page);
+        $this->assertStringNotContainsString('class="trajet hybride"', $page);
+    }
+
+    #[TestDox('Page du trajet, « Voyage écologique » : $energy donne « $answer »')]
+    #[DataProvider('ecoAnswers')]
+    public function testDetailSaysHowEcological(string $energy, string $answer): void
+    {
+        $this->publish(energy: $energy);
+        $id = $this->search([])[0]['id'];
+
+        $page = (string) $this->send('GET', "/carpools/$id?eco=1&no_hybrid=1")->getBody();
+
+        $this->assertStringContainsString("<dt>Voyage écologique</dt><dd>$answer</dd>", $page);
+        // « Retour aux résultats » retrouve les deux cases.
+        $this->assertStringContainsString('href="/carpools?eco=1&amp;no_hybrid=1"', $page);
+    }
+
+    public static function ecoAnswers(): array
+    {
+        return [['electric', 'Oui'], ['hybrid', 'En partie (hybride)'], ['gasoline', 'Non'], ['diesel', 'Non']];
     }
 
     #[TestDox('Un conducteur sans note n’apparaît pas quand une note est demandée')]
@@ -124,6 +205,9 @@ final class SearchTest extends DatabaseTestCase
             'prix négatif' => ['max_price=-5', 'Prix maximum :'],
             'durée énorme' => ['max_duration=99999999999999999999', 'Durée maximale :'],
             'note hors limites' => ['min_rating=6', 'Note minimale :'],
+            'case « Écologique » inconnue' => ['eco=2', 'Écologique :'],
+            'case « sans les hybrides » inconnue' => ['eco=1&no_hybrid=oui', 'Sans les hybrides :'],
+            'case « sans les hybrides » en tableau' => ['eco=1&no_hybrid[]=1', 'Sans les hybrides :'],
             'tableau au lieu d’un texte' => ['pickup[]=Lyon', 'Départ :'],
             'texte mal encodé' => ['pickup=%FF', 'Départ :'],
             'ville trop longue' => ['dropoff=' . str_repeat('a', 300), 'Arrivée :'],
@@ -140,13 +224,14 @@ final class SearchTest extends DatabaseTestCase
     }
 
     /** Publie un trajet au départ de la ville du test, renvoie le conducteur. */
-    private function publish(array $changes = []): int
+    private function publish(array $changes = [], string $energy = 'electric'): int
     {
         $driverId = $this->createAccount('driver');
         (new CarpoolService($this->db))->publish(
             $driverId,
             $this->tripForm($driverId, $changes + ['pickup_location' => $this->city])
         );
+        $this->db->prepare('UPDATE vehicles SET energy_type = ? WHERE driver_id = ?')->execute([$energy, $driverId]);
 
         return $driverId;
     }
