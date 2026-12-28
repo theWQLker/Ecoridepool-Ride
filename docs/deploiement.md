@@ -382,7 +382,7 @@ sauvegarde vérifiée par une restauration.
 
 Les trajets « à venir » vont jusqu'à 45 jours après le chargement. Une fois leur
 départ passé, ils disparaissent de la recherche, qui finit donc vide. Avant une
-démonstration, refaire les étapes 1 à 7 avec un nouveau nom de base.
+démonstration, avancer les dates : section 13.
 
 ### Ce qui a été essayé
 
@@ -563,7 +563,138 @@ Essayé en local sur MySQL 8.0 et TiDB v8.5.3, sur une base remplie avec l'ancie
 et des numéros inventés : migration lancée deux fois, sauvegarde restaurée puis migration
 relancée, ancien et nouveau code avec et sans la colonne. Pas encore fait en ligne.
 
-## 13. Contraintes de l'hébergement et décisions prises
+## 13. Charger les données de démonstration, puis avancer leurs dates
+
+Deux opérations. La première se fait une fois, quand `database/seed-demo.sql` est sur
+`main`. La seconde se refait avant chaque démonstration. Ce que contiennent les
+données : [donnees-demo.md](technique/donnees-demo.md).
+
+### Charger les données, une seule fois
+
+**Tout ce qui est en ligne est remplacé**, y compris les comptes, trajets et crédits
+créés par des visiteurs. Ils restent dans la sauvegarde et dans l'ancienne base.
+
+Comme dans la section 9, je charge une nouvelle base à côté, puis je change `DB_NAME`.
+Le site n'ouvre donc jamais une base où l'admin a le mot de passe public de `seed.sql`,
+même un instant. Et le retour arrière tient en une variable.
+
+Prendre un moment sans visite. Définir `en_ligne` et `sql` (section 8) avec
+`DB_NAME=ecoridepool_prod`, depuis un dépôt à jour.
+
+```bash
+charger() { en_ligne -c '. ./connexion.sh
+  for f in schema seed seed-demo; do
+    mysql --defaults-extra-file="$OPTIONS" "$DB_NAME" < $f.sql || exit 1
+  done'; }
+controler() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < checks.sql'; }
+```
+
+1. **Sauvegarder** : `en_ligne backup.sh`. Attendu : `Sauvegarde écrite : … (7 tables)`.
+   Sauvegarder aussi MongoDB (section 8). Sans ces deux fichiers, on s'arrête là.
+2. **Créer la base**. Les contraintes doivent être actives avant (section 9, étape 2) :
+
+   ```bash
+   sql -e "SHOW GLOBAL VARIABLES LIKE 'tidb_enable_check_constraint'"   # attendu : ON
+   sql -e "CREATE DATABASE ecoridepool_demo"
+   export DB_NAME=ecoridepool_demo
+   ```
+3. **Charger** : `charger`, puis compter les règles, 16 attendues :
+
+   ```bash
+   sql -e "SELECT COUNT(*) FROM information_schema.check_constraints
+           WHERE constraint_schema = 'ecoridepool_demo'"
+   ```
+4. **Reprendre les mots de passe de l'équipe**, avant la bascule :
+
+   ```bash
+   sql -e "UPDATE ecoridepool_demo.users n
+             JOIN ecoridepool_prod.users o ON o.email = n.email
+              SET n.password = o.password
+            WHERE n.role IN ('admin', 'employee');
+           SELECT n.email, o.password IS NOT NULL AS repris
+             FROM ecoridepool_demo.users n
+             LEFT JOIN ecoridepool_prod.users o ON o.email = n.email AND o.password = n.password
+            WHERE n.role IN ('admin', 'employee')"
+   ```
+
+   Attendu : `repris` à 1 pour les deux admins et pour `employee1` et `employee2`, à 0
+   pour Hélène Masson. Son compte est nouveau et suspendu, et son mot de passe n'est
+   connu de personne. **Avec un autre 0, on ne bascule pas** : ce compte garderait un
+   mot de passe public.
+5. **Contrôler** : `controler`. Attendu : 0 partout dans les deux premiers tableaux, puis
+   134 / 15 / 119 / 1360 / 400 / 0 dans le troisième.
+6. **Nettoyer les préférences MongoDB**. Elles sont rangées par numéro de compte. Les
+   comptes 1 à 16 ne changent pas. À partir de 17, le numéro d'un inscrit en ligne va à
+   un nouveau compte, qui afficherait ses préférences. Dans la console Atlas, collection
+   `ecoridepool.user_preferences`, supprimer ce que trouve ce filtre :
+   `{ "user_id": { "$gt": 16 } }`.
+7. **Basculer** : dans Render, `DB_NAME` = `ecoridepool_demo`, puis **Save Changes**. Le
+   redémarrage déconnecte tout le monde, donc aucune session ouverte ne tombe sur le
+   compte d'un autre.
+8. **Essayer** : `/health` à 200, un passager du README, puis les quatre comptes de
+   l'équipe : ils acceptent leur mot de passe en ligne et **refusent** celui de la base
+   locale. `/admin/users` affiche 45 comptes.
+
+**Si le chargement échoue**, le site n'a rien vu : il utilise encore l'ancienne base.
+Lire l'erreur, puis recommencer à l'étape 2 avec un autre nom de base.
+
+**Retour arrière.** Remettre `DB_NAME` = `ecoridepool_prod` dans Render et restaurer les
+préférences MongoDB (section 8). Ce qui a été fait sur le site depuis la bascule reste
+dans la nouvelle base.
+
+### Avancer les dates, avant une démonstration
+
+Les données vieillissent dès le lendemain. Voici ce que montrent les deux graphiques de
+l'admin, sur sept jours :
+
+| Données chargées | Trajets publiés | Commissions |
+|---|---|---|
+| le jour même | 19, des barres partout | 26, un jour à 0 |
+| la veille | 16, « auj. » à 0 | 24, « auj. » à 0 |
+| trois jours avant | 11, trois barres vides à droite | 22, trois barres vides à droite |
+| sept jours avant | 0 | 0 |
+
+`database/decaler-dates.sql` ajoute le même nombre de jours à toutes les dates, pour que
+le dernier trajet publié tombe aujourd'hui. Il calcule ce nombre seul. Il garde les
+comptes créés en ligne, les mots de passe, les crédits et MongoDB.
+
+**Le lancer le matin même.** La veille marche aussi, mais la barre « auj. » sera à 0. La
+base compte en heure UTC : attendre 1 h du matin à Paris en hiver, 2 h en été.
+
+`en_ligne` et `sql` comme plus haut, avec `DB_NAME=ecoridepool_demo`, et `controler`.
+
+```bash
+avancer() { en_ligne -c '. ./connexion.sh
+  mysql --defaults-extra-file="$OPTIONS" -t "$DB_NAME" < decaler-dates.sql'; }
+```
+
+1. **Sauvegarder** : `en_ligne backup.sh`. Le script réécrit toutes les dates : sans ce
+   fichier, on s'arrête là.
+2. **Avancer** : `avancer`. Attendu : le nombre de jours ajoutés, un dernier trajet
+   publié à la date du jour, plus de trajets à venir, et la même somme de crédits avant
+   et après. Lancé deux fois le même jour, il répond « rien à avancer ».
+3. **Contrôler** : `controler`. Attendu : 0 partout dans les deux premiers tableaux, et
+   `reste` à 0 dans le troisième.
+4. **Regarder** `/admin` et `/carpools`.
+
+**Si un visiteur a publié un trajet**, le script compte à partir de ce trajet, plus
+récent : il avance de moins de jours, et les graphiques sont moins remplis. L'admin ne
+peut pas retirer un trajet : pour des graphiques pleins, il faut recharger les données.
+
+**Si le script s'arrête au milieu**, rien n'est écrit : lire l'erreur et le relancer.
+
+**Retour arrière** : `en_ligne restore.sh <fichier> --ecraser`.
+
+C'est un outil de démonstration. Sur un vrai site, je n'y toucherais pas : il réécrit
+l'historique.
+
+Essayé en local sur MySQL 8.0 et TiDB v8.5.3, sans TLS : les étapes 1 à 5 du chargement
+avec des mots de passe d'équipe différents et un compte ajouté, la bascule, puis les
+dates avancées de 1, 3, 7, 10 et 45 jours, deux fois de suite, et sur une base où le site
+avait déjà écrit. Pas encore fait en ligne.
+
+## 14. Contraintes de l'hébergement et décisions prises
 
 | Contrainte de Render (offre gratuite) | Décision |
 |---|---|
