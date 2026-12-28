@@ -107,7 +107,7 @@
 				<dl class="lignes">
 					<div><dt>Modèle</dt><dd>{{ carpool.make }} {{ carpool.model }}</dd></div>
 					<div><dt>Énergie</dt><dd>{{ carpool.energy_type|energie|capitalize_premiere }}</dd></div>
-					<div><dt>Voyage écologique</dt><dd>{{ carpool.energy_type == 'electric' ? 'Oui' : 'Non' }}</dd></div>
+					<div><dt>Voyage écologique</dt><dd>{{ {electric: 'Oui', hybrid: 'En partie (hybride)'}[carpool.energy_type] ?? 'Non' }}</dd></div>
 					{% if eco_bonus %}
 						<div><dt>Bonus éco pour {{ seats }} place{{ seats > 1 ? 's' }}</dt><dd>{{ eco_bonus }} crédit{{ eco_bonus > 1 ? 's rendus' : ' rendu' }} après le trajet</dd></div>
 					{% endif %}
